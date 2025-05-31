@@ -46,3 +46,4 @@ jobs:
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
             echo "Deployed frontend files to /home/ubuntu/daastan_restaurant_frontend/dist"
+            sudo systemctl restart nginx
