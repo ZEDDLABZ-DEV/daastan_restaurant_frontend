@@ -23,6 +23,10 @@ import { Badge } from "../../components/ui/badge";
 import { toast } from "sonner";
 import { ordersApi, WaiterOrder } from "../../lib/api/orders";
 import { useSocket } from "../../lib/SocketContext";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "../../components/ui/dialog";
+import { tablesApi } from '../../lib/api/tables';
+import { roomsApi } from '../../lib/api/rooms';
+import OrderMenuModal from '../../components/pos/OrderMenuModal';
 
 // Define interface for orders with table name for display
 interface DisplayOrder extends WaiterOrder {
@@ -33,6 +37,37 @@ export default function ChefOrdersPage() {
   const [orders, setOrders] = useState<DisplayOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const { socket, isConnected } = useSocket();
+
+  // New Order dialog state and logic (moved from POS)
+  const [newOrderDialogOpen, setNewOrderDialogOpen] = useState(false);
+  const [tables, setTables] = useState<any[]>([]);
+  const [rooms, setRooms] = useState<any[]>([]);
+  const [orderType, setOrderType] = useState<'table' | 'room'>('table');
+  const [selectedTable, setSelectedTable] = useState<string>('');
+  const [selectedRoom, setSelectedRoom] = useState<string>('');
+  const [creatingOrder, setCreatingOrder] = useState(false);
+  const [orderMenuModalOpen, setOrderMenuModalOpen] = useState(false);
+  const [orderMenuModalProps, setOrderMenuModalProps] = useState<{tableId?: number, roomId?: number, menuId?: string}>({});
+
+  useEffect(() => {
+    if (newOrderDialogOpen) {
+      tablesApi.getAll().then(setTables);
+      roomsApi.getRooms().then(setRooms);
+    }
+  }, [newOrderDialogOpen]);
+
+  const handleNewOrder = () => {
+    if (orderType === 'table' && selectedTable) {
+      const table = tables.find(t => t.id === Number(selectedTable));
+      setOrderMenuModalProps({ tableId: Number(selectedTable), menuId: table?.menuId?.toString() });
+      setOrderMenuModalOpen(true);
+      setNewOrderDialogOpen(false);
+    } else if (orderType === 'room' && selectedRoom) {
+      setOrderMenuModalProps({ roomId: Number(selectedRoom) });
+      setOrderMenuModalOpen(true);
+      setNewOrderDialogOpen(false);
+    }
+  };
 
   // Fetch preparing orders on mount
   useEffect(() => {
@@ -249,6 +284,7 @@ export default function ChefOrdersPage() {
             </p>
           </div>
           <div className="flex items-center gap-3">
+            <Button onClick={() => setNewOrderDialogOpen(true)} className="mb-4">New Order</Button>
             {isConnected ? (
               <Badge
                 variant="outline"
@@ -280,6 +316,51 @@ export default function ChefOrdersPage() {
             </Button>
           </div>
         </div>
+
+        {/* New Order Dialog */}
+        <Dialog open={newOrderDialogOpen} onOpenChange={setNewOrderDialogOpen}>
+          <DialogContent>
+            <DialogHeader><DialogTitle>New Order</DialogTitle></DialogHeader>
+            <div className="flex flex-col gap-4">
+              <div className="flex gap-4">
+                <Button variant={orderType === 'table' ? 'default' : 'outline'} onClick={() => setOrderType('table')}>Table Order</Button>
+                <Button variant={orderType === 'room' ? 'default' : 'outline'} onClick={() => setOrderType('room')}>Room Order</Button>
+              </div>
+              {orderType === 'table' ? (
+                <select className="border rounded p-2" value={selectedTable} onChange={e => setSelectedTable(e.target.value)}>
+                  <option value="">Select Table</option>
+                  {tables.map((t: any) => (
+                    <option key={t.id} value={t.id}>Table {t.tableNumber}</option>
+                  ))}
+                </select>
+              ) : (
+                <select className="border rounded p-2" value={selectedRoom} onChange={e => setSelectedRoom(e.target.value)}>
+                  <option value="">Select Room</option>
+                  {rooms.map((r: any) => (
+                    <option key={r.id} value={r.id}>Room {r.roomNumber} - {r.type?.name}</option>
+                  ))}
+                </select>
+              )}
+            </div>
+            <DialogFooter>
+              <Button onClick={() => setNewOrderDialogOpen(false)} variant="outline">Cancel</Button>
+              <Button onClick={handleNewOrder} disabled={creatingOrder || (orderType === 'table' ? !selectedTable : !selectedRoom)}>
+                {creatingOrder ? 'Creating...' : 'Create Order'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+        <OrderMenuModal
+          open={orderMenuModalOpen}
+          onOpenChange={setOrderMenuModalOpen}
+          tableId={orderMenuModalProps.tableId}
+          roomId={orderMenuModalProps.roomId}
+          menuId={orderMenuModalProps.menuId}
+          onOrderPlaced={() => {
+            setOrderMenuModalOpen(false);
+            fetchPreparingOrders();
+          }}
+        />
 
         {loading ? (
           <div className="flex justify-center items-center h-64">
