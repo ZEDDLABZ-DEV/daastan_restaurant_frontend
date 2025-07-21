@@ -212,7 +212,7 @@ export function ReceiptGenerator({
           <div class="receipt-container">
             <div class="receipt-header">
               <h1>Hotel Dastan</h1>
-              <p>DC Complex,4th Floor, Royal City, Chahal Road, Faridkot, Punjab</p>
+              <p>Faridkot-Kotkapura Road, NH-15, Highway, Faridkot, Punjab 151203</p>
               <p>Mobile- 9876543210</p>
               <p>GSTIN- 03ANPPC7864G1ZV</p>
               <p>Receipt</p>
