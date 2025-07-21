@@ -78,5 +78,35 @@ export const cartApi = {
   placeOrder: async (tableId: number): Promise<Order> => {
     const { data } = await apiClient.post(`/tables/${tableId}/place-order`);
     return data;
+  },
+
+  // Room cart endpoints
+  getCartByRoomId: async (roomId: number): Promise<Cart> => {
+    const { data } = await apiClient.get(`/rooms/${roomId}/cart`);
+    return data;
+  },
+  addToRoomCart: async (roomId: number, itemId: number, quantity: number, isHalfPortion: boolean = false): Promise<CartItem> => {
+    const { data } = await apiClient.post(`/rooms/${roomId}/cart`, { itemId, quantity, isHalfPortion });
+    return data;
+  },
+  updateRoomCartItem: async (cartItemId: number, quantity: number, isHalfPortion?: boolean): Promise<CartItem> => {
+    const payload: any = { quantity };
+    if (isHalfPortion !== undefined) {
+      payload.isHalfPortion = isHalfPortion;
+    }
+    const { data } = await apiClient.put(`/room-cart/${cartItemId}`, payload);
+    return data;
+  },
+  removeFromRoomCart: async (cartItemId: number): Promise<{success: boolean; message: string}> => {
+    const { data } = await apiClient.delete(`/room-cart/${cartItemId}`);
+    return data;
+  },
+  clearRoomCart: async (roomId: number): Promise<{success: boolean; message: string}> => {
+    const { data } = await apiClient.delete(`/rooms/${roomId}/cart`);
+    return data;
+  },
+  placeRoomOrder: async (roomId: number): Promise<Order> => {
+    const { data } = await apiClient.post(`/rooms/${roomId}/place-order`);
+    return data;
   }
 }; 

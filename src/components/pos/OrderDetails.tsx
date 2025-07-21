@@ -15,7 +15,9 @@ import {
   Receipt, 
   Clipboard,
   CheckCircle2,
-  Percent
+  Percent,
+  BedDouble,
+  Table as TableIcon
 } from "lucide-react";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
@@ -69,8 +71,11 @@ export function OrderDetails({ order, onCompleteOrder }: OrderDetailsProps) {
       }
     };
     
+    console.log("order", order);
+    console.log("status", order.status);
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
+
   }, [order, paymentMethod]);
 
   const calculateSubtotal = () => {
@@ -110,7 +115,9 @@ export function OrderDetails({ order, onCompleteOrder }: OrderDetailsProps) {
       socket.emit("order:payment-processing", {
         orderId: order.id,
         tableId: order.tableId,
-        tableNumber: order.table?.tableNumber
+        tableNumber: order.table?.tableNumber,
+        roomId: order.room?.id,
+        roomNumber: order.room?.roomNumber
       });
       
       await onCompleteOrder(order.id, paymentDetails);
@@ -133,7 +140,11 @@ export function OrderDetails({ order, onCompleteOrder }: OrderDetailsProps) {
         <div className="flex justify-between items-center">
           <CardTitle>Order #{order.id} Details</CardTitle>
           <div className="text-sm text-muted-foreground">
-            Table {order.table?.tableNumber || 'Unknown'}
+            {order.room ? (
+              <span className="inline-flex items-center px-2 py-0.5 bg-pink-100 text-pink-700 rounded text-xs font-semibold"><BedDouble className="h-4 w-4 mr-1" />Room {order.room.roomNumber || order.room.id}{order.room.type ? ` - ${order.room.type.name}` : ''}</span>
+            ) : (
+              <span className="inline-flex items-center px-2 py-0.5 bg-blue-100 text-blue-700 rounded text-xs font-semibold"><TableIcon className="h-4 w-4 mr-1" />Table {order.table?.tableNumber || order.tableId}</span>
+            )}
           </div>
         </div>
       </CardHeader>
@@ -243,7 +254,7 @@ export function OrderDetails({ order, onCompleteOrder }: OrderDetailsProps) {
           className={`w-full ${activeKeyCommand === 'complete' ? 'ring-2 ring-primary animate-pulse' : ''}`}
           size="lg"
           onClick={handleCompletePayment}
-          disabled={processing}
+          disabled={processing || order.status === 'COMPLETED'}
           ref={completeButtonRef}
         >
           {processing ? (

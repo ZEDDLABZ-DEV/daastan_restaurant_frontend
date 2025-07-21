@@ -7,6 +7,7 @@ import {
   Users,
   DollarSign,
   Printer,
+  BedDouble,
 } from "lucide-react";
 import { Role } from "../lib/AuthContext";
 
@@ -77,6 +78,12 @@ export const getAllMenuItems = () => {
       title: "Order Status KOT",
       path: "/waiter/ordersKOT",
       roles: [Role.WAITER, Role.ADMIN],
+    },
+    {
+      icon: <BedDouble size={20} />,
+      title: "Room Management",
+      path: "/admin/rooms",
+      roles: [Role.ADMIN],
     },
 
   ];
