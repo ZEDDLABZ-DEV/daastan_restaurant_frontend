@@ -39,6 +39,7 @@ const ManageMenusPage = lazy(() => import("./pages/admin/ManageMenusPage"));
 const SettingsPage = lazy(() => import("./pages/admin/SettingsPage"));
 const PosPage = lazy(() => import("./pages/admin/PosPage"));
 const RoomPage = lazy(() => import("./pages/admin/RoomPage"));
+const ShiftManagementPage = lazy(() => import("./pages/admin/ShiftManagementPage"));
 
 // Chef pages
 const ChefDashboard = lazy(() => import("./pages/chef/index"));
@@ -135,6 +136,14 @@ function App() {
                 element={
                   <AuthGuard>
                     <RoomPage />
+                  </AuthGuard>
+                }
+              />
+              <Route
+                path="/admin/shifts"
+                element={
+                  <AuthGuard>
+                    <ShiftManagementPage />
                   </AuthGuard>
                 }
               />

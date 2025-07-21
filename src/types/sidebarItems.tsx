@@ -8,6 +8,7 @@ import {
   DollarSign,
   Printer,
   BedDouble,
+  Clock,
 } from "lucide-react";
 import { Role } from "../lib/AuthContext";
 
@@ -83,6 +84,12 @@ export const getAllMenuItems = () => {
       icon: <BedDouble size={20} />,
       title: "Room Management",
       path: "/admin/rooms",
+      roles: [Role.ADMIN],
+    },
+    {
+      icon: <Clock size={20} />,
+      title: "Shift Management",
+      path: "/admin/shifts",
       roles: [Role.ADMIN],
     },
 
