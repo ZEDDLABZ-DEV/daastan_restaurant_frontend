@@ -122,8 +122,14 @@ export function OrderDetails({ order, onCompleteOrder }: OrderDetailsProps) {
       
       await onCompleteOrder(order.id, paymentDetails);
       
-    } catch (error) {
-      console.error('Error completing payment:', error);
+    } catch (error: any) {
+      if (error?.response?.data?.error) {
+        console.error('Error completing payment:', error.response.data.error);
+        alert('Error: ' + error.response.data.error);
+      } else {
+        console.error('Error completing payment:', error);
+        alert('Error completing payment. Please try again.');
+      }
     } finally {
       setProcessing(false);
     }
@@ -254,7 +260,7 @@ export function OrderDetails({ order, onCompleteOrder }: OrderDetailsProps) {
           className={`w-full ${activeKeyCommand === 'complete' ? 'ring-2 ring-primary animate-pulse' : ''}`}
           size="lg"
           onClick={handleCompletePayment}
-          disabled={processing || order.status === 'COMPLETED'}
+          disabled={processing || !(order.status === 'DELIVERED' || order.status === 'READY')}
           ref={completeButtonRef}
         >
           {processing ? (
