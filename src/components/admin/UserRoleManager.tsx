@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { authApi, UserRole } from "../../lib/api/user";
 import { toast } from "sonner";
 import {
@@ -90,15 +91,46 @@ const roleConfig = {
 };
 
 export function UserRoleManager() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [selectedRole, setSelectedRole] = useState<string>("");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [roleFilter, setRoleFilter] = useState<string>("all");
-  const [viewMode, setViewMode] = useState<"grid" | "list" | "table">("grid");
   const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
   const [updating, setUpdating] = useState(false);
+
+  // Get state from URL parameters with defaults
+  const searchQuery = searchParams.get("search") || "";
+  const roleFilter = searchParams.get("role") || "all";
+  const viewMode = (searchParams.get("view") as "grid" | "list" | "table") || "grid";
+
+  // Update URL parameters
+  const updateURLParams = (updates: Record<string, string>) => {
+    const newSearchParams = new URLSearchParams(searchParams);
+    Object.entries(updates).forEach(([key, value]) => {
+      if (value && value !== "all") {
+        newSearchParams.set(key, value);
+      } else {
+        newSearchParams.delete(key);
+      }
+    });
+    setSearchParams(newSearchParams);
+  };
+
+  // Handle search query change
+  const handleSearchChange = (value: string) => {
+    updateURLParams({ search: value });
+  };
+
+  // Handle role filter change
+  const handleRoleFilterChange = (value: string) => {
+    updateURLParams({ role: value });
+  };
+
+  // Handle view mode change
+  const handleViewModeChange = (value: "grid" | "list" | "table") => {
+    updateURLParams({ view: value });
+  };
 
   useEffect(() => {
     fetchUsers();
@@ -308,64 +340,64 @@ export function UserRoleManager() {
               <Input
                 placeholder="Search users by name or email..."
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => handleSearchChange(e.target.value)}
                 className="pl-10"
               />
             </div>
-                         <div className="flex gap-2">
-               <Select value={roleFilter} onValueChange={setRoleFilter}>
-                 <SelectTrigger className="w-40">
-                   <Filter className="h-4 w-4 mr-2" />
-                   <SelectValue placeholder="Filter by role" />
-                 </SelectTrigger>
-                 <SelectContent>
-                   <SelectItem value="all">All Roles</SelectItem>
-                   <SelectItem value="admin">Admin</SelectItem>
-                   <SelectItem value="chef">Chef</SelectItem>
-                   <SelectItem value="waiter">Waiter</SelectItem>
-                   <SelectItem value="pos-admin">POS Admin</SelectItem>
-                   <SelectItem value="customer">Customer</SelectItem>
-                 </SelectContent>
-               </Select>
-               
-               {/* View Mode Toggle */}
-               <div className="flex border rounded-md">
-                 <Button
-                   variant={viewMode === "grid" ? "default" : "ghost"}
-                   size="sm"
-                   onClick={() => setViewMode("grid")}
-                   className="rounded-r-none"
-                 >
-                   <Grid3X3 className="h-4 w-4" />
-                 </Button>
-                 <Button
-                   variant={viewMode === "list" ? "default" : "ghost"}
-                   size="sm"
-                   onClick={() => setViewMode("list")}
-                   className="rounded-none"
-                 >
-                   <List className="h-4 w-4" />
-                 </Button>
-                 <Button
-                   variant={viewMode === "table" ? "default" : "ghost"}
-                   size="sm"
-                   onClick={() => setViewMode("table")}
-                   className="rounded-l-none"
-                 >
-                   <TableIcon className="h-4 w-4" />
-                 </Button>
-               </div>
-               
-               <Button
-                 variant="outline"
-                 onClick={fetchUsers}
-                 disabled={loading}
-                 className="flex items-center gap-2"
-               >
-                 <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-                 Refresh
-               </Button>
-             </div>
+            <div className="flex gap-2">
+              <Select value={roleFilter} onValueChange={handleRoleFilterChange}>
+                <SelectTrigger className="w-40">
+                  <Filter className="h-4 w-4 mr-2" />
+                  <SelectValue placeholder="Filter by role" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Roles</SelectItem>
+                  <SelectItem value="admin">Admin</SelectItem>
+                  <SelectItem value="chef">Chef</SelectItem>
+                  <SelectItem value="waiter">Waiter</SelectItem>
+                  <SelectItem value="pos-admin">POS Admin</SelectItem>
+                  <SelectItem value="customer">Customer</SelectItem>
+                </SelectContent>
+              </Select>
+              
+              {/* View Mode Toggle */}
+              <div className="flex border rounded-md">
+                <Button
+                  variant={viewMode === "grid" ? "default" : "ghost"}
+                  size="sm"
+                  onClick={() => handleViewModeChange("grid")}
+                  className="rounded-r-none"
+                >
+                  <Grid3X3 className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant={viewMode === "list" ? "default" : "ghost"}
+                  size="sm"
+                  onClick={() => handleViewModeChange("list")}
+                  className="rounded-none"
+                >
+                  <List className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant={viewMode === "table" ? "default" : "ghost"}
+                  size="sm"
+                  onClick={() => handleViewModeChange("table")}
+                  className="rounded-l-none"
+                >
+                  <TableIcon className="h-4 w-4" />
+                </Button>
+              </div>
+              
+              <Button
+                variant="outline"
+                onClick={fetchUsers}
+                disabled={loading}
+                className="flex items-center gap-2"
+              >
+                <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+                Refresh
+              </Button>
+            </div>
           </div>
 
           {/* Users Grid */}
@@ -384,151 +416,151 @@ export function UserRoleManager() {
                 }
               </p>
             </div>
-                     ) : (
-             <>
-               {/* Grid View */}
-               {viewMode === "grid" && (
-                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                   {filteredUsers.map((user) => (
-                     <Card key={user.id} className="hover:shadow-lg transition-shadow duration-200">
-                       <CardContent className="p-6">
-                         <div className="flex items-start justify-between mb-4">
-                           <div className="flex items-center gap-3">
-                             <Avatar className="h-12 w-12">
-                               <AvatarFallback className="bg-primary text-primary-foreground">
-                                 {getInitials(user.name)}
-                               </AvatarFallback>
-                             </Avatar>
-                             <div>
-                               <h3 className="font-semibold text-gray-900">{user.name}</h3>
-                               <p className="text-sm text-gray-500">{user.email}</p>
-                             </div>
-                           </div>
-                         </div>
-                         
-                         <div className="space-y-3">
-                           <div>
-                             <p className="text-xs font-medium text-gray-500 mb-1">Current Role</p>
-                             {getRoleBadge(user.roleName) || (
-                               <Badge variant="outline" className="text-gray-500">
-                                 <AlertCircle className="h-3 w-3 mr-1" />
-                                 No Role Assigned
-                               </Badge>
-                             )}
-                           </div>
-                           
-                           <Button
-                             onClick={() => handleRoleUpdate(user)}
-                             variant="outline"
-                             size="sm"
-                             className="w-full"
-                           >
-                             <Settings className="h-4 w-4 mr-2" />
-                             Update Role
-                           </Button>
-                         </div>
-                       </CardContent>
-                     </Card>
-                   ))}
-                 </div>
-               )}
+          ) : (
+            <>
+              {/* Grid View */}
+              {viewMode === "grid" && (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {filteredUsers.map((user) => (
+                    <Card key={user.id} className="hover:shadow-lg transition-shadow duration-200">
+                      <CardContent className="p-6">
+                        <div className="flex items-start justify-between mb-4">
+                          <div className="flex items-center gap-3">
+                            <Avatar className="h-12 w-12">
+                              <AvatarFallback className="bg-primary text-primary-foreground">
+                                {getInitials(user.name)}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div>
+                              <h3 className="font-semibold text-gray-900">{user.name}</h3>
+                              <p className="text-sm text-gray-500">{user.email}</p>
+                            </div>
+                          </div>
+                        </div>
+                        
+                        <div className="space-y-3">
+                          <div>
+                            <p className="text-xs font-medium text-gray-500 mb-1">Current Role</p>
+                            {getRoleBadge(user.roleName) || (
+                              <Badge variant="outline" className="text-gray-500">
+                                <AlertCircle className="h-3 w-3 mr-1" />
+                                No Role Assigned
+                              </Badge>
+                            )}
+                          </div>
+                          
+                          <Button
+                            onClick={() => handleRoleUpdate(user)}
+                            variant="outline"
+                            size="sm"
+                            className="w-full"
+                          >
+                            <Settings className="h-4 w-4 mr-2" />
+                            Update Role
+                          </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              )}
 
-               {/* List View */}
-               {viewMode === "list" && (
-                 <div className="space-y-3">
-                   {filteredUsers.map((user) => (
-                     <Card key={user.id} className="hover:shadow-md transition-shadow duration-200">
-                       <CardContent className="p-4">
-                         <div className="flex items-center justify-between">
-                           <div className="flex items-center gap-4">
-                             <Avatar className="h-10 w-10">
-                               <AvatarFallback className="bg-primary text-primary-foreground">
-                                 {getInitials(user.name)}
-                               </AvatarFallback>
-                             </Avatar>
-                             <div>
-                               <h3 className="font-semibold text-gray-900">{user.name}</h3>
-                               <p className="text-sm text-gray-500">{user.email}</p>
-                             </div>
-                           </div>
-                           <div className="flex items-center gap-3">
-                             <div className="text-right">
-                               <p className="text-xs font-medium text-gray-500 mb-1">Current Role</p>
-                               {getRoleBadge(user.roleName) || (
-                                 <Badge variant="outline" className="text-gray-500">
-                                   <AlertCircle className="h-3 w-3 mr-1" />
-                                   No Role Assigned
-                                 </Badge>
-                               )}
-                             </div>
-                             <Button
-                               onClick={() => handleRoleUpdate(user)}
-                               variant="outline"
-                               size="sm"
-                             >
-                               <Settings className="h-4 w-4 mr-2" />
-                               Update Role
-                             </Button>
-                           </div>
-                         </div>
-                       </CardContent>
-                     </Card>
-                   ))}
-                 </div>
-               )}
+              {/* List View */}
+              {viewMode === "list" && (
+                <div className="space-y-3">
+                  {filteredUsers.map((user) => (
+                    <Card key={user.id} className="hover:shadow-md transition-shadow duration-200">
+                      <CardContent className="p-4">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-4">
+                            <Avatar className="h-10 w-10">
+                              <AvatarFallback className="bg-primary text-primary-foreground">
+                                {getInitials(user.name)}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div>
+                              <h3 className="font-semibold text-gray-900">{user.name}</h3>
+                              <p className="text-sm text-gray-500">{user.email}</p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <div className="text-right">
+                              <p className="text-xs font-medium text-gray-500 mb-1">Current Role</p>
+                              {getRoleBadge(user.roleName) || (
+                                <Badge variant="outline" className="text-gray-500">
+                                  <AlertCircle className="h-3 w-3 mr-1" />
+                                  No Role Assigned
+                                </Badge>
+                              )}
+                            </div>
+                            <Button
+                              onClick={() => handleRoleUpdate(user)}
+                              variant="outline"
+                              size="sm"
+                            >
+                              <Settings className="h-4 w-4 mr-2" />
+                              Update Role
+                            </Button>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              )}
 
-               {/* Table View */}
-               {viewMode === "table" && (
-                 <div className="border rounded-lg overflow-hidden">
-                   <table className="w-full">
-                     <thead className="bg-gray-50 border-b">
-                       <tr>
-                         <th className="text-left p-4 font-medium text-gray-900">User</th>
-                         <th className="text-left p-4 font-medium text-gray-900">Email</th>
-                         <th className="text-left p-4 font-medium text-gray-900">Current Role</th>
-                         <th className="text-left p-4 font-medium text-gray-900">Actions</th>
-                       </tr>
-                     </thead>
-                     <tbody>
-                       {filteredUsers.map((user, index) => (
-                         <tr key={user.id} className={`border-b hover:bg-gray-50 transition-colors ${index % 2 === 0 ? 'bg-white' : 'bg-gray-25'}`}>
-                           <td className="p-4">
-                             <div className="flex items-center gap-3">
-                               <Avatar className="h-8 w-8">
-                                 <AvatarFallback className="bg-primary text-primary-foreground text-xs">
-                                   {getInitials(user.name)}
-                                 </AvatarFallback>
-                               </Avatar>
-                               <span className="font-medium text-gray-900">{user.name}</span>
-                             </div>
-                           </td>
-                           <td className="p-4 text-gray-600">{user.email}</td>
-                           <td className="p-4">
-                             {getRoleBadge(user.roleName) || (
-                               <Badge variant="outline" className="text-gray-500">
-                                 <AlertCircle className="h-3 w-3 mr-1" />
-                                 No Role Assigned
-                               </Badge>
-                             )}
-                           </td>
-                           <td className="p-4">
-                             <Button
-                               onClick={() => handleRoleUpdate(user)}
-                               variant="outline"
-                               size="sm"
-                             >
-                               <Settings className="h-4 w-4 mr-2" />
-                               Update Role
-                             </Button>
-                           </td>
-                         </tr>
-                       ))}
-                     </tbody>
-                   </table>
-                 </div>
-               )}
-             </>
-           )}
+              {/* Table View */}
+              {viewMode === "table" && (
+                <div className="border rounded-lg overflow-hidden">
+                  <table className="w-full">
+                    <thead className="bg-gray-50 border-b">
+                      <tr>
+                        <th className="text-left p-4 font-medium text-gray-900">User</th>
+                        <th className="text-left p-4 font-medium text-gray-900">Email</th>
+                        <th className="text-left p-4 font-medium text-gray-900">Current Role</th>
+                        <th className="text-left p-4 font-medium text-gray-900">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredUsers.map((user, index) => (
+                        <tr key={user.id} className={`border-b hover:bg-gray-50 transition-colors ${index % 2 === 0 ? 'bg-white' : 'bg-gray-25'}`}>
+                          <td className="p-4">
+                            <div className="flex items-center gap-3">
+                              <Avatar className="h-8 w-8">
+                                <AvatarFallback className="bg-primary text-primary-foreground text-xs">
+                                  {getInitials(user.name)}
+                                </AvatarFallback>
+                              </Avatar>
+                              <span className="font-medium text-gray-900">{user.name}</span>
+                            </div>
+                          </td>
+                          <td className="p-4 text-gray-600">{user.email}</td>
+                          <td className="p-4">
+                            {getRoleBadge(user.roleName) || (
+                              <Badge variant="outline" className="text-gray-500">
+                                <AlertCircle className="h-3 w-3 mr-1" />
+                                No Role Assigned
+                              </Badge>
+                            )}
+                          </td>
+                          <td className="p-4">
+                            <Button
+                              onClick={() => handleRoleUpdate(user)}
+                              variant="outline"
+                              size="sm"
+                            >
+                              <Settings className="h-4 w-4 mr-2" />
+                              Update Role
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
+          )}
         </CardContent>
       </Card>
 
