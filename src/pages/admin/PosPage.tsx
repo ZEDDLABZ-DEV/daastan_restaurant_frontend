@@ -4,7 +4,7 @@ import { DeliveredOrdersList } from "../../components/pos/DeliveredOrdersList";
 import { OrderDetails } from "../../components/pos/OrderDetails";
 import { ReceiptGenerator } from "../../components/pos/ReceiptGenerator";
 import { Button } from "../../components/ui/button";
-import { HelpCircle, Loader2 } from "lucide-react";
+import { HelpCircle, Loader2, BedDouble, Table as TableIcon } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -12,12 +12,17 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
+  DialogFooter,
 } from "../../components/ui/dialog";
 import { ordersApi, PaymentDetails, WaiterOrder } from "../../lib/api/orders";
 import { useSocket } from "../../lib/SocketContext";
 import { toast } from "sonner";
 import { useAuth, Role } from "../../lib/AuthContext";
 import { useNavigate } from "react-router-dom";
+import { tablesApi } from '../../lib/api/tables';
+import { roomsApi } from '../../lib/api/rooms';
+import CartComponent from '../../components/cart/CartComponent';
+import OrderMenuModal from '../../components/pos/OrderMenuModal';
 
 export default function PosPage() {
   const { userRole } = useAuth();
@@ -31,6 +36,19 @@ export default function PosPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [printRequested, setPrintRequested] = useState(false);
+  const [newOrderDialogOpen, setNewOrderDialogOpen] = useState(false);
+  const [tables, setTables] = useState<any[]>([]);
+  const [rooms, setRooms] = useState<any[]>([]);
+  const [orderType, setOrderType] = useState<'table' | 'room'>('table');
+  const [selectedTable, setSelectedTable] = useState<string>('');
+  const [selectedRoom, setSelectedRoom] = useState<string>('');
+  const [creatingOrder, setCreatingOrder] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [activeTableId, setActiveTableId] = useState<number | null>(null);
+  const [activeRoomId, setActiveRoomId] = useState<number | null>(null);
+  const [orderTypeFilter, setOrderTypeFilter] = useState<'all' | 'room' | 'table'>('all');
+  const [orderMenuModalOpen, setOrderMenuModalOpen] = useState(false);
+  const [orderMenuModalProps, setOrderMenuModalProps] = useState<{tableId?: number, roomId?: number, menuId?: string}>({});
   
   // Only admin and waiter roles should access this page
   useEffect(() => {
@@ -106,6 +124,14 @@ export default function PosPage() {
     const interval = setInterval(fetchDeliveredOrders, 120000);
     return () => clearInterval(interval);
   }, [fetchDeliveredOrders]);
+
+  // Fetch tables and rooms for new order dialog
+  useEffect(() => {
+    if (newOrderDialogOpen) {
+      tablesApi.getAll().then(setTables);
+      roomsApi.getRooms().then(setRooms);
+    }
+  }, [newOrderDialogOpen]);
   
   // Log connection status changes
   useEffect(() => {
@@ -167,6 +193,40 @@ export default function PosPage() {
     setSelectedOrder(null);
     setCompletedOrder(null);
   };
+
+  const handleCreateOrder = async () => {
+    setCreatingOrder(true);
+    try {
+      let order;
+      if (orderType === 'table') {
+        order = await ordersApi.create({ tableId: selectedTable });
+      } else {
+        order = await ordersApi.create({ roomId: selectedRoom });
+      }
+      toast.success('Order created!');
+      setNewOrderDialogOpen(false);
+      // Optionally, select the new order or refresh order list
+      fetchDeliveredOrders();
+    } catch {
+      toast.error('Failed to create order');
+    } finally {
+      setCreatingOrder(false);
+    }
+  };
+
+  const handleNewOrder = () => {
+    if (orderType === 'table' && selectedTable) {
+      const table = tables.find(t => t.id === Number(selectedTable));
+      setOrderMenuModalProps({ tableId: Number(selectedTable), menuId: table?.menuId?.toString() });
+      setOrderMenuModalOpen(true);
+      setNewOrderDialogOpen(false);
+    } else if (orderType === 'room' && selectedRoom) {
+      // For rooms, you may want to fetch a menuId based on room type or assign a default
+      setOrderMenuModalProps({ roomId: Number(selectedRoom) });
+      setOrderMenuModalOpen(true);
+      setNewOrderDialogOpen(false);
+    }
+  };
   
   // Global help shortcut
   useEffect(() => {
@@ -205,6 +265,13 @@ export default function PosPage() {
   // Show the most recent order in receipt mode
   const orderToDisplay = receiptMode ? (completedOrder || selectedOrder) : selectedOrder;
   
+  const filteredOrders = deliveredOrders.filter(order => {
+    if (orderTypeFilter === 'all') return true;
+    if (orderTypeFilter === 'room') return !!order.roomId;
+    if (orderTypeFilter === 'table') return !!order.tableId;
+    return true;
+  });
+
   return (
     <DashboardLayout>
       <div className="space-y-6">
@@ -284,8 +351,14 @@ export default function PosPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {/* Left Panel: Delivered Orders List */}
             <div className="md:col-span-1">
+              {/* Filter tabs */}
+              <div className="flex gap-2 mb-2">
+                <button className={`px-3 py-1 rounded ${orderTypeFilter === 'all' ? 'bg-primary text-white' : 'bg-muted'}`} onClick={() => setOrderTypeFilter('all')}>All</button>
+                <button className={`px-3 py-1 rounded ${orderTypeFilter === 'room' ? 'bg-pink-600 text-white' : 'bg-muted'}`} onClick={() => setOrderTypeFilter('room')}><BedDouble className="inline h-4 w-4 mr-1" />Room Orders</button>
+                <button className={`px-3 py-1 rounded ${orderTypeFilter === 'table' ? 'bg-blue-600 text-white' : 'bg-muted'}`} onClick={() => setOrderTypeFilter('table')}><TableIcon className="inline h-4 w-4 mr-1" />Table Orders</button>
+              </div>
               <DeliveredOrdersList 
-                orders={deliveredOrders}
+                orders={filteredOrders}
                 loading={loading}
                 onOrderSelect={setSelectedOrder}
                 selectedOrderId={selectedOrder?.id || null}
@@ -321,6 +394,61 @@ export default function PosPage() {
             </div>
           </div>
         )}
+
+        {/* Add a button to open the New Order dialog */}
+        <Button onClick={() => setNewOrderDialogOpen(true)} className="mb-4">New Order</Button>
+        <Dialog open={newOrderDialogOpen} onOpenChange={setNewOrderDialogOpen}>
+          <DialogContent>
+            <DialogHeader><DialogTitle>New Order</DialogTitle></DialogHeader>
+            <div className="flex flex-col gap-4">
+              <div className="flex gap-4">
+                <Button variant={orderType === 'table' ? 'default' : 'outline'} onClick={() => setOrderType('table')}>Table Order</Button>
+                <Button variant={orderType === 'room' ? 'default' : 'outline'} onClick={() => setOrderType('room')}>Room Order</Button>
+              </div>
+              {orderType === 'table' ? (
+                <select className="border rounded p-2" value={selectedTable} onChange={e => setSelectedTable(e.target.value)}>
+                  <option value="">Select Table</option>
+                  {tables.map((t: any) => (
+                    <option key={t.id} value={t.id}>Table {t.tableNumber}</option>
+                  ))}
+                </select>
+              ) : (
+                <select className="border rounded p-2" value={selectedRoom} onChange={e => setSelectedRoom(e.target.value)}>
+                  <option value="">Select Room</option>
+                  {rooms.map((r: any) => (
+                    <option key={r.id} value={r.id}>Room {r.roomNumber} - {r.type?.name}</option>
+                  ))}
+                </select>
+              )}
+            </div>
+            <DialogFooter>
+              <Button onClick={() => setNewOrderDialogOpen(false)} variant="outline">Cancel</Button>
+              <Button onClick={handleNewOrder} disabled={creatingOrder || (orderType === 'table' ? !selectedTable : !selectedRoom)}>
+                {creatingOrder ? 'Creating...' : 'Create Order'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+        {cartOpen && (
+          <CartComponent
+            tableId={activeTableId || undefined}
+            roomId={activeRoomId || undefined}
+            isOpen={cartOpen}
+            onClose={() => setCartOpen(false)}
+            onCartUpdate={() => fetchDeliveredOrders()}
+          />
+        )}
+        <OrderMenuModal
+          open={orderMenuModalOpen}
+          onOpenChange={setOrderMenuModalOpen}
+          tableId={orderMenuModalProps.tableId}
+          roomId={orderMenuModalProps.roomId}
+          menuId={orderMenuModalProps.menuId}
+          onOrderPlaced={() => {
+            setOrderMenuModalOpen(false);
+            fetchDeliveredOrders();
+          }}
+        />
       </div>
     </DashboardLayout>
   );

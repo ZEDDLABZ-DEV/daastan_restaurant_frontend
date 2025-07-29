@@ -34,6 +34,8 @@ import {
   Filter,
   ArrowRight,
   Eye,
+  BedDouble,
+  Table as TableIcon,
 } from "lucide-react";
 import { Input } from "../../components/ui/input";
 import {
@@ -60,6 +62,7 @@ function OrdersPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedOrder, setSelectedOrder] = useState<DisplayOrder | null>(null);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+  const [orderTypeFilter, setOrderTypeFilter] = useState<'all' | 'room' | 'table'>('all');
   const { socket } = useSocket();
 
   // Set up socket listeners for real-time updates
@@ -189,11 +192,11 @@ function OrdersPage() {
     return matchesSearch && matchesStatus;
   });
 
-  const filteredOrders = [...filtered].sort((a, b) => {
-    if (statusFilter === "all") {
-      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-    }
-    return a.status.localeCompare(b.status);
+  const filteredOrders = orders.filter(order => {
+    if (orderTypeFilter === 'all') return true;
+    if (orderTypeFilter === 'room') return !!order.roomId;
+    if (orderTypeFilter === 'table') return !!order.tableId;
+    return true;
   });
 
   // Handle status update
@@ -343,6 +346,13 @@ function OrdersPage() {
         </Button>
       </div>
 
+      {/* Filter tabs */}
+      <div className="flex gap-2 mb-2">
+        <button className={`px-3 py-1 rounded ${orderTypeFilter === 'all' ? 'bg-primary text-white' : 'bg-muted'}`} onClick={() => setOrderTypeFilter('all')}>All</button>
+        <button className={`px-3 py-1 rounded ${orderTypeFilter === 'room' ? 'bg-pink-600 text-white' : 'bg-muted'}`} onClick={() => setOrderTypeFilter('room')}><BedDouble className="inline h-4 w-4 mr-1" />Room Orders</button>
+        <button className={`px-3 py-1 rounded ${orderTypeFilter === 'table' ? 'bg-blue-600 text-white' : 'bg-muted'}`} onClick={() => setOrderTypeFilter('table')}><TableIcon className="inline h-4 w-4 mr-1" />Table Orders</button>
+      </div>
+
       {loading ? (
         <div className="flex justify-center items-center h-64">
           <div className="animate-spin h-8 w-8 border-t-2 border-b-2 border-primary rounded-full"></div>
@@ -375,7 +385,16 @@ function OrdersPage() {
                 .map((order) => (
                   <TableRow key={order.id}>
                     <TableCell className="font-medium">#{order.id}</TableCell>
-                    <TableCell>{order.tableId}</TableCell>
+                    <TableCell>
+                      {/* In each order row, show badge and info */}
+                      <div className="flex items-center gap-2">
+                        {order.roomId ? (
+                          <span className="inline-flex items-center px-2 py-0.5 bg-pink-100 text-pink-700 rounded text-xs font-semibold"><BedDouble className="h-4 w-4 mr-1" />Room {order.room?.roomNumber || order.roomId}{order.room?.type ? ` - ${order.room.type.name}` : ''}</span>
+                        ) : (
+                          <span className="inline-flex items-center px-2 py-0.5 bg-blue-100 text-blue-700 rounded text-xs font-semibold"><TableIcon className="h-4 w-4 mr-1" />Table {order.table?.tableNumber || order.tableId}</span>
+                        )}
+                      </div>
+                    </TableCell>
                     <TableCell>{getStatusBadge(order.status)}</TableCell>
                     <TableCell>{order.orderItems.length} items</TableCell>
                     <TableCell>{formatPrice(order.total)}</TableCell>

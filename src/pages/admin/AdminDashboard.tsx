@@ -12,6 +12,7 @@ import { authApi } from "../../lib/api/user";
 import { menuItemsApi } from "../../lib/api/menuItems";
 import { tablesApi } from "../../lib/api/tables";
 import { categoriesApi } from "../../lib/api/categories";
+import { pulseApi } from '../../lib/api/pulse';
 import {
   ChefHat,
   Users,
@@ -24,7 +25,13 @@ import {
   TrendingUp,
   Wallet,
   DollarSign,
-  Printer
+  Printer,
+  Activity,
+  CheckCircle,
+  BedDouble,
+  Table as TableIcon,
+  IndianRupee,
+  BadgeIndianRupee
 } from "lucide-react";
 import {
   BarChart,
@@ -43,6 +50,7 @@ import {
 } from "recharts";
 import { Button } from "../../components/ui/button";
 import { useNavigate } from "react-router-dom";
+import { Skeleton } from '../../components/ui/skeleton';
 
 
 interface User {
@@ -81,6 +89,7 @@ export default function AdminDashboard() {
   const [tables, setTables] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [pulseMetrics, setPulseMetrics] = useState<any>(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -108,6 +117,10 @@ export default function AdminDashboard() {
     };
 
     fetchDashboardData();
+  }, []);
+
+  useEffect(() => {
+    pulseApi.getMetrics().then(setPulseMetrics).catch(() => {});
   }, []);
 
   // Calculate user stats
@@ -167,6 +180,47 @@ export default function AdminDashboard() {
               Print KOT
             </Button>
           </div>
+        </div>
+
+        <div className="mb-8">
+          {pulseMetrics === null ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+              {[...Array(6)].map((_, i) => (
+                <Skeleton key={i} className="h-28 bg-gray-200 rounded-xl shadow" />
+              ))}
+            </div>
+          ) : (
+            (pulseMetrics.totalOrders === 0 && pulseMetrics.activeOrders === 0 && pulseMetrics.completedOrders === 0) ? (
+              <div className="text-center text-gray-500 py-8">No metrics available yet. Add some orders, rooms, or tables to see data here!</div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+                <div className="rounded-xl shadow bg-gradient-to-br from-blue-50 to-blue-100 p-6 flex flex-col items-start">
+                  <div className="flex items-center gap-2 mb-2 text-blue-600"><TrendingUp className="h-6 w-6" />Total Orders</div>
+                  <div className="text-3xl font-bold text-blue-900">{pulseMetrics.totalOrders}</div>
+                </div>
+                <div className="rounded-xl shadow bg-gradient-to-br from-yellow-50 to-yellow-100 p-6 flex flex-col items-start">
+                  <div className="flex items-center gap-2 mb-2 text-yellow-600"><Activity className="h-6 w-6" />Active Orders</div>
+                  <div className="text-3xl font-bold text-yellow-900">{pulseMetrics.activeOrders}</div>
+                </div>
+                <div className="rounded-xl shadow bg-gradient-to-br from-green-50 to-green-100 p-6 flex flex-col items-start">
+                  <div className="flex items-center gap-2 mb-2 text-green-600"><CheckCircle className="h-6 w-6" />Completed Orders</div>
+                  <div className="text-3xl font-bold text-green-900">{pulseMetrics.completedOrders}</div>
+                </div>
+                <div className="rounded-xl shadow bg-gradient-to-br from-purple-50 to-purple-100 p-6 flex flex-col items-start">
+                  <div className="flex items-center gap-2 mb-2 text-purple-600"><BadgeIndianRupee className="h-6 w-6" />Total Revenue</div>
+                  <div className="text-3xl font-bold text-purple-900">₹{pulseMetrics.totalRevenue}</div>
+                </div>
+                <div className="rounded-xl shadow bg-gradient-to-br from-pink-50 to-pink-100 p-6 flex flex-col items-start">
+                  <div className="flex items-center gap-2 mb-2 text-pink-600"><BedDouble className="h-6 w-6" />Occupied Rooms</div>
+                  <div className="text-3xl font-bold text-pink-900">{pulseMetrics.occupiedRooms}</div>
+                </div>
+                <div className="rounded-xl shadow bg-gradient-to-br from-indigo-50 to-indigo-100 p-6 flex flex-col items-start">
+                  <div className="flex items-center gap-2 mb-2 text-indigo-600"><TableIcon className="h-6 w-6" />Occupied Tables</div>
+                  <div className="text-3xl font-bold text-indigo-900">{pulseMetrics.occupiedTables}</div>
+                </div>
+              </div>
+            )
+          )}
         </div>
 
         {/* Top Row Metrics */}

@@ -1,8 +1,23 @@
+import { useEffect, useState } from "react";
+import { useSearchParams, useNavigate } from "react-router-dom";
 import { AdminLayout } from "../../components/layout/AdminLayout";
 import { UserRoleManager } from "../../components/admin/UserRoleManager";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
 
 export default function SettingsPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  
+  // Get current tab from URL params, default to "users"
+  const currentTab = searchParams.get("tab") || "users";
+  
+  // Handle tab change and update URL
+  const handleTabChange = (value: string) => {
+    const newSearchParams = new URLSearchParams(searchParams);
+    newSearchParams.set("tab", value);
+    setSearchParams(newSearchParams);
+  };
+
   return (
     <AdminLayout>
       <div className="space-y-6">
@@ -11,7 +26,7 @@ export default function SettingsPage() {
           <p className="text-muted-foreground">Manage your application settings.</p>
         </div>
         
-        <Tabs defaultValue="users" className="w-full">
+        <Tabs value={currentTab} onValueChange={handleTabChange} className="w-full">
           <TabsList className="mb-4">
             <TabsTrigger value="users">User Management</TabsTrigger>
             <TabsTrigger value="general">General Settings</TabsTrigger>
