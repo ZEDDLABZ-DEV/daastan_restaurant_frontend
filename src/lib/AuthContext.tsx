@@ -7,7 +7,10 @@ export enum Role {
   CHEF = 1,
   WAITER = 2,
   POS_ADMIN = 3,
-  CUSTOMER = 4
+  CUSTOMER = 4,
+  POS_CASHIER = 5,
+  POS_SUPERVISOR = 6,
+  POS_MANAGER = 7
 }
 
 interface AuthContextType {

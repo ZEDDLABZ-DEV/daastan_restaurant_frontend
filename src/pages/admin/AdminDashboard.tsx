@@ -31,27 +31,23 @@ import {
   BedDouble,
   Table as TableIcon,
   IndianRupee,
-  BadgeIndianRupee
+  BadgeIndianRupee,
+  Wifi,
+  WifiOff,
+  Clock,
+  UserCheck,
+  Shield,
+  ShoppingCart,
+  RefreshCw,
+  Building2,
+  LayoutGrid,
+  ShoppingBag
 } from "lucide-react";
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-  Legend,
-  LineChart,
-  Line,
-} from "recharts";
 import { Button } from "../../components/ui/button";
 import { useNavigate } from "react-router-dom";
 import { Skeleton } from '../../components/ui/skeleton';
-
+import { Badge } from "../../components/ui/badge";
+import { Avatar, AvatarFallback } from "../../components/ui/avatar";
 
 interface User {
   id: number;
@@ -60,28 +56,14 @@ interface User {
   role: number;
 }
 
-const COLORS = ["#0088FE", "#00C49F", "#FFBB28", "#FF8042", "#8884D8"];
-
-// Sample order data (revenue by day)
-const revenueData = [
-  { day: "Mon", amount: 1200 },
-  { day: "Tue", amount: 1800 },
-  { day: "Wed", amount: 1400 },
-  { day: "Thu", amount: 2000 },
-  { day: "Fri", amount: 2400 },
-  { day: "Sat", amount: 3200 },
-  { day: "Sun", amount: 2800 },
-];
-
-// Sample order data by time of day
-const ordersByTime = [
-  { time: "6-9 AM", orders: 45 },
-  { time: "9-12 PM", orders: 85 },
-  { time: "12-3 PM", orders: 120 },
-  { time: "3-6 PM", orders: 65 },
-  { time: "6-9 PM", orders: 140 },
-  { time: "9-12 AM", orders: 90 },
-];
+interface ActiveUser {
+  userId: number;
+  name: string;
+  email: string;
+  role: number;
+  roleName: string;
+  lastSeen: string;
+}
 
 export default function AdminDashboard() {
   const [users, setUsers] = useState<User[]>([]);
@@ -90,6 +72,8 @@ export default function AdminDashboard() {
   const [categories, setCategories] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [pulseMetrics, setPulseMetrics] = useState<any>(null);
+  const [activeUsers, setActiveUsers] = useState<ActiveUser[]>([]);
+  const [activeUsersLoading, setActiveUsersLoading] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -123,6 +107,41 @@ export default function AdminDashboard() {
     pulseApi.getMetrics().then(setPulseMetrics).catch(() => {});
   }, []);
 
+  // Fetch active users
+  const fetchActiveUsers = async () => {
+    try {
+      setActiveUsersLoading(true);
+      const response = await authApi.getActiveUsers();
+      setActiveUsers(response.activeUsers || []);
+    } catch (error) {
+      console.error("Error fetching active users:", error);
+    } finally {
+      setActiveUsersLoading(false);
+    }
+  };
+
+  // Fetch active users on mount and set up interval
+  useEffect(() => {
+    fetchActiveUsers();
+    const interval = setInterval(fetchActiveUsers, 30000); // Update every 30 seconds
+    return () => clearInterval(interval);
+  }, []);
+
+  // Update user activity
+  useEffect(() => {
+    const updateActivity = async () => {
+      try {
+        await authApi.updateActivity();
+      } catch (error) {
+        console.error("Error updating activity:", error);
+      }
+    };
+
+    updateActivity();
+    const interval = setInterval(updateActivity, 60000); // Update activity every minute
+    return () => clearInterval(interval);
+  }, []);
+
   // Calculate user stats
   const chefCount = users.filter(user => user.role === 1).length;
   const waiterCount = users.filter(user => user.role === 2).length;
@@ -133,25 +152,48 @@ export default function AdminDashboard() {
   const availableItems = items.filter(item => item.isAvailable).length;
   const unavailableItems = items.length - availableItems;
 
-  // Prepare data for pie chart
-  const userRoleData = [
-    { name: "Chefs", value: chefCount },
-    { name: "Waiters", value: waiterCount },
-    { name: "Admins", value: adminCount },
-    { name: "Customers", value: customerCount },
-  ].filter(item => item.value > 0);
+  const getRoleBadge = (roleName: string) => {
+    const roleConfig = {
+      admin: { color: "bg-red-100 text-red-800 border-red-200", icon: Shield },
+      chef: { color: "bg-orange-100 text-orange-800 border-orange-200", icon: ChefHat },
+      waiter: { color: "bg-blue-100 text-blue-800 border-blue-200", icon: UserCheck },
+      "pos-admin": { color: "bg-purple-100 text-purple-800 border-purple-200", icon: ShoppingCart },
+      "pos-cashier": { color: "bg-green-100 text-green-800 border-green-200", icon: ShoppingCart },
+      "pos-supervisor": { color: "bg-yellow-100 text-yellow-800 border-yellow-200", icon: ShoppingCart },
+      "pos-manager": { color: "bg-indigo-100 text-indigo-800 border-indigo-200", icon: ShoppingCart },
+      customer: { color: "bg-gray-100 text-gray-800 border-gray-200", icon: Users },
+    };
 
-  // Category distribution data
-  const categoryItemsData = categories.map(category => ({
-    name: category.name,
-    items: items.filter(item => item.categoryId === category.id).length
-  })).filter(category => category.items > 0);
+    const config = roleConfig[roleName as keyof typeof roleConfig];
+    if (!config) return null;
+    
+    const IconComponent = config.icon;
+    return (
+      <Badge className={`${config.color} flex items-center gap-1`}>
+        <IconComponent className="h-3 w-3" />
+        {roleName.replace('-', ' ').replace(/\b\w/g, l => l.toUpperCase())}
+      </Badge>
+    );
+  };
 
-  // Item availability data
-  const availabilityData = [
-    { name: "Available", value: availableItems },
-    { name: "Unavailable", value: unavailableItems },
-  ];
+  const getInitials = (name: string) => {
+    return name
+      .split(' ')
+      .map(word => word[0])
+      .join('')
+      .toUpperCase()
+      .slice(0, 2);
+  };
+
+  const formatTimeAgo = (timestamp: string) => {
+    const now = new Date();
+    const lastSeen = new Date(timestamp);
+    const diffInSeconds = Math.floor((now.getTime() - lastSeen.getTime()) / 1000);
+    
+    if (diffInSeconds < 60) return 'Just now';
+    if (diffInSeconds < 3600) return `${Math.floor(diffInSeconds / 60)}m ago`;
+    return `${Math.floor(diffInSeconds / 3600)}h ago`;
+  };
 
   if (loading) {
     return (
@@ -174,14 +216,19 @@ export default function AdminDashboard() {
             <h1 className="text-3xl font-bold tracking-tight">Admin Dashboard</h1>
             <p className="text-muted-foreground">Welcome to your administration dashboard.</p>
           </div>
-          <div>
+          <div className="flex gap-2">
+            <Button onClick={() => navigate("/admin/reports")} variant="outline">
+              <FileText size={20} className="mr-2" />
+              View Reports
+            </Button>
             <Button onClick={() => navigate("/waiter/ordersKOT")}>
-              <Printer size={20} />
+              <Printer size={20} className="mr-2" />
               Print KOT
             </Button>
           </div>
         </div>
 
+        {/* Key Metrics */}
         <div className="mb-8">
           {pulseMetrics === null ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
@@ -195,27 +242,39 @@ export default function AdminDashboard() {
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
                 <div className="rounded-xl shadow bg-gradient-to-br from-blue-50 to-blue-100 p-6 flex flex-col items-start">
-                  <div className="flex items-center gap-2 mb-2 text-blue-600"><TrendingUp className="h-6 w-6" />Total Orders</div>
+                  <div className="flex items-center gap-2 mb-2 text-blue-600">
+                    <TrendingUp className="h-6 w-6" />Total Orders
+                  </div>
                   <div className="text-3xl font-bold text-blue-900">{pulseMetrics.totalOrders}</div>
                 </div>
                 <div className="rounded-xl shadow bg-gradient-to-br from-yellow-50 to-yellow-100 p-6 flex flex-col items-start">
-                  <div className="flex items-center gap-2 mb-2 text-yellow-600"><Activity className="h-6 w-6" />Active Orders</div>
+                  <div className="flex items-center gap-2 mb-2 text-yellow-600">
+                    <Activity className="h-6 w-6" />Active Orders
+                  </div>
                   <div className="text-3xl font-bold text-yellow-900">{pulseMetrics.activeOrders}</div>
                 </div>
                 <div className="rounded-xl shadow bg-gradient-to-br from-green-50 to-green-100 p-6 flex flex-col items-start">
-                  <div className="flex items-center gap-2 mb-2 text-green-600"><CheckCircle className="h-6 w-6" />Completed Orders</div>
+                  <div className="flex items-center gap-2 mb-2 text-green-600">
+                    <CheckCircle className="h-6 w-6" />Completed Orders
+                  </div>
                   <div className="text-3xl font-bold text-green-900">{pulseMetrics.completedOrders}</div>
                 </div>
                 <div className="rounded-xl shadow bg-gradient-to-br from-purple-50 to-purple-100 p-6 flex flex-col items-start">
-                  <div className="flex items-center gap-2 mb-2 text-purple-600"><BadgeIndianRupee className="h-6 w-6" />Total Revenue</div>
+                  <div className="flex items-center gap-2 mb-2 text-purple-600">
+                    <BadgeIndianRupee className="h-6 w-6" />Total Revenue
+                  </div>
                   <div className="text-3xl font-bold text-purple-900">₹{pulseMetrics.totalRevenue}</div>
                 </div>
                 <div className="rounded-xl shadow bg-gradient-to-br from-pink-50 to-pink-100 p-6 flex flex-col items-start">
-                  <div className="flex items-center gap-2 mb-2 text-pink-600"><BedDouble className="h-6 w-6" />Occupied Rooms</div>
+                  <div className="flex items-center gap-2 mb-2 text-pink-600">
+                    <BedDouble className="h-6 w-6" />Occupied Rooms
+                  </div>
                   <div className="text-3xl font-bold text-pink-900">{pulseMetrics.occupiedRooms}</div>
                 </div>
                 <div className="rounded-xl shadow bg-gradient-to-br from-indigo-50 to-indigo-100 p-6 flex flex-col items-start">
-                  <div className="flex items-center gap-2 mb-2 text-indigo-600"><TableIcon className="h-6 w-6" />Occupied Tables</div>
+                  <div className="flex items-center gap-2 mb-2 text-indigo-600">
+                    <TableIcon className="h-6 w-6" />Occupied Tables
+                  </div>
                   <div className="text-3xl font-bold text-indigo-900">{pulseMetrics.occupiedTables}</div>
                 </div>
               </div>
@@ -223,47 +282,105 @@ export default function AdminDashboard() {
           )}
         </div>
 
-        {/* Top Row Metrics */}
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        {/* Main Content Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Active Users */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3 }}
+            transition={{ duration: 0.4 }}
           >
-            <Card className="bg-gradient-to-br from-indigo-50 to-background">
-              <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
-                <CardTitle className="text-md font-medium">Chefs</CardTitle>
-                <ChefHat className="h-5 w-5 text-indigo-500" />
+            <Card>
+              <CardHeader>
+                <div className="flex justify-between items-center">
+                  <div>
+                    <CardTitle className="flex items-center gap-2">
+                      <Users className="h-5 w-5 text-primary" />
+                      Active Users
+                    </CardTitle>
+                    <CardDescription>Users currently active in the system</CardDescription>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge
+                      variant="outline"
+                      className="border-green-500 bg-green-50 text-green-700 flex items-center gap-1"
+                    >
+                      <div className="relative">
+                        <Wifi className="h-3 w-3" />
+                        <span className="absolute top-0 right-0 h-1.5 w-1.5 rounded-full bg-green-500 animate-ping"></span>
+                      </div>
+                      Live
+                    </Badge>
+                    <Button onClick={fetchActiveUsers} variant="outline" size="sm">
+                      <RefreshCw className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">{chefCount}</div>
-                <p className="text-xs text-muted-foreground">Total chef staff</p>
+                {activeUsersLoading ? (
+                  <div className="flex justify-center items-center py-8">
+                    <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                  </div>
+                ) : activeUsers.length === 0 ? (
+                  <div className="text-center py-8 text-gray-500">
+                    <Users className="h-12 w-12 mx-auto mb-4 text-gray-300" />
+                    <p>No active users at the moment.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {activeUsers.slice(0, 5).map((user) => (
+                      <div key={user.userId} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                        <div className="flex items-center gap-3">
+                          <Avatar className="h-8 w-8">
+                            <AvatarFallback className="bg-primary text-primary-foreground text-xs">
+                              {getInitials(user.name)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <p className="font-medium text-sm">{user.name}</p>
+                            <p className="text-xs text-gray-500">{user.email}</p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {getRoleBadge(user.roleName)}
+                          <div className="text-xs text-gray-500">
+                            {formatTimeAgo(user.lastSeen)}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                    {activeUsers.length > 5 && (
+                      <div className="text-center pt-2">
+                        <p className="text-sm text-gray-500">
+                          +{activeUsers.length - 5} more active users
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
               </CardContent>
             </Card>
           </motion.div>
 
+          {/* Quick Stats */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, delay: 0.1 }}
+            transition={{ duration: 0.5 }}
+            className="space-y-4"
           >
-            <Card className="bg-gradient-to-br from-green-50 to-background">
+            <Card className="bg-gradient-to-br from-emerald-50 to-background">
               <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
-                <CardTitle className="text-md font-medium">Waiters</CardTitle>
-                <Users className="h-5 w-5 text-green-500" />
+                <CardTitle className="text-md font-medium">Users</CardTitle>
+                <Users className="h-5 w-5 text-emerald-500" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">{waiterCount}</div>
-                <p className="text-xs text-muted-foreground">Total waiter staff</p>
+                <div className="text-2xl font-bold">{users.length}</div>
+                <p className="text-xs text-muted-foreground">Total registered users</p>
               </CardContent>
             </Card>
-          </motion.div>
 
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, delay: 0.2 }}
-          >
             <Card className="bg-gradient-to-br from-amber-50 to-background">
               <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
                 <CardTitle className="text-md font-medium">Items</CardTitle>
@@ -274,13 +391,7 @@ export default function AdminDashboard() {
                 <p className="text-xs text-muted-foreground">Menu items total</p>
               </CardContent>
             </Card>
-          </motion.div>
 
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, delay: 0.3 }}
-          >
             <Card className="bg-gradient-to-br from-rose-50 to-background">
               <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
                 <CardTitle className="text-md font-medium">Tables</CardTitle>
@@ -291,183 +402,69 @@ export default function AdminDashboard() {
                 <p className="text-xs text-muted-foreground">Total restaurant tables</p>
               </CardContent>
             </Card>
-          </motion.div>
-        </div>
 
-        {/* Main Charts Section */}
-        <div className="grid gap-4 md:grid-cols-2">
-          {/* Revenue Chart */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4 }}
-            className="col-span-2"
-          >
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <DollarSign className="h-5 w-5 text-primary" />
-                  Weekly Revenue
-                </CardTitle>
-                <CardDescription>Revenue trends for the past week</CardDescription>
+            <Card className="bg-gradient-to-br from-violet-50 to-background">
+              <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
+                <CardTitle className="text-md font-medium">Categories</CardTitle>
+                <FileText className="h-5 w-5 text-violet-500" />
               </CardHeader>
-              <CardContent className="h-80">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={revenueData} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                    <XAxis dataKey="day" />
-                    <YAxis />
-                    <Tooltip formatter={(value) => [`$${value}`, 'Revenue']} />
-                    <Line
-                      type="monotone"
-                      dataKey="amount"
-                      stroke="hsl(var(--primary))"
-                      strokeWidth={2}
-                      activeDot={{ r: 8 }}
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-              </CardContent>
-            </Card>
-          </motion.div>
-
-          {/* Staff Distribution */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-          >
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Users className="h-5 w-5 text-primary" />
-                  Staff Distribution
-                </CardTitle>
-                <CardDescription>Breakdown of staff by role</CardDescription>
-              </CardHeader>
-              <CardContent className="h-72">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={userRoleData}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={60}
-                      outerRadius={90}
-                      paddingAngle={5}
-                      dataKey="value"
-                      label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                    >
-                      {userRoleData.map((_, index) => (
-                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <Tooltip formatter={(value) => [value, 'Count']} />
-                    <Legend />
-                  </PieChart>
-                </ResponsiveContainer>
-              </CardContent>
-            </Card>
-          </motion.div>
-
-          {/* Orders by Time */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.1 }}
-          >
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Receipt className="h-5 w-5 text-primary" />
-                  Order Distribution
-                </CardTitle>
-                <CardDescription>Orders by time of day</CardDescription>
-              </CardHeader>
-              <CardContent className="h-72">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={ordersByTime} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                    <XAxis dataKey="time" />
-                    <YAxis />
-                    <Tooltip formatter={(value) => [value, 'Orders']} />
-                    <Bar dataKey="orders" fill="hsl(var(--primary))" />
-                  </BarChart>
-                </ResponsiveContainer>
-              </CardContent>
-            </Card>
-          </motion.div>
-
-          {/* Category Distribution */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-          >
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <FileText className="h-5 w-5 text-primary" />
-                  Categories
-                </CardTitle>
-                <CardDescription>Menu items by category</CardDescription>
-              </CardHeader>
-              <CardContent className="h-72">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={categoryItemsData}
-                    layout="vertical"
-                    margin={{ top: 5, right: 30, left: 70, bottom: 5 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-                    <XAxis type="number" />
-                    <YAxis dataKey="name" type="category" width={60} />
-                    <Tooltip formatter={(value) => [value, 'Items']} />
-                    <Bar dataKey="items" fill="hsl(var(--primary))" />
-                  </BarChart>
-                </ResponsiveContainer>
-              </CardContent>
-            </Card>
-          </motion.div>
-
-          {/* Item Availability */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.1 }}
-          >
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Utensils className="h-5 w-5 text-primary" />
-                  Item Availability
-                </CardTitle>
-                <CardDescription>Available vs unavailable items</CardDescription>
-              </CardHeader>
-              <CardContent className="h-72">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={availabilityData}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={60}
-                      outerRadius={90}
-                      paddingAngle={5}
-                      dataKey="value"
-                      label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                    >
-                      <Cell fill="#4ade80" />
-                      <Cell fill="#f87171" />
-                    </Pie>
-                    <Tooltip formatter={(value) => [value, 'Items']} />
-                    <Legend />
-                  </PieChart>
-                </ResponsiveContainer>
+              <CardContent>
+                <div className="text-2xl font-bold">{categories.length}</div>
+                <p className="text-xs text-muted-foreground">Menu categories</p>
               </CardContent>
             </Card>
           </motion.div>
         </div>
+
+        {/* Quick Actions */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6 }}
+        >
+          <Card>
+            <CardHeader>
+              <CardTitle>Quick Actions</CardTitle>
+              <CardDescription>Common administrative tasks</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <Button 
+                  onClick={() => navigate("/admin/users")} 
+                  variant="outline" 
+                  className="h-20 flex flex-col gap-2"
+                >
+                  <Users className="h-6 w-6" />
+                  <span>Manage Users</span>
+                </Button>
+                <Button 
+                  onClick={() => navigate("/admin/reports")} 
+                  variant="outline" 
+                  className="h-20 flex flex-col gap-2"
+                >
+                  <FileText className="h-6 w-6" />
+                  <span>View Reports</span>
+                </Button>
+                <Button 
+                  onClick={() => navigate("/admin/categories")} 
+                  variant="outline" 
+                  className="h-20 flex flex-col gap-2"
+                >
+                  <LayoutGrid className="h-6 w-6" />
+                  <span>Categories</span>
+                </Button>
+                <Button 
+                  onClick={() => navigate("/admin/items")} 
+                  variant="outline" 
+                  className="h-20 flex flex-col gap-2"
+                >
+                  <ShoppingBag className="h-6 w-6" />
+                  <span>Items</span>
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
       </div>
     </DashboardLayout>
   );

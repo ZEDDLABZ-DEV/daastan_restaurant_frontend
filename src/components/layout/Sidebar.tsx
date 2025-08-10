@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   LogOut,
+  ChevronDown,
 } from "lucide-react";
 import { Button } from "../ui/button";
 import { Dispatch, SetStateAction, useEffect, useState } from "react";
@@ -15,10 +16,14 @@ import { getAllMenuItems } from "../../types/sidebarItems";
 interface SidebarItemProps {
   icon: React.ReactNode;
   title: string;
-  path: string;
+  path: string | null;
   isExpanded: boolean;
   isActive: boolean;
   disabled?: boolean;
+  isDropdown?: boolean;
+  children?: any[];
+  isDropdownOpen?: boolean;
+  onToggleDropdown?: () => void;
 }
 
 const SidebarItem = ({
@@ -28,9 +33,85 @@ const SidebarItem = ({
   isExpanded,
   isActive,
   disabled = false,
+  isDropdown = false,
+  children = [],
+  isDropdownOpen = false,
+  onToggleDropdown,
 }: SidebarItemProps) => {
+  const hasAccess = children.length > 0 ? children.some((child: any) => !child.disabled) : !disabled;
+
+  if (isDropdown) {
+    return (
+      <div>
+        <button
+          onClick={onToggleDropdown}
+          disabled={!hasAccess}
+          className={cn(
+            "w-full flex items-center gap-2 px-3 py-2 my-1 rounded-lg transition-all",
+            isActive
+              ? "bg-primary text-primary-foreground"
+              : !hasAccess
+              ? "opacity-50 cursor-not-allowed"
+              : "hover:bg-accent/50 text-foreground/80 hover:text-foreground"
+          )}
+        >
+          <span className="text-lg">{icon}</span>
+          <AnimatePresence>
+            {isExpanded && (
+              <motion.div
+                initial={{ opacity: 0, width: 0 }}
+                animate={{ opacity: 1, width: "auto" }}
+                exit={{ opacity: 0, width: 0 }}
+                transition={{ duration: 0.2 }}
+                className="overflow-hidden whitespace-nowrap flex-1 flex items-center justify-between"
+              >
+                <span>{title}</span>
+                <motion.div
+                  animate={{ rotate: isDropdownOpen ? 180 : 0 }}
+                  transition={{ duration: 0.2 }}
+                >
+                  <ChevronDown size={16} />
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </button>
+        
+        <AnimatePresence>
+          {isDropdownOpen && isExpanded && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.2 }}
+              className="ml-4 space-y-1 overflow-hidden"
+            >
+              {children.map((child: any) => (
+                <Link key={child.path} to={child.path}>
+                  <motion.div
+                    className={cn(
+                      "flex items-center gap-2 px-3 py-2 rounded-lg transition-all",
+                      location.pathname === child.path
+                        ? "bg-primary/20 text-primary"
+                        : "hover:bg-accent/30 text-foreground/70 hover:text-foreground"
+                    )}
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                  >
+                    <span className="text-sm">{child.icon}</span>
+                    <span className="text-sm">{child.title}</span>
+                  </motion.div>
+                </Link>
+              ))}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    );
+  }
+
   return (
-    <Link to={disabled ? "#" : path} onClick={(e) => disabled && e.preventDefault()}>
+    <Link to={disabled ? "#" : path || "#"} onClick={(e) => disabled && e.preventDefault()}>
       <motion.div
         className={cn(
           "flex items-center gap-2 px-3 py-2 my-1 rounded-lg transition-all",
@@ -75,6 +156,7 @@ export function Sidebar({ isExpanded, setIsExpanded }: SidebarProps) {
   const [userProfile, setUserProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [menuItems, setMenuItems] = useState<any>([]);
+  const [openDropdowns, setOpenDropdowns] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     // Fetch user profile when the component mounts
@@ -112,6 +194,24 @@ export function Sidebar({ isExpanded, setIsExpanded }: SidebarProps) {
 
   const toggleSidebar = () => {
     setIsExpanded(!isExpanded);
+  };
+
+  const toggleDropdown = (title: string) => {
+    setOpenDropdowns(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(title)) {
+        newSet.delete(title);
+      } else {
+        newSet.add(title);
+      }
+      return newSet;
+    });
+  };
+
+  // Check if any child item is active for dropdown highlighting
+  const isDropdownActive = (item: any) => {
+    if (!item.children) return false;
+    return item.children.some((child: any) => location.pathname === child.path);
   };
 
   if (loading) {
@@ -187,17 +287,35 @@ export function Sidebar({ isExpanded, setIsExpanded }: SidebarProps) {
 
         <nav className="flex-1 overflow-y-auto p-2">
           <div className="space-y-1">
-            {menuItems.map((item: any) => (
-              <SidebarItem
-                key={item.path}
-                icon={item.icon}
-                title={item.title}
-                path={item.path}
-                isExpanded={isExpanded}
-                isActive={location.pathname === item.path}
-                disabled={userRole !== null && !item.roles.includes(userRole)}
-              />
-            ))}
+            {menuItems.map((item: any) => {
+              const isDropdown = item.isDropdown && item.children && item.children.length > 0;
+              const isActive = isDropdown ? isDropdownActive(item) : location.pathname === item.path;
+              const isDropdownOpen = openDropdowns.has(item.title);
+              
+              // Check if user has access to any child items
+              const hasAccessToChildren = isDropdown ? 
+                item.children.some((child: any) => userRole !== null && child.roles.includes(userRole)) : 
+                true;
+
+              return (
+                <SidebarItem
+                  key={item.title}
+                  icon={item.icon}
+                  title={item.title}
+                  path={item.path}
+                  isExpanded={isExpanded}
+                  isActive={isActive}
+                  disabled={userRole !== null && !item.roles.includes(userRole)}
+                  isDropdown={isDropdown}
+                  children={item.children?.map((child: any) => ({
+                    ...child,
+                    disabled: userRole !== null && !child.roles.includes(userRole)
+                  }))}
+                  isDropdownOpen={isDropdownOpen}
+                  onToggleDropdown={() => toggleDropdown(item.title)}
+                />
+              );
+            })}
           </div>
         </nav>
 

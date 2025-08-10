@@ -17,8 +17,12 @@ function PosGuard({ children }: { children: ReactNode }) {
     return <Navigate to="/login" replace />;
   }
 
-  // Allow only ADMIN and POS_ADMIN to access POS
-  if (userRole !== Role.ADMIN && userRole !== Role.POS_ADMIN) {
+  // Allow only ADMIN and POS roles to access POS
+  if (userRole !== Role.ADMIN && 
+      userRole !== Role.POS_ADMIN && 
+      userRole !== Role.POS_CASHIER && 
+      userRole !== Role.POS_SUPERVISOR && 
+      userRole !== Role.POS_MANAGER) {
     return <Navigate to="/" replace />;
   }
 
@@ -40,6 +44,9 @@ const SettingsPage = lazy(() => import("./pages/admin/SettingsPage"));
 const PosPage = lazy(() => import("./pages/admin/PosPage"));
 const RoomPage = lazy(() => import("./pages/admin/RoomPage"));
 const ShiftManagementPage = lazy(() => import("./pages/admin/ShiftManagementPage"));
+const ReportsPage = lazy(() => import("./pages/admin/ReportsPage"));
+const UserManagementPage = lazy(() => import("./pages/admin/UserManagementPage"));
+const BanquetHallPage = lazy(() => import("./pages/admin/BanquetHallPage"));
 
 // Chef pages
 const ChefDashboard = lazy(() => import("./pages/chef/index"));
@@ -88,6 +95,22 @@ function App() {
                 element={
                   <AuthGuard>
                     <AdminDashboard />
+                  </AuthGuard>
+                }
+              />
+              <Route
+                path="/admin/users"
+                element={
+                  <AuthGuard>
+                    <UserManagementPage />
+                  </AuthGuard>
+                }
+              />
+              <Route
+                path="/admin/reports"
+                element={
+                  <AuthGuard>
+                    <ReportsPage />
                   </AuthGuard>
                 }
               />
@@ -144,6 +167,14 @@ function App() {
                 element={
                   <AuthGuard>
                     <ShiftManagementPage />
+                  </AuthGuard>
+                }
+              />
+              <Route
+                path="/admin/banquet"
+                element={
+                  <AuthGuard>
+                    <BanquetHallPage />
                   </AuthGuard>
                 }
               />

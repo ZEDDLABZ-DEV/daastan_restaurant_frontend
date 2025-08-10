@@ -80,13 +80,31 @@ const roleConfig = {
     label: "POS Admin", 
     color: "bg-purple-100 text-purple-800 border-purple-200", 
     icon: ShoppingCart,
-    description: "Point of sale system management"
+    description: "Legacy POS admin role"
   },
   customer: { 
     label: "Customer", 
     color: "bg-gray-100 text-gray-800 border-gray-200", 
     icon: Users,
     description: "Basic customer access"
+  },
+  "pos-cashier": { 
+    label: "POS Cashier", 
+    color: "bg-green-100 text-green-800 border-green-200", 
+    icon: ShoppingCart,
+    description: "Basic POS operations with limited discount authority (5%)"
+  },
+  "pos-supervisor": { 
+    label: "POS Supervisor", 
+    color: "bg-yellow-100 text-yellow-800 border-yellow-200", 
+    icon: ShoppingCart,
+    description: "Supervisory POS operations with moderate discount authority (15%)"
+  },
+  "pos-manager": { 
+    label: "POS Manager", 
+    color: "bg-indigo-100 text-indigo-800 border-indigo-200", 
+    icon: ShoppingCart,
+    description: "Managerial POS operations with high discount authority (25%)"
   }
 };
 
@@ -230,6 +248,9 @@ export function UserRoleManager() {
     waiter: users.filter(u => u.roleName === 'waiter').length,
     posAdmin: users.filter(u => u.roleName === 'pos-admin').length,
     customer: users.filter(u => u.roleName === 'customer').length,
+    posCashier: users.filter(u => u.roleName === 'pos-cashier').length,
+    posSupervisor: users.filter(u => u.roleName === 'pos-supervisor').length,
+    posManager: users.filter(u => u.roleName === 'pos-manager').length,
     noRole: users.filter(u => !u.roleName || u.roleName === 'null').length
   };
 
@@ -356,6 +377,9 @@ export function UserRoleManager() {
                   <SelectItem value="chef">Chef</SelectItem>
                   <SelectItem value="waiter">Waiter</SelectItem>
                   <SelectItem value="pos-admin">POS Admin</SelectItem>
+                  <SelectItem value="pos-cashier">POS Cashier</SelectItem>
+                  <SelectItem value="pos-supervisor">POS Supervisor</SelectItem>
+                  <SelectItem value="pos-manager">POS Manager</SelectItem>
                   <SelectItem value="customer">Customer</SelectItem>
                 </SelectContent>
               </Select>
