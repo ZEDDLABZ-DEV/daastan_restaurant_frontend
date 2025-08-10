@@ -7,7 +7,10 @@ export enum Role {
   CHEF = 1,
   WAITER = 2,
   POS_ADMIN = 3,
-  CUSTOMER = 4
+  CUSTOMER = 4,
+  POS_CASHIER = 5,
+  POS_SUPERVISOR = 6,
+  POS_MANAGER = 7
 }
 
 interface AuthContextType {
@@ -17,6 +20,7 @@ interface AuthContextType {
   login: (token: string, role?: Role) => void;
   logout: () => void;
   hasRole: (role: Role) => boolean;
+  loading: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -24,6 +28,7 @@ const AuthContext = createContext<AuthContextType | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [userRole, setUserRole] = useState<Role | null>(null);
+  const [loading, setLoading] = useState(true);
 
   // Check localStorage on initial load and validate token
   useEffect(() => {
@@ -43,6 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         logout();
       }
     }
+    setLoading(false);
   }, []);
 
   // Add periodic token validation check
@@ -93,7 +99,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         userRole,
         login,
         logout: handleLogout,
-        hasRole
+        hasRole,
+        loading
       }}
     >
       {children}

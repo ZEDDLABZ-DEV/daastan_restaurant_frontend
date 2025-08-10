@@ -1,7 +1,7 @@
 import { apiClient } from './client';
 
 // Role type definition
-export type UserRole = 'admin' | 'chef' | 'waiter' | 'customer' | 'pos-admin';
+export type UserRole = 'admin' | 'chef' | 'waiter' | 'customer' | 'pos-admin' | 'pos-cashier' | 'pos-supervisor' | 'pos-manager';
 
 // Auth endpoints
 export const authApi = {
@@ -37,6 +37,32 @@ export const authApi = {
   
   getAllUsers: async () => {
     const response = await apiClient.get("/users");
+    return response.data;
+  },
+
+  // Active user tracking
+  updateActivity: async () => {
+    const response = await apiClient.post("/users/activity");
+    return response.data;
+  },
+
+  getActiveUsers: async () => {
+    const response = await apiClient.get("/users/active-users");
+    return response.data;
+  },
+
+  // Discount management
+  getDiscountLimit: async (role: number) => {
+    const response = await apiClient.get(`/users/discount-limit/${role}`);
+    return response.data;
+  },
+
+  validateDiscount: async (userId: number, discountPercentage: number, recipientName: string) => {
+    const response = await apiClient.post("/users/validate-discount", {
+      userId,
+      discountPercentage,
+      recipientName
+    });
     return response.data;
   }
 };

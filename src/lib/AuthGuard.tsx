@@ -8,7 +8,7 @@ interface AuthGuardProps {
 }
 
 export function AuthGuard({ children }: AuthGuardProps) {
-  const { isAuthenticated, userRole } = useAuth();
+  const { isAuthenticated, userRole, loading } = useAuth();
   const location = useLocation();
   const [isTokenValid, setIsTokenValid] = useState(true);
 
@@ -21,6 +21,11 @@ export function AuthGuard({ children }: AuthGuardProps) {
     
     checkToken();
   }, [location.pathname]);
+
+  // Show loading spinner while auth state is being restored
+  if (loading) {
+    return <div>Loading...</div>;
+  }
 
   // If token is invalid or user is not authenticated, redirect to login
   if (!isAuthenticated || !isTokenValid) {

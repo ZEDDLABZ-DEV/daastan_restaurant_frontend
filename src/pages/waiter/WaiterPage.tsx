@@ -8,6 +8,8 @@ import {
   ArrowRight,
   Wifi,
   WifiOff,
+  BedDouble,
+  Table as TableIcon,
 } from "lucide-react";
 import { WaiterLayout } from "../../components/layout/WaiterLayout";
 import { Button } from "../../components/ui/button";
@@ -444,7 +446,11 @@ export default function WaiterPage() {
                       <CardHeader className="pb-3">
                         <div className="flex justify-between items-center">
                           <CardTitle className="text-xl">
-                            Table {order.table?.tableNumber}
+                            {order.roomId ? (
+                              <span className="inline-flex items-center gap-1"><BedDouble className="h-5 w-5 text-pink-500" />Room {order.room?.roomNumber || order.roomId}{order.room?.type ? ` - ${order.room.type.name}` : ''}</span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1"><TableIcon className="h-5 w-5 text-blue-500" />Table {order.table?.tableNumber || order.tableId}</span>
+                            )}
                           </CardTitle>
                           <Badge
                             variant={

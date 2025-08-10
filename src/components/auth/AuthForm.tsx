@@ -6,6 +6,7 @@ import { motion } from "framer-motion";
 import { useAuth } from "../../lib/AuthContext";
 import { authApi } from "../../lib/api/user";
 import { useNavigate } from "react-router-dom";
+import { shiftApi } from '../../lib/api/shift';
 import {
   Form,
   FormControl,
@@ -61,6 +62,8 @@ export function AuthForm({ type, onSuccess }: AuthFormProps) {
   const [isLoading, setIsLoading] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
+  const [showShiftPrompt, setShowShiftPrompt] = useState(false);
+  const [activeShift, setActiveShift] = useState<any>(null);
 
   const isLogin = type === "login";
   const schema = isLogin ? loginSchema : signupSchema;
@@ -81,6 +84,14 @@ export function AuthForm({ type, onSuccess }: AuthFormProps) {
           (values as LoginFormValues).password
         );
         login(token, user.role);
+        // Check for shift roles
+        if (["waiter", "chef", "pos-admin"].includes(user.role)) {
+          try {
+            const shift = await shiftApi.getActive();
+            if (!shift) setShowShiftPrompt(true);
+            else setActiveShift(shift);
+          } catch { setShowShiftPrompt(true); }
+        }
         toast.success(`Welcome back, ${user.name}!`);
         if (onSuccess) onSuccess();
       } else {
@@ -263,6 +274,26 @@ export function AuthForm({ type, onSuccess }: AuthFormProps) {
           </Form>
         </CardContent>
       </Card>
+      {showShiftPrompt && (
+        <div className="p-4 bg-yellow-100 rounded mt-4">
+          <div className="mb-2">You have not started your shift. Would you like to start now?</div>
+          <Button onClick={async () => {
+            await shiftApi.start();
+            setShowShiftPrompt(false);
+            toast.success('Shift started!');
+          }}>Start Shift</Button>
+        </div>
+      )}
+      {activeShift && (
+        <div className="p-4 bg-green-100 rounded mt-4">
+          <div className="mb-2">Active Shift started at: {new Date(activeShift.startTime).toLocaleString()}</div>
+          <Button onClick={async () => {
+            await shiftApi.end();
+            setActiveShift(null);
+            toast.success('Shift ended!');
+          }}>End Shift</Button>
+        </div>
+      )}
     </motion.div>
   );
 }

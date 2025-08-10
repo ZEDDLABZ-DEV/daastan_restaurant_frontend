@@ -24,6 +24,15 @@ export interface WaiterOrder {
     tableNumber: number;
     name?: string;
   };
+  roomId?: number;
+  room?: {
+    id: number;
+    roomNumber: string;
+    type?: {
+      id: number;
+      name: string;
+    };
+  };
   status: 'PENDING' | 'PREPARING' | 'READY' | 'DELIVERED' | 'COMPLETED' | 'CANCELLED';
   total: number;
   orderItems: OrderItem[];
@@ -127,5 +136,11 @@ export const ordersApi = {
       console.error('Error completing order:', error);
       throw error;
     }
+  },
+
+  // Create order (table or room)
+  create: async (data: { tableId?: string; roomId?: string }) => {
+    const response = await apiClient.post('/orders', data);
+    return response.data;
   }
 }; 

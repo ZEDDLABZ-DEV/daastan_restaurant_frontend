@@ -8,7 +8,7 @@ import {
 } from "../ui/card";
 import { WaiterOrder, ordersApi } from "../../lib/api/orders";
 import { format, isAfter, subHours, startOfDay, endOfDay } from "date-fns";
-import { Loader2, Calendar, RefreshCw } from "lucide-react";
+import { Loader2, Calendar, RefreshCw, BedDouble, Table as TableIcon } from "lucide-react";
 import { useSocket } from "../../lib/SocketContext";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
@@ -106,6 +106,7 @@ export function DeliveredOrdersList({
     new Date()
   );
   const [fetchingAll, setFetchingAll] = useState<boolean>(false);
+  const [orderTypeFilter, setOrderTypeFilter] = useState<'all' | 'room' | 'table'>('all');
 
   useEffect(() => {
     fetchOrders();
@@ -151,6 +152,14 @@ export function DeliveredOrdersList({
     const dayEnd = endOfDay(selectedDate);
 
     return orderTime >= dayStart && orderTime <= dayEnd;
+  });
+
+  // Filter orders by type
+  const filteredOrders = orders.filter(order => {
+    if (orderTypeFilter === 'all') return true;
+    if (orderTypeFilter === 'room') return !!order.roomId;
+    if (orderTypeFilter === 'table') return !!order.tableId;
+    return true;
   });
 
   // Decide which orders to display based on active tab
@@ -482,7 +491,11 @@ export function DeliveredOrdersList({
                       </div>
                     </div>
                     <div className="text-sm text-muted-foreground mb-1">
-                      Table {order.table?.tableNumber || "Unknown"}
+                      {order.roomId ? (
+                        <span className="inline-flex items-center px-2 py-0.5 bg-pink-100 text-pink-700 rounded text-xs font-semibold"><BedDouble className="h-4 w-4 mr-1" />Room {order.room?.roomNumber || order.roomId}{order.room?.type ? ` - ${order.room.type.name}` : ''}</span>
+                      ) : (
+                        <span className="inline-flex items-center px-2 py-0.5 bg-blue-100 text-blue-700 rounded text-xs font-semibold"><TableIcon className="h-4 w-4 mr-1" />Table {order.table?.tableNumber || order.tableId}</span>
+                      )}
                     </div>
                     <div className="text-sm font-medium">
                       ₹{Number(order.total).toFixed(2)}
@@ -504,6 +517,12 @@ export function DeliveredOrdersList({
                 Today
               </Button>
             </div>
+            {/* Filter tabs */}
+            <div className="flex gap-2 mb-2">
+              <button className={`px-3 py-1 rounded ${orderTypeFilter === 'all' ? 'bg-primary text-white' : 'bg-muted'}`} onClick={() => setOrderTypeFilter('all')}>All</button>
+              <button className={`px-3 py-1 rounded ${orderTypeFilter === 'room' ? 'bg-pink-600 text-white' : 'bg-muted'}`} onClick={() => setOrderTypeFilter('room')}><BedDouble className="inline h-4 w-4 mr-1" />Room Orders</button>
+              <button className={`px-3 py-1 rounded ${orderTypeFilter === 'table' ? 'bg-blue-600 text-white' : 'bg-muted'}`} onClick={() => setOrderTypeFilter('table')}><TableIcon className="inline h-4 w-4 mr-1" />Table Orders</button>
+            </div>
             {fetchingAll ? (
               <div className="flex items-center justify-center h-[calc(100vh-350px)]">
                 <div className="text-center">
@@ -511,12 +530,12 @@ export function DeliveredOrdersList({
                   <p className="text-muted-foreground">Loading all orders...</p>
                 </div>
               </div>
-            ) : dateFilteredOrders.length === 0 ? (
+            ) : filteredOrders.length === 0 ? (
               <div className="flex items-center justify-center h-[calc(100vh-350px)]">
                 <div className="text-center">
                   <p className="text-muted-foreground mb-2">No orders found</p>
                   <p className="text-xs text-muted-foreground">
-                    Try selecting a different date
+                    Try selecting a different date or filter
                   </p>
                 </div>
               </div>
@@ -525,7 +544,7 @@ export function DeliveredOrdersList({
                 className="divide-y max-h-[calc(100vh-350px)] overflow-auto"
                 ref={tabValue === "all" ? listRef : undefined}
               >
-                {dateFilteredOrders.map((order, index) => (
+                {filteredOrders.map((order, index) => (
                   <li
                     key={order.id}
                     className={`p-4 cursor-pointer transition-colors hover:bg-muted ${
@@ -561,7 +580,11 @@ export function DeliveredOrdersList({
                       </div>
                     </div>
                     <div className="text-sm text-muted-foreground mb-1">
-                      Table {order.table?.tableNumber || "Unknown"}
+                      {order.roomId ? (
+                        <span className="inline-flex items-center px-2 py-0.5 bg-pink-100 text-pink-700 rounded text-xs font-semibold"><BedDouble className="h-4 w-4 mr-1" />Room {order.room?.roomNumber || order.roomId}{order.room?.type ? ` - ${order.room.type.name}` : ''}</span>
+                      ) : (
+                        <span className="inline-flex items-center px-2 py-0.5 bg-blue-100 text-blue-700 rounded text-xs font-semibold"><TableIcon className="h-4 w-4 mr-1" />Table {order.table?.tableNumber || order.tableId}</span>
+                      )}
                     </div>
                     <div className="text-sm font-medium">
                       ₹{Number(order.total).toFixed(2)}

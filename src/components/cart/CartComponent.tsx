@@ -13,7 +13,8 @@ import {
 } from "lucide-react";
 
 interface CartComponentProps {
-  tableId: number;
+  tableId?: number;
+  roomId?: number;
   isOpen: boolean;
   onClose: () => void;
   onCartUpdate: (cartItemCount: number) => void;
@@ -21,6 +22,7 @@ interface CartComponentProps {
 
 const CartComponent: React.FC<CartComponentProps> = ({
   tableId,
+  roomId,
   isOpen,
   onClose,
   onCartUpdate
@@ -37,13 +39,21 @@ const CartComponent: React.FC<CartComponentProps> = ({
     if (isOpen) {
       fetchCart();
     }
-  }, [isOpen, tableId]);
+  }, [isOpen, tableId, roomId]);
 
   const fetchCart = async () => {
     try {
       setLoading(true);
       setError(null);
-      const cartData = await cartApi.getCartByTableId(tableId);
+      let cartData;
+      if (roomId) {
+        cartData = await cartApi.getCartByRoomId(roomId);
+      } else if (tableId) {
+        cartData = await cartApi.getCartByTableId(tableId);
+      } else {
+        setCart(null);
+        return;
+      }
       setCart(cartData);
       onCartUpdate(cartData.items.length);
     } catch (err) {
@@ -59,7 +69,11 @@ const CartComponent: React.FC<CartComponentProps> = ({
     
     try {
       setUpdating(true);
-      await cartApi.updateCartItem(cartItemId, quantity);
+      if (roomId) {
+        await cartApi.updateRoomCartItem(cartItemId, quantity);
+      } else if (tableId) {
+        await cartApi.updateCartItem(cartItemId, quantity);
+      }
       await fetchCart();
     } catch (err) {
       console.error("Error updating item quantity:", err);
@@ -72,7 +86,11 @@ const CartComponent: React.FC<CartComponentProps> = ({
   const removeItem = async (cartItemId: number) => {
     try {
       setUpdating(true);
-      await cartApi.removeFromCart(cartItemId);
+      if (roomId) {
+        await cartApi.removeFromRoomCart(cartItemId);
+      } else if (tableId) {
+        await cartApi.removeFromCart(cartItemId);
+      }
       await fetchCart();
     } catch (err) {
       console.error("Error removing item:", err);
@@ -86,7 +104,11 @@ const CartComponent: React.FC<CartComponentProps> = ({
     try {
       setPlacingOrder(true);
       setError(null);
-      await cartApi.placeOrder(tableId);
+      if (roomId) {
+        await cartApi.placeRoomOrder(roomId);
+      } else if (tableId) {
+        await cartApi.placeOrder(tableId);
+      }
       setOrderSuccess(true);
       await fetchCart(); // Refresh cart after placing order (should be empty)
       

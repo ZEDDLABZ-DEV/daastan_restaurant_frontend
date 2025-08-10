@@ -7,6 +7,14 @@ import {
   Users,
   DollarSign,
   Printer,
+  BedDouble,
+  Clock,
+  FileText,
+  UserCog,
+  Settings,
+  Building2,
+  ChevronDown,
+  Calendar,
 } from "lucide-react";
 import { Role } from "../lib/AuthContext";
 
@@ -19,31 +27,58 @@ export const getAllMenuItems = () => {
       roles: [Role.ADMIN, Role.WAITER],
     },
     {
-      icon: <LayoutGrid size={20} />,
-      title: "Manage Categories",
-      path: "/admin/categories",
+      icon: <UserCog size={20} />,
+      title: "User Management",
+      path: "/admin/users",
       roles: [Role.ADMIN],
     },
     {
-      icon: <Utensils size={20} />,
-      title: "Manage Menus",
-      path: "/admin/menus",
+      icon: <FileText size={20} />,
+      title: "Reports & Analytics",
+      path: "/admin/reports",
       roles: [Role.ADMIN],
     },
     {
-      icon: <ShoppingBag size={20} />,
-      title: "Manage Items",
-      path: "/admin/items",
-      roles: [Role.ADMIN, Role.CHEF],
+      icon: <Building2 size={20} />,
+      title: "Restaurant Management",
+      path: null, // No direct path for dropdown
+      roles: [Role.ADMIN, Role.CHEF, Role.WAITER],
+      isDropdown: true,
+      children: [
+        {
+          icon: <LayoutGrid size={16} />,
+          title: "Categories",
+          path: "/admin/categories",
+          roles: [Role.ADMIN],
+        },
+        {
+          icon: <Utensils size={16} />,
+          title: "Menus",
+          path: "/admin/menus",
+          roles: [Role.ADMIN],
+        },
+        {
+          icon: <ShoppingBag size={16} />,
+          title: "Items",
+          path: "/admin/items",
+          roles: [Role.ADMIN, Role.CHEF],
+        },
+        {
+          icon: <Table size={16} />,
+          title: "Tables",
+          path: "/admin/tables",
+          roles: [Role.ADMIN, Role.WAITER],
+        },
+      ],
     },
     {
-      icon: <Table size={20} />,
-      title: "Manage Tables",
-      path: "/admin/tables",
+      icon: <Calendar size={20} />,
+      title: "Banquet Hall Management",
+      path: "/admin/banquet",
       roles: [Role.ADMIN, Role.WAITER],
     },
     {
-      icon: <Users size={20} />,
+      icon: <Settings size={20} />,
       title: "Settings",
       path: "/admin/settings",
       roles: [Role.ADMIN],
@@ -52,7 +87,7 @@ export const getAllMenuItems = () => {
       icon: <DollarSign size={20} />,
       title: "POS System",
       path: "/posAdmin/pos",
-      roles: [Role.POS_ADMIN, Role.ADMIN],
+      roles: [Role.POS_ADMIN, Role.ADMIN, Role.POS_CASHIER, Role.POS_SUPERVISOR, Role.POS_MANAGER],
     },
     {
       icon: <UtensilsCrossed size={20} />,
@@ -78,6 +113,17 @@ export const getAllMenuItems = () => {
       path: "/waiter/ordersKOT",
       roles: [Role.WAITER, Role.ADMIN],
     },
-
+    {
+      icon: <BedDouble size={20} />,
+      title: "Room Management",
+      path: "/admin/rooms",
+      roles: [Role.ADMIN],
+    },
+    {
+      icon: <Clock size={20} />,
+      title: "Shift Management",
+      path: "/admin/shifts",
+      roles: [Role.ADMIN],
+    },
   ];
 };
