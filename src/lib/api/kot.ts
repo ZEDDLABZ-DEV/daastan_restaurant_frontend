@@ -1,4 +1,4 @@
-import { client } from './client';
+import { apiClient } from './client';
 
 export interface KOTItem {
   itemId: number;
@@ -54,7 +54,7 @@ export interface ShiftKOTRequest {
 export const kotApi = {
   // Create a new KOT
   create: async (data: CreateKOTRequest): Promise<{ kotOrder: KOT }> => {
-    const response = await client.post('/kot', data);
+    const response = await apiClient.post('/kot', data);
     return response.data;
   },
 
@@ -64,37 +64,37 @@ export const kotApi = {
     tableId?: string;
     roomId?: string;
   }): Promise<{ kots: KOT[] }> => {
-    const response = await client.get('/kot', { params });
+    const response = await apiClient.get('/kot', { params });
     return response.data;
   },
 
   // Get a specific KOT by ID
   getById: async (id: number): Promise<{ kot: KOT }> => {
-    const response = await client.get(`/kot/${id}`);
+    const response = await apiClient.get(`/kot/${id}`);
     return response.data;
   },
 
   // Edit an existing KOT
   edit: async (id: number, data: EditKOTRequest): Promise<{ kotOrder: KOT }> => {
-    const response = await client.put(`/kot/${id}`, data);
+    const response = await apiClient.put(`/kot/${id}`, data);
     return response.data;
   },
 
   // Shift a KOT to a different table/room
   shift: async (id: number, data: ShiftKOTRequest): Promise<{ kotOrder: KOT }> => {
-    const response = await client.put(`/kot/${id}/shift`, data);
+    const response = await apiClient.put(`/kot/${id}/shift`, data);
     return response.data;
   },
 
   // Delete a KOT
   delete: async (id: number): Promise<{ message: string }> => {
-    const response = await client.delete(`/kot/${id}`);
+    const response = await apiClient.delete(`/kot/${id}`);
     return response.data;
   },
 
   // Update KOT status
   updateStatus: async (id: number, status: string): Promise<{ kotOrder: KOT }> => {
-    const response = await client.patch(`/kot/${id}/status`, { status });
+    const response = await apiClient.patch(`/kot/${id}/status`, { status });
     return response.data;
   }
 };

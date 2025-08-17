@@ -4,6 +4,8 @@ import { Search, Filter, CheckCircle, XCircle, Plus, Edit, Trash2, Move, FileTex
 import { MenuItem, menuItemsApi } from "../../lib/api/menuItems";
 import { Category, categoriesApi } from "../../lib/api/categories";
 import { kotApi, KOT, KOTItem } from "../../lib/api/kot";
+import { tablesApi } from "../../lib/api/tables";
+import { roomsApi } from "../../lib/api/rooms";
 import { toast } from "sonner";
 
 // Components
@@ -145,12 +147,31 @@ export default function KitchenManagementPage() {
     async function fetchData() {
       try {
         setIsLoading(true);
+        
+        // First, test the connection to the backend
+        try {
+          const healthCheck = await fetch('http://localhost:3001/health');
+          console.log("Backend health check:", healthCheck.status);
+        } catch (healthError) {
+          console.error("Backend health check failed:", healthError);
+          toast.error("Cannot connect to backend server");
+        }
+        
+        // Check if we have an auth token
+        const authToken = localStorage.getItem('auth-token');
+        console.log("Auth token present:", !!authToken);
+        
         const [itemsData, categoriesData, tablesData, roomsData] = await Promise.all([
           menuItemsApi.getAll(),
           categoriesApi.getAll(),
-          fetch('/api/tables').then(res => res.json()).then(data => data.tables || []),
-          fetch('/api/rooms').then(res => res.json()).then(data => data.rooms || [])
+          tablesApi.getAll(),
+          roomsApi.getRooms()
         ]);
+
+        console.log("Fetched items:", itemsData);
+        console.log("Fetched categories:", categoriesData);
+        console.log("Fetched tables:", tablesData);
+        console.log("Fetched rooms:", roomsData);
 
         setItems(itemsData);
         setCategories(categoriesData);
@@ -158,7 +179,19 @@ export default function KitchenManagementPage() {
         setRooms(roomsData);
       } catch (error) {
         console.error("Error fetching data:", error);
+        console.error("Error details:", {
+          message: error instanceof Error ? error.message : 'Unknown error',
+          stack: error instanceof Error ? error.stack : undefined,
+          response: (error as any).response?.data,
+          status: (error as any).response?.status,
+          statusText: (error as any).response?.statusText
+        });
         toast.error("Failed to load data");
+        // Set empty arrays as fallback to prevent rendering errors
+        setItems([]);
+        setCategories([]);
+        setTables([]);
+        setRooms([]);
       } finally {
         setIsLoading(false);
       }
@@ -177,22 +210,34 @@ export default function KitchenManagementPage() {
   const fetchKOTs = async () => {
     try {
       const data = await kotApi.getAll();
+      console.log("Fetched KOTs:", data);
       setKots(data.kots || []);
     } catch (error) {
       console.error("Error fetching KOTs:", error);
+      console.error("KOT error details:", {
+        message: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined,
+        response: (error as any).response?.data,
+        status: (error as any).response?.status,
+        statusText: (error as any).response?.statusText
+      });
       toast.error("Failed to load KOTs");
+      // Set empty array as fallback to prevent rendering errors
+      setKots([]);
     }
   };
 
   // Filter items based on search and filters
   const filteredItems = items.filter((item) => {
+    if (!item || !item.name) return false;
+    
     const matchesSearch =
       searchQuery === "" ||
       item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (item.description?.toLowerCase().includes(searchQuery.toLowerCase()) ?? false);
 
     const matchesCategory =
-      categoryFilter === "all" || item.categoryId.toString() === categoryFilter;
+      categoryFilter === "all" || (item.categoryId && item.categoryId.toString() === categoryFilter);
 
     const matchesAvailability =
       availabilityFilter === "all" ||
@@ -204,11 +249,14 @@ export default function KitchenManagementPage() {
 
   // Filter KOTs
   const filteredKOTs = kots.filter((kot) => {
+    if (!kot || !kot.status) return false;
     if (kotStatusFilter === "all") return true;
     return kot.status === kotStatusFilter;
   });
 
   const handleToggleAvailability = async (item: MenuItem) => {
+    if (!item || !item.id || !item.name) return;
+    
     try {
       setItems((prevItems) =>
         prevItems.map((i) =>
@@ -222,6 +270,7 @@ export default function KitchenManagementPage() {
         `${item.name} is now ${!item.isAvailable ? "available" : "unavailable"}`
       );
     } catch (error) {
+      console.error("Error updating item availability:", error);
       toast.error("Failed to update item availability");
       // Revert the state change if the API call fails
       setItems((prevItems) =>
@@ -229,6 +278,10 @@ export default function KitchenManagementPage() {
           i.id === item.id ? { ...i, isAvailable: !i.isAvailable } : i
         )
       );
+      // Reset selected KOT
+      setSelectedKOT(null);
+      // Reset selected items
+      setSelectedItems([]);
     }
   };
 
@@ -246,7 +299,14 @@ export default function KitchenManagementPage() {
       setSelectedItems([]);
       fetchKOTs();
     } catch (error) {
+      console.error("Error creating KOT:", error);
       toast.error("Failed to create KOT");
+      // Reset form and selected items on error
+      kotForm.reset();
+      setSelectedItems([]);
+      setKotDialogOpen(false);
+      // Reset selected KOT
+      setSelectedKOT(null);
     }
   };
 
@@ -254,14 +314,26 @@ export default function KitchenManagementPage() {
     if (!selectedKOT) return;
 
     try {
-      await kotApi.edit(selectedKOT.id, data);
+      const editData = {
+        ...data,
+        items: selectedItems
+      };
+      await kotApi.edit(selectedKOT.id, editData);
       toast.success("KOT updated successfully");
       setEditKOTDialogOpen(false);
       setSelectedKOT(null);
+      setSelectedItems([]);
       editKOTForm.reset();
       fetchKOTs();
     } catch (error) {
+      console.error("Error updating KOT:", error);
       toast.error("Failed to update KOT");
+      // Reset form and selected items on error
+      editKOTForm.reset();
+      setSelectedItems([]);
+      setEditKOTDialogOpen(false);
+      // Reset selected KOT
+      setSelectedKOT(null);
     }
   };
 
@@ -276,7 +348,13 @@ export default function KitchenManagementPage() {
       shiftKOTForm.reset();
       fetchKOTs();
     } catch (error) {
+      console.error("Error shifting KOT:", error);
       toast.error("Failed to shift KOT");
+      // Reset form on error
+      shiftKOTForm.reset();
+      setShiftKOTDialogOpen(false);
+      // Reset selected KOT
+      setSelectedKOT(null);
     }
   };
 
@@ -288,11 +366,20 @@ export default function KitchenManagementPage() {
       toast.success("KOT deleted successfully");
       fetchKOTs();
     } catch (error) {
+      console.error("Error deleting KOT:", error);
       toast.error("Failed to delete KOT");
+      // Refresh KOTs to show current state
+      fetchKOTs();
+      // Reset selected KOT
+      setSelectedKOT(null);
+      // Reset selected items
+      setSelectedItems([]);
     }
   };
 
   const addItemToKOT = (item: MenuItem) => {
+    if (!item || !item.id) return;
+    
     setSelectedItems(prev => {
       const existing = prev.find(i => i.itemId === item.id);
       if (existing) {
@@ -307,11 +394,12 @@ export default function KitchenManagementPage() {
   };
 
   const removeItemFromKOT = (itemId: number) => {
+    if (!itemId) return;
     setSelectedItems(prev => prev.filter(i => i.itemId !== itemId));
   };
 
   const updateKOTItemQuantity = (itemId: number, quantity: number) => {
-    if (quantity <= 0) {
+    if (!itemId || quantity <= 0) {
       removeItemFromKOT(itemId);
       return;
     }
@@ -321,6 +409,8 @@ export default function KitchenManagementPage() {
   };
 
   const getStatusBadge = (status: string) => {
+    if (!status) return <Badge className="bg-gray-100 text-gray-800 border-gray-200">UNKNOWN</Badge>;
+    
     const statusConfig = {
       PENDING: "bg-yellow-100 text-yellow-800 border-yellow-200",
       PREPARING: "bg-blue-100 text-blue-800 border-blue-200",
@@ -426,11 +516,15 @@ export default function KitchenManagementPage() {
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="all">All Categories</SelectItem>
-                        {categories.map((category) => (
-                          <SelectItem key={category.id} value={category.id.toString()}>
-                            {category.name}
-                          </SelectItem>
-                        ))}
+                        {categories.map((category) => {
+                          if (!category || !category.id || !category.name) return null;
+                          
+                          return (
+                            <SelectItem key={category.id} value={category.id.toString()}>
+                              {category.name}
+                            </SelectItem>
+                          );
+                        })}
                       </SelectContent>
                     </Select>
                   </div>
@@ -457,8 +551,11 @@ export default function KitchenManagementPage() {
 
           {/* Menu Items Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {filteredItems.map((item) => (
-              <Card key={item.id} className="hover:shadow-md transition-shadow">
+            {filteredItems.map((item) => {
+              if (!item || !item.id) return null;
+              
+              return (
+                <Card key={item.id} className="hover:shadow-md transition-shadow">
                 <CardHeader className="pb-3">
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
@@ -507,7 +604,8 @@ export default function KitchenManagementPage() {
                   </Button>
                 </CardFooter>
               </Card>
-            ))}
+            );
+            })}
           </div>
         </>
       ) : (
@@ -539,8 +637,11 @@ export default function KitchenManagementPage() {
 
           {/* KOT List */}
           <div className="space-y-4">
-            {filteredKOTs.map((kot) => (
-              <Card key={kot.id} className="hover:shadow-md transition-shadow">
+            {filteredKOTs.map((kot) => {
+              if (!kot || !kot.id) return null;
+              
+              return (
+                <Card key={kot.id} className="hover:shadow-md transition-shadow">
                 <CardHeader>
                   <div className="flex items-center justify-between">
                     <div>
@@ -564,18 +665,25 @@ export default function KitchenManagementPage() {
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-2">
-                    {kot.items.map((item, index) => (
-                      <div key={index} className="flex justify-between items-center py-1 border-b border-gray-100">
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium">{item.quantity}x</span>
-                          <span>{item.name}</span>
-                          {item.isHalfPortion && (
-                            <Badge variant="secondary">Half</Badge>
-                          )}
+                    {kot.items.map((item, index) => {
+                      const menuItem = items.find(i => i.id === item.itemId);
+                      if (!menuItem) return null;
+                      
+                      return (
+                        <div key={index} className="flex justify-between items-center py-1 border-b border-gray-100">
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium">{item.quantity}x</span>
+                            <span>{menuItem.name}</span>
+                            {item.isHalfPortion && (
+                              <Badge variant="secondary">Half</Badge>
+                            )}
+                          </div>
+                          <span className="text-gray-600">
+                            ₹{item.isHalfPortion ? (menuItem.halfPrice || menuItem.fullPrice) : menuItem.fullPrice}
+                          </span>
                         </div>
-                        <span className="text-gray-600">₹{item.price}</span>
-                      </div>
-                    ))}
+                      );
+                    })}
                     {kot.kotNotes && (
                       <div className="mt-3 p-2 bg-yellow-50 border border-yellow-200 rounded">
                         <span className="text-sm font-medium text-yellow-800">Notes: </span>
@@ -596,6 +704,7 @@ export default function KitchenManagementPage() {
                         kotNotes: kot.kotNotes || "",
                         items: kot.items
                       });
+                      setSelectedItems(kot.items);
                       setEditKOTDialogOpen(true);
                     }}
                   >
@@ -623,7 +732,8 @@ export default function KitchenManagementPage() {
                   </Button>
                 </CardFooter>
               </Card>
-            ))}
+            );
+            })}
           </div>
         </>
       )}
@@ -681,11 +791,15 @@ export default function KitchenManagementPage() {
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          {tables.map((table) => (
-                            <SelectItem key={table.id} value={table.id.toString()}>
-                              Table {table.tableNumber}
-                            </SelectItem>
-                          ))}
+                          {tables.map((table) => {
+                            if (!table || !table.id || !table.tableNumber) return null;
+                            
+                            return (
+                              <SelectItem key={table.id} value={table.id.toString()}>
+                                Table {table.tableNumber}
+                              </SelectItem>
+                            );
+                          })}
                         </SelectContent>
                       </Select>
                       <FormMessage />
@@ -705,11 +819,15 @@ export default function KitchenManagementPage() {
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          {rooms.map((room) => (
-                            <SelectItem key={room.id} value={room.id.toString()}>
-                              Room {room.roomNumber}
-                            </SelectItem>
-                          ))}
+                          {rooms.map((room) => {
+                            if (!room || !room.id || !room.roomNumber) return null;
+                            
+                            return (
+                              <SelectItem key={room.id} value={room.id.toString()}>
+                                Room {room.roomNumber}
+                              </SelectItem>
+                            );
+                          })}
                         </SelectContent>
                       </Select>
                       <FormMessage />
@@ -849,7 +967,52 @@ export default function KitchenManagementPage() {
                 )}
               />
               
-              {/* Items will be pre-populated from selectedKOT */}
+              {/* Selected Items */}
+              <div>
+                <FormLabel>Items</FormLabel>
+                <div className="space-y-2 max-h-40 overflow-y-auto">
+                  {selectedItems.map((item, index) => {
+                    const menuItem = items.find(i => i.id === item.itemId);
+                    if (!menuItem) return null;
+                    
+                    return (
+                      <div key={index} className="flex items-center gap-2 p-2 border rounded">
+                        <div className="flex-1">
+                          <div className="font-medium">{menuItem.name}</div>
+                          <div className="text-sm text-gray-500">
+                            ₹{item.isHalfPortion ? (menuItem.halfPrice || menuItem.fullPrice) : menuItem.fullPrice} x {item.quantity}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Input
+                            type="number"
+                            min="1"
+                            value={item.quantity}
+                            onChange={(e) => updateKOTItemQuantity(item.itemId, parseInt(e.target.value))}
+                            className="w-16"
+                          />
+                          <Switch
+                            checked={item.isHalfPortion}
+                            onCheckedChange={(checked) => 
+                              setSelectedItems(prev => 
+                                prev.map(i => i.itemId === item.itemId ? { ...i, isHalfPortion: checked } : i)
+                              )
+                            }
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => removeItemFromKOT(item.itemId)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
               
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setEditKOTDialogOpen(false)}>
@@ -889,11 +1052,15 @@ export default function KitchenManagementPage() {
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          {tables.map((table) => (
-                            <SelectItem key={table.id} value={table.id.toString()}>
-                              Table {table.tableNumber}
-                            </SelectItem>
-                          ))}
+                          {tables.map((table) => {
+                            if (!table || !table.id || !table.tableNumber) return null;
+                            
+                            return (
+                              <SelectItem key={table.id} value={table.id.toString()}>
+                                Table {table.tableNumber}
+                              </SelectItem>
+                            );
+                          })}
                         </SelectContent>
                       </Select>
                       <FormMessage />
@@ -913,11 +1080,15 @@ export default function KitchenManagementPage() {
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          {rooms.map((room) => (
-                            <SelectItem key={room.id} value={room.id.toString()}>
-                              Room {room.roomNumber}
-                            </SelectItem>
-                          ))}
+                          {rooms.map((room) => {
+                            if (!room || !room.id || !room.roomNumber) return null;
+                            
+                            return (
+                              <SelectItem key={room.id} value={room.id.toString()}>
+                                Room {room.roomNumber}
+                              </SelectItem>
+                            );
+                          })}
                         </SelectContent>
                       </Select>
                       <FormMessage />
