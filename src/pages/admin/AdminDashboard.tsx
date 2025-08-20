@@ -48,6 +48,7 @@ import { useNavigate } from "react-router-dom";
 import { Skeleton } from '../../components/ui/skeleton';
 import { Badge } from "../../components/ui/badge";
 import { Avatar, AvatarFallback } from "../../components/ui/avatar";
+import { RolePermissionManager } from "../../components/admin/RolePermissionManager";
 
 interface User {
   id: number;
@@ -74,6 +75,7 @@ export default function AdminDashboard() {
   const [pulseMetrics, setPulseMetrics] = useState<any>(null);
   const [activeUsers, setActiveUsers] = useState<ActiveUser[]>([]);
   const [activeUsersLoading, setActiveUsersLoading] = useState(false);
+  const [showRolePermissions, setShowRolePermissions] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -461,11 +463,39 @@ export default function AdminDashboard() {
                   <ShoppingBag className="h-6 w-6" />
                   <span>Items</span>
                 </Button>
+                <Button 
+                  onClick={() => setShowRolePermissions(true)} 
+                  variant="outline" 
+                  className="h-20 flex flex-col gap-2"
+                >
+                  <Shield className="h-6 w-6" />
+                  <span>Role Permissions</span>
+                </Button>
               </div>
             </CardContent>
           </Card>
         </motion.div>
       </div>
+
+      {/* Role Permission Manager Dialog */}
+      {showRolePermissions && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg w-full max-w-7xl max-h-[90vh] overflow-hidden">
+            <div className="flex justify-between items-center p-6 border-b">
+              <h2 className="text-2xl font-bold">Role Permission Management</h2>
+              <Button
+                variant="outline"
+                onClick={() => setShowRolePermissions(false)}
+              >
+                Close
+              </Button>
+            </div>
+            <div className="overflow-y-auto max-h-[calc(90vh-120px)]">
+              <RolePermissionManager />
+            </div>
+          </div>
+        </div>
+      )}
     </DashboardLayout>
   );
 } 

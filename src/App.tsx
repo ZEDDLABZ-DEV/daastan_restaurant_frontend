@@ -4,6 +4,7 @@ import { Toaster } from "./components/ui/sonner";
 import { AuthProvider } from "./lib/AuthContext";
 import { AuthGuard, GuestGuard } from "./lib/AuthGuard";
 import { SocketProvider } from "./lib/SocketContext";
+import { PermissionProvider } from "./components/providers/PermissionProvider";
 import { ReactNode } from "react";
 import { useAuth, Role } from "./lib/AuthContext";
 import NewUserPage from "./pages/newUser";
@@ -68,9 +69,10 @@ function App() {
   return (
     <AuthProvider>
       <SocketProvider>
-        <BrowserRouter>
-          <Suspense fallback={<Loading />}>
-            <Routes>
+        <PermissionProvider>
+          <BrowserRouter>
+            <Suspense fallback={<Loading />}>
+              <Routes>
               {/* Root path - AuthGuard will redirect based on role */}
               <Route
                 path="/"
@@ -231,6 +233,7 @@ function App() {
           </Suspense>
           <Toaster />
         </BrowserRouter>
+        </PermissionProvider>
       </SocketProvider>
     </AuthProvider>
   );

@@ -24,6 +24,7 @@ import {
   Eye,
   BarChart3,
   Activity,
+  XCircle,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
@@ -71,7 +72,7 @@ const dummyShifts = [
   },
   {
     id: 3,
-    user: { id: 3, name: "Mike Johnson", email: "mike@example.com", avatar: null },
+    user: { id: 3, name: "Mike Johnson", email: "jane@example.com", avatar: null },
     startTime: "2024-07-21T08:00:00Z",
     endTime: "2024-07-21T16:00:00Z",
     isActive: false,
@@ -85,12 +86,26 @@ const dummyShifts = [
   },
 ];
 
+const dummyUsers = [
+  { id: 1, name: "John Doe", email: "john@example.com" },
+  { id: 2, name: "Jane Smith", email: "jane@example.com" },
+  { id: 3, name: "Mike Johnson", email: "mike@example.com" },
+  { id: 4, name: "Sarah Wilson", email: "sarah@example.com" },
+];
+
 export default function ShiftManagementPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   
   const [shifts, setShifts] = useState(dummyShifts);
   const [loading] = useState(false);
+  const [users, setUsers] = useState(dummyUsers);
+  const [employees, setEmployees] = useState([]);
+  const [attendanceData, setAttendanceData] = useState({});
+  const [employeeStatus, setEmployeeStatus] = useState({});
+  const [attendanceDialogOpen, setAttendanceDialogOpen] = useState(false);
+  const [selectedEmployee, setSelectedEmployee] = useState(null);
+  const [attendanceForm, setAttendanceForm] = useState({ date: '', status: 'PRESENT', checkInTime: '', checkOutTime: '', notes: '' });
   
   // URL parameter states
   const [currentTab, setCurrentTab] = useState(searchParams.get("tab") || "overview");
@@ -110,13 +125,7 @@ export default function ShiftManagementPage() {
   const [selectedShift, setSelectedShift] = useState<(typeof dummyShifts)[0] | null>(null);
   const [shiftDetailsOpen, setShiftDetailsOpen] = useState(false);
 
-  // Dummy users for filter dropdown
-  const users = [
-    { id: 1, name: "John Doe" },
-    { id: 2, name: "Jane Smith" },
-    { id: 3, name: "Mike Johnson" },
-    { id: 4, name: "Sarah Wilson" },
-  ];
+
 
   // URL parameter management
   const updateURLParams = (key: string, value: string | null) => {
@@ -170,6 +179,69 @@ export default function ShiftManagementPage() {
       <Badge variant="secondary" className="bg-gray-100 text-gray-600 hover:bg-gray-100">
         <CheckCircle className="h-3 w-3 mr-1" />
         Completed
+      </Badge>
+    );
+  };
+
+  // Attendance management functions
+  const handleAttendanceSubmit = async () => {
+    try {
+      // Here you would typically call an API to save attendance
+      const attendanceRecord = {
+        employeeId: selectedEmployee.id,
+        ...attendanceForm,
+        date: new Date(attendanceForm.date).toISOString()
+      };
+      
+      // Update local state
+      setAttendanceData(prev => ({
+        ...prev,
+        [`${selectedEmployee.id}-${attendanceForm.date}`]: attendanceRecord
+      }));
+      
+      // Update employee status
+      setEmployeeStatus(prev => ({
+        ...prev,
+        [selectedEmployee.id]: attendanceForm.status
+      }));
+      
+      toast.success('Attendance recorded successfully');
+      setAttendanceDialogOpen(false);
+      setAttendanceForm({ date: '', status: 'PRESENT', checkInTime: '', checkOutTime: '', notes: '' });
+      setSelectedEmployee(null);
+    } catch (error) {
+      toast.error('Failed to record attendance');
+    }
+  };
+
+  const openAttendanceDialog = (employee) => {
+    setSelectedEmployee(employee);
+    setAttendanceForm({
+      date: new Date().toISOString().split('T')[0],
+      status: 'PRESENT',
+      checkInTime: new Date().toTimeString().slice(0, 5),
+      checkOutTime: '',
+      notes: ''
+    });
+    setAttendanceDialogOpen(true);
+  };
+
+  const getAttendanceStatusBadge = (status) => {
+    const statusConfig = {
+      'PRESENT': { color: 'bg-green-100 text-green-700', icon: CheckCircle },
+      'ABSENT': { color: 'bg-red-100 text-red-700', icon: XCircle },
+      'LATE': { color: 'bg-yellow-100 text-yellow-700', icon: Clock },
+      'HALF_DAY': { color: 'bg-orange-100 text-orange-700', icon: Timer },
+      'ON_LEAVE': { color: 'bg-blue-100 text-blue-700', icon: CalendarIcon }
+    };
+    
+    const config = statusConfig[status] || statusConfig['PRESENT'];
+    const IconComponent = config.icon;
+    
+    return (
+      <Badge className={`${config.color} flex items-center gap-1`}>
+        <IconComponent className="h-3 w-3" />
+        {status}
       </Badge>
     );
   };
@@ -342,7 +414,7 @@ export default function ShiftManagementPage() {
 
         {/* Main Content with Tabs */}
         <Tabs value={currentTab} onValueChange={handleTabChange} className="space-y-4">
-          <TabsList className="grid w-full grid-cols-2">
+          <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="overview" className="flex items-center gap-2">
               <BarChart3 className="h-4 w-4" />
               Overview
@@ -350,6 +422,10 @@ export default function ShiftManagementPage() {
             <TabsTrigger value="analytics" className="flex items-center gap-2">
               <TrendingUp className="h-4 w-4" />
               Analytics
+            </TabsTrigger>
+            <TabsTrigger value="attendance" className="flex items-center gap-2">
+              <Users className="h-4 w-4" />
+              Employee Status & Attendance
             </TabsTrigger>
           </TabsList>
 
@@ -718,6 +794,81 @@ export default function ShiftManagementPage() {
               </CardContent>
             </Card>
           </TabsContent>
+
+          <TabsContent value="attendance" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <div className="flex justify-between items-center">
+                  <div>
+                    <CardTitle className="flex items-center gap-2">
+                      <Users className="h-5 w-5" />
+                      Employee Status & Attendance
+                    </CardTitle>
+                    <CardDescription>
+                      Monitor employee attendance and current status
+                    </CardDescription>
+                  </div>
+                  <Button onClick={() => setAttendanceDialogOpen(true)} variant="outline" size="sm">
+                    <Plus className="h-4 w-4 mr-2" />
+                    Record Attendance
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {shifts.map((shift) => (
+                    <Card key={shift.id} className="hover:shadow-md transition-shadow">
+                      <CardContent className="p-4">
+                        <div className="flex items-center gap-3 mb-3">
+                          <Avatar className="h-10 w-10">
+                            <AvatarImage src={shift.user.avatar || undefined} />
+                            <AvatarFallback className="bg-primary/10 text-primary">
+                              {getInitials(shift.user.name)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className="flex-1">
+                            <h4 className="font-semibold text-sm">{shift.user.name}</h4>
+                            <p className="text-xs text-muted-foreground">{shift.user.email}</p>
+                          </div>
+                        </div>
+                        
+                        <div className="space-y-2">
+                          <div className="flex justify-between items-center">
+                            <span className="text-xs text-muted-foreground">Shift Status:</span>
+                            {getStatusBadge(shift.isActive)}
+                          </div>
+                          
+                          <div className="flex justify-between items-center">
+                            <span className="text-xs text-muted-foreground">Attendance:</span>
+                            {getAttendanceStatusBadge(employeeStatus[shift.user.id] || 'PRESENT')}
+                          </div>
+                          
+                          <div className="flex justify-between items-center">
+                            <span className="text-xs text-muted-foreground">Today:</span>
+                            <span className="text-xs font-medium">
+                              {attendanceData[`${shift.user.id}-${new Date().toISOString().split('T')[0]}`]?.checkInTime || 'Not recorded'}
+                            </span>
+                          </div>
+                        </div>
+                        
+                        <div className="mt-3 pt-3 border-t">
+                          <Button
+                            onClick={() => openAttendanceDialog(shift.user)}
+                            size="sm"
+                            variant="outline"
+                            className="w-full"
+                          >
+                            <Clock className="h-3 w-3 mr-2" />
+                            Record Attendance
+                          </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
         </Tabs>
 
         {/* Edit Shift Dialog */}
@@ -897,6 +1048,79 @@ export default function ShiftManagementPage() {
                   Edit Shift
                 </Button>
               )}
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Attendance Dialog */}
+        <Dialog open={attendanceDialogOpen} onOpenChange={setAttendanceDialogOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Users className="h-5 w-5" />
+                Record Attendance
+              </DialogTitle>
+              <DialogDescription>
+                Record attendance for {selectedEmployee?.name}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div>
+                <label className="text-sm font-medium">Date</label>
+                <Input
+                  type="date"
+                  value={attendanceForm.date}
+                  onChange={(e) => setAttendanceForm({ ...attendanceForm, date: e.target.value })}
+                />
+              </div>
+              
+              <div>
+                <label className="text-sm font-medium">Status</label>
+                <Select value={attendanceForm.status} onValueChange={(value) => setAttendanceForm({ ...attendanceForm, status: value })}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="PRESENT">Present</SelectItem>
+                    <SelectItem value="ABSENT">Absent</SelectItem>
+                    <SelectItem value="LATE">Late</SelectItem>
+                    <SelectItem value="HALF_DAY">Half Day</SelectItem>
+                    <SelectItem value="ON_LEAVE">On Leave</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm font-medium">Check-in Time</label>
+                  <Input
+                    type="time"
+                    value={attendanceForm.checkInTime}
+                    onChange={(e) => setAttendanceForm({ ...attendanceForm, checkInTime: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-medium">Check-out Time</label>
+                  <Input
+                    type="time"
+                    value={attendanceForm.checkOutTime}
+                    onChange={(e) => setAttendanceForm({ ...attendanceForm, checkOutTime: e.target.value })}
+                  />
+                </div>
+              </div>
+              
+              <div>
+                <label className="text-sm font-medium">Notes</label>
+                <Input
+                  value={attendanceForm.notes}
+                  onChange={(e) => setAttendanceForm({ ...attendanceForm, notes: e.target.value })}
+                  placeholder="Any additional notes"
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button onClick={() => setAttendanceDialogOpen(false)} variant="outline">Cancel</Button>
+              <Button onClick={handleAttendanceSubmit}>Record Attendance</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>

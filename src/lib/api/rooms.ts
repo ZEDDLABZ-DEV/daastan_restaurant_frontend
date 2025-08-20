@@ -25,4 +25,8 @@ export const roomsApi = {
 
   // Room Checklist
   updateRoomChecklist: async (id: number, checklist: any) => (await apiClient.patch(`/rooms/${id}/checklist`, { checklist })).data,
+
+  // Check-in and Check-out
+  checkinRoom: async (id: number, data: any) => (await apiClient.post(`/rooms/${id}/checkin`, data)).data,
+  checkoutRoom: async (id: number, data: any) => (await apiClient.post(`/rooms/${id}/checkout`, data)).data,
 }; 

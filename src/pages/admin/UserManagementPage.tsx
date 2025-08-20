@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { authApi, UserRole } from "../../lib/api/user";
 import { toast } from "sonner";
+import { RolePermissionManager } from "../../components/admin/RolePermissionManager";
 import {
   Card,
   CardContent,
@@ -149,6 +150,7 @@ export default function UserManagementPage() {
   const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [showRolePermissions, setShowRolePermissions] = useState(false);
   const [updating, setUpdating] = useState(false);
   const [adding, setAdding] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -314,10 +316,15 @@ export default function UserManagementPage() {
     
     const IconComponent = config.icon;
     return (
-      <Badge className={`${config.color} flex items-center gap-1`}>
-        <IconComponent className="h-3 w-3" />
-        {config.label}
-      </Badge>
+      <div className="flex flex-col gap-1">
+        <Badge className={`${config.color} flex items-center gap-1`}>
+          <IconComponent className="h-3 w-3" />
+          {config.label}
+        </Badge>
+        <div className="text-xs text-gray-500 max-w-[120px] truncate" title={config.description}>
+          {config.description}
+        </div>
+      </div>
     );
   };
 
@@ -347,90 +354,160 @@ export default function UserManagementPage() {
     <DashboardLayout>
       <div className="space-y-6">
         {/* Header with Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
-          <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
-            <CardContent className="p-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-6">
+          <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200 hover:shadow-md transition-shadow">
+            <CardContent className="p-5">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-blue-600">Total Users</p>
-                  <p className="text-2xl font-bold text-blue-800">{stats.total}</p>
+                  <p className="text-sm font-medium text-blue-600 mb-1">Total Users</p>
+                  <p className="text-3xl font-bold text-blue-800">{stats.total}</p>
                 </div>
-                <Users className="h-8 w-8 text-blue-600" />
+                <div className="p-3 bg-blue-100 rounded-full">
+                  <Users className="h-6 w-6 text-blue-600" />
+                </div>
               </div>
             </CardContent>
           </Card>
           
-          <Card className="bg-gradient-to-br from-red-50 to-red-100 border-red-200">
-            <CardContent className="p-4">
+          <Card className="bg-gradient-to-br from-red-50 to-red-100 border-red-200 hover:shadow-md transition-shadow">
+            <CardContent className="p-5">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-red-600">Admins</p>
-                  <p className="text-2xl font-bold text-red-800">{stats.admin}</p>
+                  <p className="text-sm font-medium text-red-600 mb-1">Admins</p>
+                  <p className="text-3xl font-bold text-red-800">{stats.admin}</p>
                 </div>
-                <Shield className="h-8 w-8 text-red-600" />
+                <div className="p-3 bg-red-100 rounded-full">
+                  <Shield className="h-6 w-6 text-red-600" />
+                </div>
               </div>
             </CardContent>
           </Card>
           
-          <Card className="bg-gradient-to-br from-orange-50 to-orange-100 border-orange-200">
-            <CardContent className="p-4">
+          <Card className="bg-gradient-to-br from-orange-50 to-orange-100 border-orange-200 hover:shadow-md transition-shadow">
+            <CardContent className="p-5">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-orange-600">Chefs</p>
-                  <p className="text-2xl font-bold text-orange-800">{stats.chef}</p>
+                  <p className="text-sm font-medium text-orange-600 mb-1">Chefs</p>
+                  <p className="text-3xl font-bold text-orange-800">{stats.chef}</p>
                 </div>
-                <ChefHat className="h-8 w-8 text-orange-600" />
+                <div className="p-3 bg-orange-100 rounded-full">
+                  <ChefHat className="h-6 w-6 text-orange-600" />
+                </div>
               </div>
             </CardContent>
           </Card>
           
-          <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200">
-            <CardContent className="p-4">
+          <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200 hover:shadow-md transition-shadow">
+            <CardContent className="p-5">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-green-600">Waiters</p>
-                  <p className="text-2xl font-bold text-green-800">{stats.waiter}</p>
+                  <p className="text-sm font-medium text-green-600 mb-1">Waiters</p>
+                  <p className="text-3xl font-bold text-green-800">{stats.waiter}</p>
                 </div>
-                <UserCheck className="h-8 w-8 text-green-600" />
+                <div className="p-3 bg-green-100 rounded-full">
+                  <UserCheck className="h-6 w-6 text-green-600" />
+                </div>
               </div>
             </CardContent>
           </Card>
           
-          <Card className="bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200">
-            <CardContent className="p-4">
+          <Card className="bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200 hover:shadow-md transition-shadow">
+            <CardContent className="p-5">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-purple-600">POS Staff</p>
-                  <p className="text-2xl font-bold text-purple-800">
+                  <p className="text-sm font-medium text-purple-600 mb-1">POS Staff</p>
+                  <p className="text-3xl font-bold text-purple-800">
                     {stats.posAdmin + stats.posCashier + stats.posSupervisor + stats.posManager}
                   </p>
                 </div>
-                <ShoppingCart className="h-8 w-8 text-purple-600" />
+                <div className="p-3 bg-purple-100 rounded-full">
+                  <ShoppingCart className="h-6 w-6 text-purple-600" />
+                </div>
               </div>
             </CardContent>
           </Card>
         </div>
 
-        {/* Main Content */}
-        <Card>
-          <CardHeader>
+        {/* Role Permissions Summary */}
+        <Card className="mb-6">
+          <CardHeader className="pb-4">
             <div className="flex justify-between items-center">
               <div>
-                <CardTitle className="flex items-center gap-2">
-                  <UserCog className="h-5 w-5" />
-                  User Management
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <Shield className="h-5 w-5" />
+                  Role Permissions Overview
                 </CardTitle>
-                <CardDescription>
-                  Manage users, roles, and permissions across the system
+                <CardDescription className="mt-1">
+                  Quick overview of current role permissions and access levels
                 </CardDescription>
               </div>
-              <Button onClick={() => setAddDialogOpen(true)} className="flex items-center gap-2">
-                <UserPlus className="h-4 w-4" />
-                Add User
+              <Button 
+                onClick={() => setShowRolePermissions(true)} 
+                variant="outline" 
+                size="sm"
+                className="flex items-center gap-2"
+              >
+                <Settings className="h-4 w-4" />
+                Manage Permissions
               </Button>
             </div>
           </CardHeader>
-          <CardContent>
+          <CardContent className="pt-0">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              {Object.entries(roleConfig).slice(0, 4).map(([roleKey, config]) => (
+                <div key={roleKey} className="flex items-center gap-3 p-4 border rounded-lg hover:shadow-sm transition-shadow">
+                  <div className={`p-2 rounded-full ${config.color.replace('bg-', 'bg-opacity-20 ')}`}>
+                    <config.icon className="h-4 w-4" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium text-sm text-gray-900">{config.label}</p>
+                    <p className="text-xs text-gray-500 truncate">{config.description}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="mt-6 text-center">
+              <Button 
+                onClick={() => setShowRolePermissions(true)} 
+                variant="link" 
+                className="text-sm text-primary hover:text-primary/80"
+              >
+                View all roles and permissions →
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Main Content */}
+        <Card>
+          <CardHeader className="pb-4">
+            <div className="flex justify-between items-center">
+              <div>
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <UserCog className="h-5 w-5" />
+                  User Management
+                </CardTitle>
+                <CardDescription className="mt-1">
+                  Manage users and their roles across the system
+                </CardDescription>
+              </div>
+              <div className="flex gap-2">
+                <Button 
+                  onClick={() => setShowRolePermissions(true)} 
+                  variant="outline" 
+                  className="flex items-center gap-2"
+                >
+                  <Shield className="h-4 w-4" />
+                  Role Permissions
+                </Button>
+                <Button onClick={() => setAddDialogOpen(true)} className="flex items-center gap-2">
+                  <UserPlus className="h-4 w-4" />
+                  Add User
+                </Button>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="pt-0">
             <div className="flex flex-col sm:flex-row gap-4 mb-6">
               <div className="flex-1 relative">
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
@@ -443,7 +520,7 @@ export default function UserManagementPage() {
               </div>
               
               <Select value={roleFilter} onValueChange={handleRoleFilterChange}>
-                <SelectTrigger className="w-40">
+                <SelectTrigger className="w-44">
                   <Filter className="h-4 w-4 mr-2" />
                   <SelectValue placeholder="Filter by role" />
                 </SelectTrigger>
@@ -461,12 +538,12 @@ export default function UserManagementPage() {
               </Select>
               
               {/* View Mode Toggle */}
-              <div className="flex border rounded-md">
+              <div className="flex border rounded-md shadow-sm">
                 <Button
                   variant={viewMode === "grid" ? "default" : "ghost"}
                   size="sm"
                   onClick={() => handleViewModeChange("grid")}
-                  className="rounded-r-none"
+                  className="rounded-r-none border-r"
                 >
                   <Grid3X3 className="h-4 w-4" />
                 </Button>
@@ -474,7 +551,7 @@ export default function UserManagementPage() {
                   variant={viewMode === "list" ? "default" : "ghost"}
                   size="sm"
                   onClick={() => handleViewModeChange("list")}
-                  className="rounded-none"
+                  className="rounded-none border-r"
                 >
                   <List className="h-4 w-4" />
                 </Button>
@@ -495,188 +572,233 @@ export default function UserManagementPage() {
             </div>
 
             {loading ? (
-              <div className="flex justify-center items-center py-8">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+              <div className="flex justify-center items-center py-12">
+                <div className="text-center">
+                  <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto mb-4" />
+                  <p className="text-gray-500">Loading users...</p>
+                </div>
               </div>
             ) : filteredUsers.length === 0 ? (
-              <div className="text-center py-8 text-gray-500">
-                <Users className="h-12 w-12 mx-auto mb-4 text-gray-300" />
-                <p>No users found matching your criteria.</p>
+              <div className="text-center py-12 text-gray-500">
+                <Users className="h-16 w-16 mx-auto mb-4 text-gray-300" />
+                <h3 className="text-lg font-medium text-gray-900 mb-2">No users found</h3>
+                <p className="text-gray-500 mb-4">No users match your current search criteria.</p>
+                <Button 
+                  onClick={() => {
+                    setSearchQuery("");
+                    setRoleFilter("all");
+                  }}
+                  variant="outline"
+                  size="sm"
+                >
+                  Clear filters
+                </Button>
               </div>
             ) : (
               <>
-                {/* Grid View */}
-                {viewMode === "grid" && (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {filteredUsers.map((user) => (
-                      <Card key={user.id} className="hover:shadow-lg transition-shadow duration-200">
-                        <CardContent className="p-6">
-                          <div className="flex items-start justify-between mb-4">
-                            <div className="flex items-center gap-3">
-                              <Avatar className="h-12 w-12">
-                                <AvatarFallback className="bg-primary text-primary-foreground">
-                                  {getInitials(user.name)}
-                                </AvatarFallback>
-                              </Avatar>
-                              <div>
-                                <h3 className="font-semibold text-gray-900">{user.name}</h3>
-                                <p className="text-sm text-gray-500">{user.email}</p>
-                              </div>
-                            </div>
-                          </div>
-                          
-                          <div className="space-y-3">
-                            <div>
-                              <p className="text-xs font-medium text-gray-500 mb-1">Current Role</p>
-                              {getRoleBadge(user.roleName) || (
-                                <Badge variant="outline" className="text-gray-500">
-                                  <AlertCircle className="h-3 w-3 mr-1" />
-                                  No Role Assigned
-                                </Badge>
-                              )}
-                            </div>
-                            
-                            <div className="flex gap-2">
-                              <Button
-                                onClick={() => handleEditUser(user)}
-                                variant="outline"
-                                size="sm"
-                                className="flex-1"
-                              >
-                                <Edit className="h-4 w-4 mr-2" />
-                                Edit
-                              </Button>
-                              <Button
-                                onClick={() => handleDeleteUser(user)}
-                                variant="outline"
-                                size="sm"
-                                className="text-red-600 hover:text-red-700"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            </div>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    ))}
-                  </div>
-                )}
+                                 {/* Grid View */}
+                 {viewMode === "grid" && (
+                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                     {filteredUsers.map((user) => (
+                       <Card key={user.id} className="hover:shadow-lg transition-all duration-200 border-gray-200">
+                         <CardContent className="p-6">
+                           <div className="flex items-start justify-between mb-5">
+                             <div className="flex items-center gap-3">
+                               <Avatar className="h-12 w-12 ring-2 ring-gray-100">
+                                 <AvatarFallback className="bg-primary text-primary-foreground font-semibold">
+                                   {getInitials(user.name)}
+                                 </AvatarFallback>
+                               </Avatar>
+                               <div>
+                                 <h3 className="font-semibold text-gray-900 text-base">{user.name}</h3>
+                                 <p className="text-sm text-gray-500">{user.email}</p>
+                               </div>
+                             </div>
+                           </div>
+                           
+                           <div className="space-y-4">
+                             <div>
+                               <p className="text-xs font-medium text-gray-500 mb-2 uppercase tracking-wide">Current Role</p>
+                               {getRoleBadge(user.roleName) || (
+                                 <Badge variant="outline" className="text-gray-500">
+                                   <AlertCircle className="h-3 w-3 mr-1" />
+                                   No Role Assigned
+                                 </Badge>
+                               )}
+                             </div>
+                             
+                             <div>
+                               <p className="text-xs font-medium text-gray-500 mb-2 uppercase tracking-wide">Permissions</p>
+                               <div className="text-xs text-gray-600 bg-gray-50 px-3 py-2 rounded-md border border-gray-200">
+                                 {user.roleName === 'admin' ? 'Full Access' : 
+                                  user.roleName === 'chef' ? 'Kitchen + Orders' :
+                                  user.roleName === 'waiter' ? 'Tables + Orders' :
+                                  user.roleName?.includes('pos') ? 'POS Operations' :
+                                  user.roleName === 'customer' ? 'Basic Access' : 'Limited Access'}
+                               </div>
+                             </div>
+                             
+                             <div className="flex gap-2 pt-2">
+                               <Button
+                                 onClick={() => handleEditUser(user)}
+                                 variant="outline"
+                                 size="sm"
+                                 className="flex-1"
+                               >
+                                 <Edit className="h-4 w-4 mr-2" />
+                                 Edit
+                               </Button>
+                               <Button
+                                 onClick={() => handleDeleteUser(user)}
+                                 variant="outline"
+                                 size="sm"
+                                 className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                               >
+                                 <Trash2 className="h-4 w-4" />
+                               </Button>
+                             </div>
+                           </div>
+                         </CardContent>
+                       </Card>
+                     ))}
+                   </div>
+                 )}
 
-                {/* List View */}
-                {viewMode === "list" && (
-                  <div className="space-y-3">
-                    {filteredUsers.map((user) => (
-                      <Card key={user.id} className="hover:shadow-md transition-shadow duration-200">
-                        <CardContent className="p-4">
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-4">
-                              <Avatar className="h-10 w-10">
-                                <AvatarFallback className="bg-primary text-primary-foreground">
-                                  {getInitials(user.name)}
-                                </AvatarFallback>
-                              </Avatar>
-                              <div>
-                                <h3 className="font-semibold text-gray-900">{user.name}</h3>
-                                <p className="text-sm text-gray-500">{user.email}</p>
-                              </div>
-                            </div>
-                            
-                            <div className="flex items-center gap-4">
-                              <div className="text-right">
-                                <p className="text-xs font-medium text-gray-500 mb-1">Current Role</p>
-                                {getRoleBadge(user.roleName) || (
-                                  <Badge variant="outline" className="text-gray-500">
-                                    <AlertCircle className="h-3 w-3 mr-1" />
-                                    No Role Assigned
-                                  </Badge>
-                                )}
-                              </div>
-                              <div className="flex gap-2">
-                                <Button
-                                  onClick={() => handleEditUser(user)}
-                                  variant="outline"
-                                  size="sm"
-                                >
-                                  <Edit className="h-4 w-4 mr-2" />
-                                  Edit
-                                </Button>
-                                <Button
-                                  onClick={() => handleDeleteUser(user)}
-                                  variant="outline"
-                                  size="sm"
-                                  className="text-red-600 hover:text-red-700"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              </div>
-                            </div>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    ))}
-                  </div>
-                )}
+                                 {/* List View */}
+                 {viewMode === "list" && (
+                   <div className="space-y-4">
+                     {filteredUsers.map((user) => (
+                       <Card key={user.id} className="hover:shadow-md transition-all duration-200 border-gray-200">
+                         <CardContent className="p-5">
+                           <div className="flex items-center justify-between">
+                             <div className="flex items-center gap-4">
+                               <Avatar className="h-12 w-12 ring-2 ring-gray-100">
+                                 <AvatarFallback className="bg-primary text-primary-foreground font-semibold">
+                                   {getInitials(user.name)}
+                                 </AvatarFallback>
+                               </Avatar>
+                               <div>
+                                 <h3 className="font-semibold text-gray-900 text-base">{user.name}</h3>
+                                 <p className="text-sm text-gray-500">{user.email}</p>
+                               </div>
+                             </div>
+                             
+                             <div className="flex items-center gap-6">
+                               <div className="text-right">
+                                 <p className="text-xs font-medium text-gray-500 mb-2 uppercase tracking-wide">Current Role</p>
+                                 {getRoleBadge(user.roleName) || (
+                                   <Badge variant="outline" className="text-gray-500">
+                                     <AlertCircle className="h-3 w-3 mr-1" />
+                                     No Role Assigned
+                                   </Badge>
+                                 )}
+                                 <div className="mt-3">
+                                   <p className="text-xs font-medium text-gray-500 mb-2 uppercase tracking-wide">Permissions</p>
+                                   <div className="text-xs text-gray-600 bg-gray-50 px-3 py-2 rounded-md border border-gray-200">
+                                     {user.roleName === 'admin' ? 'Full Access' : 
+                                      user.roleName === 'chef' ? 'Kitchen + Orders' :
+                                      user.roleName === 'waiter' ? 'Tables + Orders' :
+                                      user.roleName?.includes('pos') ? 'POS Operations' :
+                                      user.roleName === 'customer' ? 'Basic Access' : 'Limited Access'}
+                                   </div>
+                                 </div>
+                               </div>
+                               <div className="flex gap-2">
+                                 <Button
+                                   onClick={() => handleEditUser(user)}
+                                   variant="outline"
+                                   size="sm"
+                                 >
+                                   <Edit className="h-4 w-4 mr-2" />
+                                   Edit
+                                 </Button>
+                                 <Button
+                                   onClick={() => handleDeleteUser(user)}
+                                   variant="outline"
+                                   size="sm"
+                                   className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                                 >
+                                   <Trash2 className="h-4 w-4" />
+                                 </Button>
+                               </div>
+                             </div>
+                           </div>
+                         </CardContent>
+                       </Card>
+                     ))}
+                   </div>
+                 )}
 
-                {/* Table View */}
-                {viewMode === "table" && (
-                  <div className="border rounded-lg overflow-hidden">
-                    <table className="w-full">
-                      <thead className="bg-gray-50 border-b">
-                        <tr>
-                          <th className="text-left p-4 font-medium text-gray-900">User</th>
-                          <th className="text-left p-4 font-medium text-gray-900">Email</th>
-                          <th className="text-left p-4 font-medium text-gray-900">Current Role</th>
-                          <th className="text-left p-4 font-medium text-gray-900">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filteredUsers.map((user, index) => (
-                          <tr key={user.id} className={`border-b hover:bg-gray-50 transition-colors ${index % 2 === 0 ? 'bg-white' : 'bg-gray-25'}`}>
-                            <td className="p-4">
-                              <div className="flex items-center gap-3">
-                                <Avatar className="h-8 w-8">
-                                  <AvatarFallback className="bg-primary text-primary-foreground text-xs">
-                                    {getInitials(user.name)}
-                                  </AvatarFallback>
-                                </Avatar>
-                                <span className="font-medium text-gray-900">{user.name}</span>
-                              </div>
-                            </td>
-                            <td className="p-4 text-gray-600">{user.email}</td>
-                            <td className="p-4">
-                              {getRoleBadge(user.roleName) || (
-                                <Badge variant="outline" className="text-gray-500">
-                                  <AlertCircle className="h-3 w-3 mr-1" />
-                                  No Role Assigned
-                                </Badge>
-                              )}
-                            </td>
-                            <td className="p-4">
-                              <div className="flex gap-2">
-                                <Button
-                                  onClick={() => handleEditUser(user)}
-                                  variant="outline"
-                                  size="sm"
-                                >
-                                  <Edit className="h-4 w-4 mr-2" />
-                                  Edit
-                                </Button>
-                                <Button
-                                  onClick={() => handleDeleteUser(user)}
-                                  variant="outline"
-                                  size="sm"
-                                  className="text-red-600 hover:text-red-700"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+                                 {/* Table View */}
+                 {viewMode === "table" && (
+                   <div className="border rounded-lg overflow-hidden shadow-sm">
+                     <table className="w-full">
+                       <thead className="bg-gray-50 border-b">
+                         <tr>
+                           <th className="text-left p-4 font-medium text-gray-900 text-sm">User</th>
+                           <th className="text-left p-4 font-medium text-gray-900 text-sm">Email</th>
+                           <th className="text-left p-4 font-medium text-gray-900 text-sm">Current Role</th>
+                           <th className="text-left p-4 font-medium text-gray-900 text-sm">Permissions</th>
+                           <th className="text-left p-4 font-medium text-gray-900 text-sm">Actions</th>
+                         </tr>
+                       </thead>
+                       <tbody>
+                         {filteredUsers.map((user, index) => (
+                           <tr key={user.id} className={`border-b hover:bg-gray-50 transition-colors ${index % 2 === 0 ? 'bg-white' : 'bg-gray-25'}`}>
+                             <td className="p-4">
+                               <div className="flex items-center gap-3">
+                                 <Avatar className="h-10 w-10 ring-1 ring-gray-100">
+                                   <AvatarFallback className="bg-primary text-primary-foreground text-xs font-semibold">
+                                     {getInitials(user.name)}
+                                   </AvatarFallback>
+                                 </Avatar>
+                                 <span className="font-medium text-gray-900">{user.name}</span>
+                               </div>
+                             </td>
+                             <td className="p-4 text-gray-600">{user.email}</td>
+                             <td className="p-4">
+                               {getRoleBadge(user.roleName) || (
+                                 <Badge variant="outline" className="text-gray-500">
+                                   <AlertCircle className="h-3 w-3 mr-1" />
+                                   No Role Assigned
+                                 </Badge>
+                               )}
+                             </td>
+                             <td className="p-4">
+                               <div className="text-xs text-gray-600 bg-gray-50 px-3 py-2 rounded-md border border-gray-200 max-w-[140px]">
+                                 {user.roleName === 'admin' ? 'Full Access' : 
+                                  user.roleName === 'chef' ? 'Kitchen + Orders' :
+                                  user.roleName === 'waiter' ? 'Tables + Orders' :
+                                  user.roleName?.includes('pos') ? 'POS Operations' :
+                                  user.roleName === 'customer' ? 'Basic Access' : 'Limited Access'}
+                               </div>
+                             </td>
+                             <td className="p-4">
+                               <div className="flex gap-2">
+                                 <Button
+                                   onClick={() => handleEditUser(user)}
+                                   variant="outline"
+                                   size="sm"
+                                 >
+                                   <Edit className="h-4 w-4 mr-2" />
+                                   Edit
+                                 </Button>
+                                 <Button
+                                   onClick={() => handleDeleteUser(user)}
+                                   variant="outline"
+                                   size="sm"
+                                   className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                                 >
+                                   <Trash2 className="h-4 w-4" />
+                                 </Button>
+                               </div>
+                             </td>
+                           </tr>
+                         ))}
+                       </tbody>
+                     </table>
+                   </div>
+                 )}
               </>
             )}
           </CardContent>
@@ -911,6 +1033,32 @@ export default function UserManagementPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        {/* Role Permissions Management Dialog */}
+        {showRolePermissions && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+            <div className="bg-white rounded-xl w-full max-w-7xl max-h-[90vh] overflow-hidden shadow-2xl">
+              <div className="flex justify-between items-center p-6 border-b bg-gray-50">
+                <div>
+                  <h2 className="text-2xl font-bold text-gray-900">Role Permission Management</h2>
+                  <p className="text-sm text-gray-600 mt-1">Manage what each role can access and modify in the system</p>
+                </div>
+                <Button 
+                  variant="outline" 
+                  onClick={() => setShowRolePermissions(false)}
+                  className="hover:bg-gray-100"
+                >
+                  Close
+                </Button>
+              </div>
+              <div className="overflow-y-auto max-h-[calc(90vh-120px)] bg-white">
+                <div className="p-6">
+                  <RolePermissionManager />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </DashboardLayout>
   );

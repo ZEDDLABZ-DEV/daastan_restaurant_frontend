@@ -15,6 +15,7 @@ import {
   Building2,
   ChevronDown,
   Calendar,
+  Package,
 } from "lucide-react";
 import { Role } from "../lib/AuthContext";
 
@@ -61,6 +62,12 @@ export const getAllMenuItems = () => {
           icon: <ShoppingBag size={16} />,
           title: "Items",
           path: "/admin/items",
+          roles: [Role.ADMIN, Role.CHEF],
+        },
+        {
+          icon: <Package size={16} />,
+          title: "Inventory",
+          path: "/admin/inventory",
           roles: [Role.ADMIN, Role.CHEF],
         },
         {

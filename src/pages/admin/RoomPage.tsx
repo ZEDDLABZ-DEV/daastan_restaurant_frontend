@@ -98,6 +98,11 @@ export default function RoomPage() {
   const [newChecklistLabel, setNewChecklistLabel] = useState('');
   const [newChecklistDesc, setNewChecklistDesc] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [checkinDialogOpen, setCheckinDialogOpen] = useState(false);
+  const [checkoutDialogOpen, setCheckoutDialogOpen] = useState(false);
+  const [selectedRoomForAction, setSelectedRoomForAction] = useState(null);
+  const [checkinForm, setCheckinForm] = useState({ guestName: '', guestPhone: '', checkinDate: '', checkinTime: '', expectedCheckout: '', notes: '' });
+  const [checkoutForm, setCheckoutForm] = useState({ checkoutDate: '', checkoutTime: '', finalNotes: '', roomCondition: 'GOOD' });
 
   // Get state from URL parameters with defaults
   const currentTab = searchParams.get("tab") || "overview";
@@ -306,6 +311,71 @@ export default function RoomPage() {
     const updatedImages = (room.images || []).filter(img => img !== url);
     await roomsApi.updateRoomImages(room.id, updatedImages);
     fetchData();
+  };
+
+  // Check-in functionality
+  const handleCheckin = async () => {
+    try {
+      const checkinData = {
+        ...checkinForm,
+        checkinDateTime: new Date(`${checkinForm.checkinDate}T${checkinForm.checkinTime}`).toISOString(),
+        expectedCheckoutDateTime: new Date(`${checkinForm.expectedCheckout}T${checkinForm.checkinTime}`).toISOString()
+      };
+      
+      await roomsApi.checkinRoom(selectedRoomForAction.id, checkinData);
+      toast.success('Guest checked in successfully');
+      setCheckinDialogOpen(false);
+      setCheckinForm({ guestName: '', guestPhone: '', checkinDate: '', checkinTime: '', expectedCheckout: '', notes: '' });
+      setSelectedRoomForAction(null);
+      fetchData();
+    } catch (error) {
+      toast.error('Failed to check in guest');
+    }
+  };
+
+  // Check-out functionality
+  const handleCheckout = async () => {
+    try {
+      const checkoutData = {
+        ...checkoutForm,
+        checkoutDateTime: new Date(`${checkoutForm.checkoutDate}T${checkoutForm.checkoutTime}`).toISOString()
+      };
+      
+      await roomsApi.checkoutRoom(selectedRoomForAction.id, checkoutData);
+      toast.success('Guest checked out successfully');
+      setCheckoutDialogOpen(false);
+      setCheckoutForm({ checkoutDate: '', checkoutTime: '', finalNotes: '', roomCondition: 'GOOD' });
+      setSelectedRoomForAction(null);
+      fetchData();
+    } catch (error) {
+      toast.error('Failed to check out guest');
+    }
+  };
+
+  // Open check-in dialog
+  const openCheckinDialog = (room) => {
+    setSelectedRoomForAction(room);
+    setCheckinForm({
+      guestName: '',
+      guestPhone: '',
+      checkinDate: new Date().toISOString().split('T')[0],
+      checkinTime: new Date().toTimeString().slice(0, 5),
+      expectedCheckout: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+      notes: ''
+    });
+    setCheckinDialogOpen(true);
+  };
+
+  // Open check-out dialog
+  const openCheckoutDialog = (room) => {
+    setSelectedRoomForAction(room);
+    setCheckoutForm({
+      checkoutDate: new Date().toISOString().split('T')[0],
+      checkoutTime: new Date().toTimeString().slice(0, 5),
+      finalNotes: '',
+      roomCondition: 'GOOD'
+    });
+    setCheckoutDialogOpen(true);
   };
 
   // Helper functions
@@ -607,6 +677,26 @@ export default function RoomPage() {
                                 </div>
                                 
                                 <div className="flex gap-2">
+                                  {room.status === 'AVAILABLE' && (
+                                    <Button
+                                      onClick={() => openCheckinDialog(room)}
+                                      size="sm"
+                                      className="flex-1 bg-green-600 hover:bg-green-700 text-white"
+                                    >
+                                      <Users className="h-4 w-4 mr-2" />
+                                      Check-in
+                                    </Button>
+                                  )}
+                                  {room.status === 'OCCUPIED' && (
+                                    <Button
+                                      onClick={() => openCheckoutDialog(room)}
+                                      size="sm"
+                                      className="flex-1 bg-blue-600 hover:bg-blue-700 text-white"
+                                    >
+                                      <CheckCircle className="h-4 w-4 mr-2" />
+                                      Check-out
+                                    </Button>
+                                  )}
                                   <Button
                                     onClick={() => { setCurrentRoom(room); setForm({ roomNumber: room.roomNumber, typeId: room.typeId, status: room.status, images: room.images || [], checklist: room.checklist || {} }); setAddEditDialogOpen(true); }}
                                     variant="outline"
@@ -731,6 +821,26 @@ export default function RoomPage() {
                                 </td>
                                 <td className="p-4">
                                   <div className="flex gap-2">
+                                    {room.status === 'AVAILABLE' && (
+                                      <Button
+                                        onClick={() => openCheckinDialog(room)}
+                                        size="sm"
+                                        className="bg-green-600 hover:bg-green-700 text-white"
+                                      >
+                                        <Users className="h-4 w-4 mr-2" />
+                                        Check-in
+                                      </Button>
+                                    )}
+                                    {room.status === 'OCCUPIED' && (
+                                      <Button
+                                        onClick={() => openCheckoutDialog(room)}
+                                        size="sm"
+                                        className="bg-blue-600 hover:bg-blue-700 text-white"
+                                      >
+                                        <CheckCircle className="h-4 w-4 mr-2" />
+                                        Check-out
+                                      </Button>
+                                    )}
                                     <Button
                                       onClick={() => { setCurrentRoom(room); setForm({ roomNumber: room.roomNumber, typeId: room.typeId, status: room.status, images: room.images || [], checklist: room.checklist || {} }); setAddEditDialogOpen(true); }}
                                       variant="outline"
@@ -1235,6 +1345,141 @@ export default function RoomPage() {
           )}
           <DialogFooter>
             <Button onClick={() => setDetailsDialogOpen(false)} variant="outline">Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Check-in Dialog */}
+      <Dialog open={checkinDialogOpen} onOpenChange={setCheckinDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Users className="h-5 w-5 text-green-600" />
+              Check-in Guest
+            </DialogTitle>
+            <DialogDescription>
+              Check in a guest to Room {selectedRoomForAction?.roomNumber}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="text-sm font-medium">Guest Name</label>
+                <Input
+                  value={checkinForm.guestName}
+                  onChange={(e) => setCheckinForm({ ...checkinForm, guestName: e.target.value })}
+                  placeholder="Enter guest name"
+                />
+              </div>
+              <div>
+                <label className="text-sm font-medium">Phone Number</label>
+                <Input
+                  value={checkinForm.guestPhone}
+                  onChange={(e) => setCheckinForm({ ...checkinForm, guestPhone: e.target.value })}
+                  placeholder="Enter phone number"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="text-sm font-medium">Check-in Date</label>
+                <Input
+                  type="date"
+                  value={checkinForm.checkinDate}
+                  onChange={(e) => setCheckinForm({ ...checkinForm, checkinDate: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="text-sm font-medium">Check-in Time</label>
+                <Input
+                  type="time"
+                  value={checkinForm.checkinTime}
+                  onChange={(e) => setCheckinForm({ ...checkinForm, checkinTime: e.target.value })}
+                />
+              </div>
+            </div>
+            <div>
+              <label className="text-sm font-medium">Expected Check-out Date</label>
+              <Input
+                type="date"
+                value={checkinForm.expectedCheckout}
+                onChange={(e) => setCheckinForm({ ...checkinForm, expectedCheckout: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium">Notes</label>
+              <Input
+                value={checkinForm.notes}
+                onChange={(e) => setCheckinForm({ ...checkinForm, notes: e.target.value })}
+                placeholder="Any special requirements or notes"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setCheckinDialogOpen(false)} variant="outline">Cancel</Button>
+            <Button onClick={handleCheckin} className="bg-green-600 hover:bg-green-700">Check-in Guest</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Check-out Dialog */}
+      <Dialog open={checkoutDialogOpen} onOpenChange={setCheckoutDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <CheckCircle className="h-5 w-5 text-blue-600" />
+              Check-out Guest
+            </DialogTitle>
+            <DialogDescription>
+              Check out guest from Room {selectedRoomForAction?.roomNumber}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="text-sm font-medium">Check-out Date</label>
+                <Input
+                  type="date"
+                  value={checkoutForm.checkoutDate}
+                  onChange={(e) => setCheckoutForm({ ...checkoutForm, checkoutDate: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="text-sm font-medium">Check-out Time</label>
+                <Input
+                  type="time"
+                  value={checkoutForm.checkoutTime}
+                  onChange={(e) => setCheckoutForm({ ...checkoutForm, checkoutTime: e.target.value })}
+                />
+              </div>
+            </div>
+            <div>
+              <label className="text-sm font-medium">Room Condition</label>
+              <Select value={checkoutForm.roomCondition} onValueChange={(value) => setCheckoutForm({ ...checkoutForm, roomCondition: value })}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="EXCELLENT">Excellent</SelectItem>
+                  <SelectItem value="GOOD">Good</SelectItem>
+                  <SelectItem value="FAIR">Fair</SelectItem>
+                  <SelectItem value="POOR">Poor</SelectItem>
+                  <SelectItem value="DAMAGED">Damaged</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <label className="text-sm font-medium">Final Notes</label>
+              <Input
+                value={checkoutForm.finalNotes}
+                onChange={(e) => setCheckoutForm({ ...checkoutForm, finalNotes: e.target.value })}
+                placeholder="Any final notes or observations"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setCheckoutDialogOpen(false)} variant="outline">Cancel</Button>
+            <Button onClick={handleCheckout} className="bg-blue-600 hover:bg-blue-700">Check-out Guest</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

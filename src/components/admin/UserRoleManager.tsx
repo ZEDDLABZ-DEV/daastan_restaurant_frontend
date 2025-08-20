@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { authApi, UserRole } from "../../lib/api/user";
 import { toast } from "sonner";
+import { usePermissionContext } from "../providers/PermissionProvider";
+import { Permission } from "../../types/permissions";
 import {
   Card,
   CardContent,
@@ -116,6 +118,11 @@ export function UserRoleManager() {
   const [selectedRole, setSelectedRole] = useState<string>("");
   const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
   const [updating, setUpdating] = useState(false);
+  
+  // Permission checking
+  const { hasPermission } = usePermissionContext();
+  const canManageRoles = hasPermission(Permission.USER_ROLE_MANAGE);
+  const canUpdateUsers = hasPermission(Permission.USER_UPDATE);
 
   // Get state from URL parameters with defaults
   const searchQuery = searchParams.get("search") || "";
@@ -473,15 +480,17 @@ export function UserRoleManager() {
                             )}
                           </div>
                           
-                          <Button
-                            onClick={() => handleRoleUpdate(user)}
-                            variant="outline"
-                            size="sm"
-                            className="w-full"
-                          >
-                            <Settings className="h-4 w-4 mr-2" />
-                            Update Role
-                          </Button>
+                          {canUpdateUsers && (
+                            <Button
+                              onClick={() => handleRoleUpdate(user)}
+                              variant="outline"
+                              size="sm"
+                              className="w-full"
+                            >
+                              <Settings className="h-4 w-4 mr-2" />
+                              Update Role
+                            </Button>
+                          )}
                         </div>
                       </CardContent>
                     </Card>
@@ -568,14 +577,16 @@ export function UserRoleManager() {
                             )}
                           </td>
                           <td className="p-4">
-                            <Button
-                              onClick={() => handleRoleUpdate(user)}
-                              variant="outline"
-                              size="sm"
-                            >
-                              <Settings className="h-4 w-4 mr-2" />
-                              Update Role
-                            </Button>
+                            {canUpdateUsers && (
+                              <Button
+                                onClick={() => handleRoleUpdate(user)}
+                                variant="outline"
+                                size="sm"
+                              >
+                                <Settings className="h-4 w-4 mr-2" />
+                                Update Role
+                              </Button>
+                            )}
                           </td>
                         </tr>
                       ))}
@@ -650,18 +661,20 @@ export function UserRoleManager() {
             >
               Cancel
             </Button>
-            <Button
-              onClick={updateRole}
-              disabled={updating || !selectedRole || selectedUser?.roleName === selectedRole}
-              className="flex items-center gap-2"
-            >
-              {updating ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <CheckCircle className="h-4 w-4" />
-              )}
-              {updating ? 'Updating...' : 'Update Role'}
-            </Button>
+            {canUpdateUsers && (
+              <Button
+                onClick={updateRole}
+                disabled={updating || !selectedRole || selectedUser?.roleName === selectedRole}
+                className="flex items-center gap-2"
+              >
+                {updating ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <CheckCircle className="h-4 w-4" />
+                )}
+                {updating ? 'Updating...' : 'Update Role'}
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
