@@ -382,3 +382,201 @@ export function ReceiptGenerator({
     </div>
   );
 }
+
+// Room Booking Receipt Generator
+export const generateRoomBookingReceipt = (booking: any) => {
+  const printWindow = window.open("", "_blank", "width=400,height=600");
+  if (!printWindow) return;
+  
+  const checkInTime = new Date(booking.checkInTime).toLocaleString('en-IN');
+  const checkOutTime = booking.checkOutTime ? new Date(booking.checkOutTime).toLocaleString('en-IN') : 'Not checked out';
+  
+  printWindow.document.write(`
+    <html>
+      <head>
+        <title>Room Booking Receipt #${booking.id}</title>
+        <style>
+          @page {
+            size: A4;
+            margin: 1cm;
+          }
+          body {
+            font-family: 'Arial', sans-serif;
+            margin: 0;
+            padding: 20px;
+            font-size: 14px;
+            line-height: 1.4;
+          }
+          .header {
+            text-align: center;
+            border-bottom: 2px solid #333;
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+          }
+          .hotel-name {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 5px;
+          }
+          .receipt-title {
+            font-size: 18px;
+            color: #666;
+          }
+          .section {
+            margin-bottom: 25px;
+          }
+          .section-title {
+            font-weight: bold;
+            font-size: 16px;
+            border-bottom: 1px solid #ccc;
+            padding-bottom: 5px;
+            margin-bottom: 15px;
+          }
+          .row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+          }
+          .label {
+            font-weight: 500;
+            color: #555;
+          }
+          .value {
+            font-weight: 600;
+          }
+          .total-row {
+            border-top: 2px solid #333;
+            padding-top: 15px;
+            margin-top: 15px;
+            font-size: 18px;
+            font-weight: bold;
+          }
+          .footer {
+            text-align: center;
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 1px solid #ccc;
+            color: #666;
+            font-size: 12px;
+          }
+          .corporate-info {
+            background-color: #f5f5f5;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 15px 0;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <div class="hotel-name">DASTAN RESTAURANT</div>
+          <div class="receipt-title">Room Booking Receipt</div>
+          <div>Receipt #${booking.id}</div>
+          <div>Date: ${new Date().toLocaleDateString('en-IN')}</div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">Room Details</div>
+          <div class="row">
+            <span class="label">Room Number:</span>
+            <span class="value">${booking.room.roomNumber}</span>
+          </div>
+          <div class="row">
+            <span class="label">Room Type:</span>
+            <span class="value">${booking.room.type.name}</span>
+          </div>
+          <div class="row">
+            <span class="label">Booking Type:</span>
+            <span class="value">${booking.bookingType}</span>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">Customer Information</div>
+          <div class="row">
+            <span class="label">Name:</span>
+            <span class="value">${booking.customerName}</span>
+          </div>
+          <div class="row">
+            <span class="label">Phone:</span>
+            <span class="value">${booking.customerPhone}</span>
+          </div>
+          ${booking.customerEmail ? `
+          <div class="row">
+            <span class="label">Email:</span>
+            <span class="value">${booking.customerEmail}</span>
+          </div>
+          ` : ''}
+          <div class="row">
+            <span class="label">Occupancy:</span>
+            <span class="value">${booking.occupancy} people</span>
+          </div>
+        </div>
+
+        ${booking.bookingType === 'CORPORATE' ? `
+        <div class="corporate-info">
+          <div class="section-title">Corporate Information</div>
+          <div class="row">
+            <span class="label">Company Name:</span>
+            <span class="value">${booking.companyName || 'N/A'}</span>
+          </div>
+          <div class="row">
+            <span class="label">Company GST:</span>
+            <span class="value">${booking.companyGST || 'N/A'}</span>
+          </div>
+          <div class="row">
+            <span class="label">Company Number:</span>
+            <span class="value">${booking.companyNumber || 'N/A'}</span>
+          </div>
+        </div>
+        ` : ''}
+
+        <div class="section">
+          <div class="section-title">Booking Details</div>
+          <div class="row">
+            <span class="label">Check-in Time:</span>
+            <span class="value">${checkInTime}</span>
+          </div>
+          <div class="row">
+            <span class="label">Check-out Time:</span>
+            <span class="value">${checkOutTime}</span>
+          </div>
+          <div class="row">
+            <span class="label">Status:</span>
+            <span class="value">${booking.status}</span>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">Pricing</div>
+          <div class="row total-row">
+            <span class="label">Total Amount:</span>
+            <span class="value">₹${booking.totalAmount.toFixed(2)}</span>
+          </div>
+        </div>
+
+        ${booking.notes ? `
+        <div class="section">
+          <div class="section-title">Notes</div>
+          <div>${booking.notes}</div>
+        </div>
+        ` : ''}
+
+        <div class="footer">
+          <div>Thank you for choosing DASTAN RESTAURANT!</div>
+          <div>For any queries, please contact us</div>
+          <div>Generated on: ${new Date().toLocaleString('en-IN')}</div>
+        </div>
+
+        <script>
+          window.onload = function() {
+            setTimeout(function() {
+              window.print();
+            }, 500);
+          }
+        </script>
+      </body>
+    </html>
+  `);
+  printWindow.document.close();
+};

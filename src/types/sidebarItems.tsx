@@ -127,6 +127,12 @@ export const getAllMenuItems = () => {
       roles: [Role.ADMIN],
     },
     {
+      icon: <Calendar size={20} />,
+      title: "Room Bookings",
+      path: "/admin/room-bookings",
+      roles: [Role.ADMIN, Role.WAITER],
+    },
+    {
       icon: <Clock size={20} />,
       title: "Shift Management",
       path: "/admin/shifts",

@@ -29,4 +29,47 @@ export const roomsApi = {
   // Check-in and Check-out
   checkinRoom: async (id: number, data: any) => (await apiClient.post(`/rooms/${id}/checkin`, data)).data,
   checkoutRoom: async (id: number, data: any) => (await apiClient.post(`/rooms/${id}/checkout`, data)).data,
+
+  // Room Pricing
+  getRoomPricing: async () => (await apiClient.get('/rooms/pricing')).data,
+  createRoomPricing: async (data: {
+    roomTypeId: number;
+    category: string;
+    basePrice: number;
+    pricePerHour: number;
+    pricePerDay: number;
+  }) => (await apiClient.post('/rooms/pricing', data)).data,
+  updateRoomPricing: async (id: number, data: {
+    basePrice?: number;
+    pricePerHour?: number;
+    pricePerDay?: number;
+    isActive?: boolean;
+  }) => (await apiClient.put(`/rooms/pricing/${id}`, data)).data,
+  deleteRoomPricing: async (id: number) => (await apiClient.delete(`/rooms/pricing/${id}`)).data,
+
+  // Room Bookings
+  getRoomBookings: async (status?: string) => {
+    const params = status ? `?status=${status}` : '';
+    return (await apiClient.get(`/rooms/bookings${params}`)).data;
+  },
+  createRoomBooking: async (data: {
+    roomId: number;
+    bookingType: 'INDIVIDUAL' | 'CORPORATE';
+    customerName: string;
+    customerPhone: string;
+    customerEmail?: string;
+    companyName?: string;
+    companyGST?: string;
+    companyNumber?: string;
+    checkInTime: string;
+    occupancy: number;
+    notes?: string;
+  }) => (await apiClient.post('/rooms/bookings', data)).data,
+  updateRoomBooking: async (id: number, data: any) => (await apiClient.put(`/rooms/bookings/${id}`, data)).data,
+  checkoutRoomBooking: async (id: number, data: {
+    checkOutTime: string;
+    finalAmount?: number;
+    notes?: string;
+  }) => (await apiClient.post(`/rooms/bookings/${id}/checkout`, data)).data,
+  cancelRoomBooking: async (id: number, data: { notes?: string }) => (await apiClient.post(`/rooms/bookings/${id}/cancel`, data)).data,
 }; 

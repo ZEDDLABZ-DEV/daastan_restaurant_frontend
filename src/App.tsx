@@ -44,6 +44,7 @@ const ManageMenusPage = lazy(() => import("./pages/admin/ManageMenusPage"));
 const SettingsPage = lazy(() => import("./pages/admin/SettingsPage"));
 const PosPage = lazy(() => import("./pages/admin/PosPage"));
 const RoomPage = lazy(() => import("./pages/admin/RoomPage"));
+const RoomBookingPage = lazy(() => import("./pages/admin/RoomBookingPage"));
 const ShiftManagementPage = lazy(() => import("./pages/admin/ShiftManagementPage"));
 const ReportsPage = lazy(() => import("./pages/admin/ReportsPage"));
 const UserManagementPage = lazy(() => import("./pages/admin/UserManagementPage"));
@@ -161,6 +162,14 @@ function App() {
                 element={
                   <AuthGuard>
                     <RoomPage />
+                  </AuthGuard>
+                }
+              />
+              <Route
+                path="/admin/room-bookings"
+                element={
+                  <AuthGuard>
+                    <RoomBookingPage />
                   </AuthGuard>
                 }
               />
