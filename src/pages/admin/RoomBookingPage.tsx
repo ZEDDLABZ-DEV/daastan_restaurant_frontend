@@ -86,7 +86,6 @@ export default function RoomBookingPage() {
   const [roomPricing, setRoomPricing] = useState<RoomPricing[]>([]);
   const [bookings, setBookings] = useState<RoomBooking[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedCategory, setSelectedCategory] = useState<string>('');
   const [selectedRoomType, setSelectedRoomType] = useState<string>('');
   const [selectedRoom, setSelectedRoom] = useState<string>('');
   const [bookingDialogOpen, setBookingDialogOpen] = useState(false);
@@ -113,7 +112,6 @@ export default function RoomBookingPage() {
 
   const [pricingForm, setPricingForm] = useState({
     roomTypeId: '',
-    category: 'INDIVIDUAL',
     basePrice: '',
     pricePerHour: '',
     pricePerDay: '',
@@ -174,7 +172,7 @@ export default function RoomBookingPage() {
     try {
       const pricingData = {
         roomTypeId: parseInt(pricingForm.roomTypeId),
-        category: pricingForm.category,
+        category: 'INDIVIDUAL', // Default to individual pricing
         basePrice: parseFloat(pricingForm.basePrice),
         pricePerHour: parseFloat(pricingForm.pricePerHour),
         pricePerDay: parseFloat(pricingForm.pricePerDay),
@@ -249,7 +247,6 @@ export default function RoomBookingPage() {
       occupancy: 1,
       notes: '',
     });
-    setSelectedCategory('');
     setSelectedRoomType('');
     setSelectedRoom('');
   };
@@ -257,7 +254,6 @@ export default function RoomBookingPage() {
   const resetPricingForm = () => {
     setPricingForm({
       roomTypeId: '',
-      category: 'INDIVIDUAL',
       basePrice: '',
       pricePerHour: '',
       pricePerDay: '',
@@ -268,7 +264,6 @@ export default function RoomBookingPage() {
     setCurrentPricing(pricing);
     setPricingForm({
       roomTypeId: pricing.roomType.id.toString(),
-      category: pricing.category,
       basePrice: pricing.basePrice.toString(),
       pricePerHour: pricing.pricePerHour.toString(),
       pricePerDay: pricing.pricePerDay.toString(),
@@ -287,7 +282,6 @@ export default function RoomBookingPage() {
   };
 
   const filteredRooms = rooms.filter(room => {
-    if (selectedCategory && room.type.name !== selectedCategory) return false;
     if (selectedRoomType && room.type.id !== parseInt(selectedRoomType)) return false;
     return room.status === 'AVAILABLE';
   });
@@ -531,41 +525,22 @@ export default function RoomBookingPage() {
             <DialogHeader>
               <DialogTitle>New Room Booking</DialogTitle>
             </DialogHeader>
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label>Category</Label>
-                  <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select category" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {roomTypes.map((type) => (
-                        <SelectItem key={type.id} value={type.name}>
-                          {type.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label>Room Type</Label>
-                  <Select value={selectedRoomType} onValueChange={setSelectedRoomType}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select room type" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {roomTypes
-                        .filter((type) => !selectedCategory || type.name === selectedCategory)
-                        .map((type) => (
-                          <SelectItem key={type.id} value={type.id.toString()}>
-                            {type.name}
-                          </SelectItem>
-                        ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
+                         <div className="space-y-4">
+               <div className="space-y-2">
+                 <Label>Room Type</Label>
+                 <Select value={selectedRoomType} onValueChange={setSelectedRoomType}>
+                   <SelectTrigger>
+                     <SelectValue placeholder="Select room type" />
+                   </SelectTrigger>
+                   <SelectContent>
+                     {roomTypes.map((type) => (
+                       <SelectItem key={type.id} value={type.id.toString()}>
+                         {type.name}
+                       </SelectItem>
+                     ))}
+                   </SelectContent>
+                 </Select>
+               </div>
 
               <div className="space-y-2">
                 <Label>Room</Label>
@@ -703,33 +678,21 @@ export default function RoomBookingPage() {
               <DialogTitle>Add Room Pricing</DialogTitle>
             </DialogHeader>
             <div className="space-y-4">
-              <div className="space-y-2">
-                <Label>Room Type</Label>
-                <Select value={pricingForm.roomTypeId} onValueChange={(value) => setPricingForm({ ...pricingForm, roomTypeId: value })}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select room type" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {roomTypes.map((type) => (
-                      <SelectItem key={type.id} value={type.id.toString()}>
-                        {type.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>Category</Label>
-                <Select value={pricingForm.category} onValueChange={(value) => setPricingForm({ ...pricingForm, category: value })}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="INDIVIDUAL">Individual</SelectItem>
-                    <SelectItem value="CORPORATE">Corporate</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+                             <div className="space-y-2">
+                 <Label>Room Type</Label>
+                 <Select value={pricingForm.roomTypeId} onValueChange={(value) => setPricingForm({ ...pricingForm, roomTypeId: value })}>
+                   <SelectTrigger>
+                     <SelectValue placeholder="Select room type" />
+                   </SelectTrigger>
+                   <SelectContent>
+                     {roomTypes.map((type) => (
+                       <SelectItem key={type.id} value={type.id.toString()}>
+                         {type.name}
+                       </SelectItem>
+                     ))}
+                   </SelectContent>
+                 </Select>
+               </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-2">
                   <Label>Base Price</Label>
