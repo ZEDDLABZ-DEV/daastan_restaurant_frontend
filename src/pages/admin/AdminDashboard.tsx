@@ -91,10 +91,10 @@ export default function AdminDashboard() {
           categoriesApi.getAll(),
         ]);
 
-        setUsers(usersData || []);
-        setItems(itemsData || []);
-        setTables(tablesData || []);
-        setCategories(categoriesData || []);
+        setUsers(Array.isArray(usersData) ? usersData : []);
+        setItems(Array.isArray(itemsData) ? itemsData : []);
+        setTables(Array.isArray(tablesData) ? tablesData : []);
+        setCategories(Array.isArray(categoriesData) ? categoriesData : []);
       } catch (error) {
         console.error("Error fetching dashboard data:", error);
       } finally {
@@ -145,14 +145,14 @@ export default function AdminDashboard() {
   }, []);
 
   // Calculate user stats
-  const chefCount = users.filter(user => user.role === 1).length;
-  const waiterCount = users.filter(user => user.role === 2).length;
-  const adminCount = users.filter(user => user.role === 0).length;
-  const customerCount = users.filter(user => user.role === 3).length;
+  const chefCount = Array.isArray(users) ? users.filter(user => user.role === 1).length : 0;
+  const waiterCount = Array.isArray(users) ? users.filter(user => user.role === 2).length : 0;
+  const adminCount = Array.isArray(users) ? users.filter(user => user.role === 0).length : 0;
+  const customerCount = Array.isArray(users) ? users.filter(user => user.role === 3).length : 0;
 
   // Calculate item stats
-  const availableItems = items.filter(item => item.isAvailable).length;
-  const unavailableItems = items.length - availableItems;
+  const availableItems = Array.isArray(items) ? items.filter(item => item.isAvailable).length : 0;
+  const unavailableItems = Array.isArray(items) ? items.length - availableItems : 0;
 
   const getRoleBadge = (roleName: string) => {
     const roleConfig = {
@@ -378,7 +378,7 @@ export default function AdminDashboard() {
                 <Users className="h-5 w-5 text-emerald-500" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">{users.length}</div>
+                <div className="text-2xl font-bold">{Array.isArray(users) ? users.length : 0}</div>
                 <p className="text-xs text-muted-foreground">Total registered users</p>
               </CardContent>
             </Card>
@@ -389,7 +389,7 @@ export default function AdminDashboard() {
                 <Utensils className="h-5 w-5 text-amber-500" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">{items.length}</div>
+                <div className="text-2xl font-bold">{Array.isArray(items) ? items.length : 0}</div>
                 <p className="text-xs text-muted-foreground">Menu items total</p>
               </CardContent>
             </Card>
@@ -400,7 +400,7 @@ export default function AdminDashboard() {
                 <Table className="h-5 w-5 text-rose-500" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">{tables.length}</div>
+                <div className="text-2xl font-bold">{Array.isArray(tables) ? tables.length : 0}</div>
                 <p className="text-xs text-muted-foreground">Total restaurant tables</p>
               </CardContent>
             </Card>
@@ -411,7 +411,7 @@ export default function AdminDashboard() {
                 <FileText className="h-5 w-5 text-violet-500" />
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">{categories.length}</div>
+                <div className="text-2xl font-bold">{Array.isArray(categories) ? categories.length : 0}</div>
                 <p className="text-xs text-muted-foreground">Menu categories</p>
               </CardContent>
             </Card>
