@@ -37,14 +37,22 @@ export default function OrderMenuModal({ open, onOpenChange, tableId, roomId, me
     try {
       let menuItems = [];
       if (menuId) {
-        menuItems = await itemsApi.getByMenuId(menuId);
+        try {
+          menuItems = await itemsApi.getByMenuId(menuId);
+        } catch (menuErr) {
+          console.log('Menu-specific items not available, fetching all items');
+          // fallback: fetch all items if menu-specific endpoint fails
+          menuItems = await itemsApi.getAll();
+        }
       } else {
         // fallback: fetch all items
         menuItems = await itemsApi.getAll();
       }
-      setItems(menuItems);
+      setItems(Array.isArray(menuItems) ? menuItems : []);
     } catch (err) {
+      console.error('Failed to load menu items:', err);
       toast.error('Failed to load menu items');
+      setItems([]);
     } finally {
       setLoading(false);
     }
