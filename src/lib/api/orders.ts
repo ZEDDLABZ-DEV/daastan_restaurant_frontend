@@ -7,11 +7,27 @@ export interface OrderItem {
   itemId: number;
   quantity: number;
   price: number;
+  discountAmount?: number;
+  discountPercentage?: number;
+  discountReason?: string;
+  isComplimentary?: boolean;
+  complimentaryCustomerName?: string;
+  complimentaryCustomerPhone?: string;
   item?: {
     id: number;
     name: string;
     description?: string;
     imageUrl?: string;
+    itemInventories?: Array<{
+      id: number;
+      quantity: number | string;
+      inventory: {
+        id: number;
+        name: string;
+        unit: string;
+        quantityInStock: number;
+      };
+    }>;
   };
 }
 
@@ -39,6 +55,14 @@ export interface WaiterOrder {
   createdAt: string;
   updatedAt: string;
   paymentDetails?: PaymentDetails;
+  cancellationReason?: string;
+  cancelledBy?: number;
+  cancelledAt?: string;
+  // Duplicate bill fields
+  billNumber?: string | null;
+  isDuplicate?: boolean;
+  originalOrderId?: number | null;
+  duplicateReason?: string | null;
 }
 
 // Dashboard data for waiters
@@ -49,12 +73,15 @@ export interface WaiterDashboardOrders {
 
 // Payment details for completing orders
 export interface PaymentDetails {
-  paymentMethod: 'cash' | 'card';
+  paymentMethod: 'cash' | 'card' | 'complimentary';
   amountPaid: number;
   notes?: string;
   taxPercentage?: number;
   taxAmount?: number;
   subtotal?: number;
+  // For complimentary orders
+  complimentaryCustomerName?: string;
+  complimentaryCustomerPhone?: string;
 }
 
 export const ordersApi = {
@@ -142,5 +169,64 @@ export const ordersApi = {
   create: async (data: { tableId?: string; roomId?: string }) => {
     const response = await apiClient.post('/orders', data);
     return response.data;
+  },
+
+  // Update order item discount
+  updateItemDiscount: async (
+    orderItemId: number, 
+    data: { 
+      discountPercentage?: number; 
+      discountAmount?: number; 
+      discountReason?: string;
+      isComplimentary?: boolean;
+      complimentaryCustomerName?: string;
+      complimentaryCustomerPhone?: string;
+    }
+  ): Promise<{ orderItem: OrderItem; newOrderTotal: number; message: string }> => {
+    try {
+      const response = await apiClient.patch(`/orders/items/${orderItemId}/discount`, data);
+      return response.data;
+    } catch (error) {
+      console.error(`Error updating item discount for order item ${orderItemId}:`, error);
+      throw error;
+    }
+  },
+
+  // Cancel order with reason
+  cancelOrder: async (orderId: number, cancellationReason: string): Promise<{ order: WaiterOrder; message: string }> => {
+    try {
+      const response = await apiClient.post(`/orders/${orderId}/cancel`, {
+        cancellationReason
+      });
+      return response.data;
+    } catch (error) {
+      console.error(`Error cancelling order ${orderId}:`, error);
+      throw error;
+    }
+  },
+
+  // Generate duplicate bill for completed order
+  generateDuplicateBill: async (orderId: number, duplicateReason: string): Promise<{ order: WaiterOrder; originalOrder: { id: number; billNumber: string | null; createdAt: string }; message: string }> => {
+    try {
+      const response = await apiClient.post(`/orders/${orderId}/duplicate-bill`, {
+        duplicateReason
+      });
+      return response.data;
+    } catch (error) {
+      console.error(`Error generating duplicate bill for order ${orderId}:`, error);
+      throw error;
+    }
+  },
+
+  // Get day closing sales summary
+  getDayClosingSummary: async (date?: string): Promise<any> => {
+    try {
+      const params = date ? { date } : {};
+      const response = await apiClient.get('/day-closing', { params });
+      return response.data;
+    } catch (error) {
+      console.error('Error fetching day closing summary:', error);
+      throw error;
+    }
   }
 }; 

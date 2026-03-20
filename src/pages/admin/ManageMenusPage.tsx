@@ -50,8 +50,10 @@ import { useForm } from "react-hook-form";
 import * as z from "zod";
 import { Badge } from "../../components/ui/badge";
 import { Menu, menusApi } from "../../lib/api/menus";
+import { Category, categoriesApi } from "../../lib/api/categories";
 import { useNavigate } from "react-router-dom";
 import { Switch } from "../../components/ui/switch";
+import { Checkbox } from "../../components/ui/checkbox";
 
 // Schema for menu form validation
 const menuFormSchema = z.object({
@@ -217,11 +219,12 @@ function MenuDialog({ isOpen, onClose, menu, onSave }: {
 }
 
 // Menu Card Component
-function MenuCard({ menu, onEdit, onDelete, onManageItems, onToggleOrderAcceptance }: { 
+function MenuCard({ menu, onEdit, onDelete, onManageItems, onManageCategories, onToggleOrderAcceptance }: { 
   menu: Menu; 
   onEdit: () => void; 
   onDelete: () => void;
   onManageItems: () => void;
+  onManageCategories: () => void;
   onToggleOrderAcceptance: () => void;
 }) {
   return (
@@ -278,10 +281,16 @@ function MenuCard({ menu, onEdit, onDelete, onManageItems, onToggleOrderAcceptan
           </div>
         </CardContent>
         <CardFooter className="flex justify-between bg-muted/50 p-2">
-          <Button variant="ghost" size="sm" onClick={onManageItems}>
-            <ShoppingBag className="h-4 w-4 mr-1" />
-            Manage Items
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="ghost" size="sm" onClick={onManageItems}>
+              <ShoppingBag className="h-4 w-4 mr-1" />
+              Manage Items
+            </Button>
+            <Button variant="ghost" size="sm" onClick={onManageCategories}>
+              <ShoppingBag className="h-4 w-4 mr-1" />
+              Manage Categories
+            </Button>
+          </div>
           <div className="flex gap-2">
             <Button variant="ghost" size="icon" onClick={onEdit}>
               <Edit className="h-4 w-4" />
@@ -306,6 +315,7 @@ export default function ManageMenusPage() {
   // Dialog states
   const [menuDialogOpen, setMenuDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [categoriesDialogOpen, setCategoriesDialogOpen] = useState(false);
   const [currentMenu, setCurrentMenu] = useState<Menu | undefined>(undefined);
   
   const navigate = useNavigate();
@@ -412,6 +422,12 @@ export default function ManageMenusPage() {
   // Navigate to manage menu items
   const handleManageItems = (menuId: string) => {
     navigate(`/admin/items?menuId=${menuId}`);
+  };
+
+  // Handle manage categories
+  const handleManageCategories = (menu: Menu) => {
+    setCurrentMenu(menu);
+    setCategoriesDialogOpen(true);
   };
 
   return (
@@ -540,6 +556,7 @@ export default function ManageMenusPage() {
                       setDeleteDialogOpen(true);
                     }}
                     onManageItems={() => handleManageItems(menu.id)}
+                    onManageCategories={() => handleManageCategories(menu)}
                     onToggleOrderAcceptance={() => handleToggleOrderAcceptance(menu)}
                   />
                 ))}
@@ -566,6 +583,169 @@ export default function ManageMenusPage() {
           menuName={currentMenu.name}
         />
       )}
+
+      {/* Manage Categories Dialog */}
+      <ManageCategoriesDialog
+        isOpen={categoriesDialogOpen}
+        onClose={() => {
+          setCategoriesDialogOpen(false);
+          setCurrentMenu(undefined);
+        }}
+        menu={currentMenu}
+        onUpdate={fetchMenus}
+      />
     </AdminLayout>
+  );
+}
+
+// Manage Categories Dialog Component
+function ManageCategoriesDialog({ 
+  isOpen, 
+  onClose, 
+  menu, 
+  onUpdate 
+}: { 
+  isOpen: boolean; 
+  onClose: () => void; 
+  menu?: Menu;
+  onUpdate: () => void;
+}) {
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [selectedCategories, setSelectedCategories] = useState<number[]>([]);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (isOpen && menu) {
+      fetchCategories();
+      // Set initially selected categories
+      if (menu.categories) {
+        setSelectedCategories(menu.categories.map(cat => cat.id));
+      } else {
+        setSelectedCategories([]);
+      }
+    }
+  }, [isOpen, menu]);
+
+  const fetchCategories = async () => {
+    setLoading(true);
+    try {
+      const allCategories = await categoriesApi.getAll();
+      setCategories(allCategories);
+    } catch (error) {
+      console.error("Error fetching categories:", error);
+      toast.error("Failed to load categories");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleToggleCategory = (categoryId: number) => {
+    setSelectedCategories(prev => {
+      if (prev.includes(categoryId)) {
+        return prev.filter(id => id !== categoryId);
+      } else {
+        return [...prev, categoryId];
+      }
+    });
+  };
+
+  const handleSave = async () => {
+    if (!menu) return;
+
+    setSaving(true);
+    try {
+      // Get current categories in menu
+      const currentCategoryIds = menu.categories?.map(cat => cat.id) || [];
+      
+      // Find categories to add and remove
+      const toAdd = selectedCategories.filter(id => !currentCategoryIds.includes(id));
+      const toRemove = currentCategoryIds.filter(id => !selectedCategories.includes(id));
+
+      // Add new categories
+      if (toAdd.length > 0) {
+        await menusApi.addCategory(menu.id.toString(), toAdd);
+      }
+
+      // Remove categories
+      for (const categoryId of toRemove) {
+        await menusApi.removeCategory(menu.id.toString(), categoryId);
+      }
+
+      toast.success("Categories updated successfully");
+      onUpdate();
+      onClose();
+    } catch (error: any) {
+      console.error("Error updating categories:", error);
+      toast.error(error.response?.data?.message || "Failed to update categories");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Manage Categories for {menu?.name}</DialogTitle>
+          <DialogDescription>
+            Select categories to add to this menu. All items from selected categories will be automatically added to the menu.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 py-4">
+          {loading ? (
+            <div className="space-y-2">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+          ) : categories.length === 0 ? (
+            <p className="text-center text-muted-foreground py-8">No categories available</p>
+          ) : (
+            <div className="space-y-2 max-h-[400px] overflow-y-auto border rounded-lg p-4">
+              {categories.map((category) => {
+                const isSelected = selectedCategories.includes(category.id);
+                return (
+                  <div
+                    key={category.id}
+                    className={`flex items-center space-x-2 p-2 rounded-lg border ${
+                      isSelected ? "bg-primary/10 border-primary" : "bg-background"
+                    }`}
+                  >
+                    <Checkbox
+                      id={`category-${category.id}`}
+                      checked={isSelected}
+                      onCheckedChange={() => handleToggleCategory(category.id)}
+                    />
+                    <label
+                      htmlFor={`category-${category.id}`}
+                      className="flex-1 cursor-pointer"
+                    >
+                      <div className="font-medium">{category.name}</div>
+                      {category.imageUrl && (
+                        <div className="text-xs text-muted-foreground">Has image</div>
+                      )}
+                    </label>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {selectedCategories.length > 0 && (
+            <div className="text-sm text-muted-foreground">
+              {selectedCategories.length} categor{selectedCategories.length === 1 ? 'y' : 'ies'} selected
+            </div>
+          )}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={saving}>
+            Cancel
+          </Button>
+          <Button onClick={handleSave} disabled={saving || loading}>
+            {saving ? "Saving..." : "Save Categories"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 } 

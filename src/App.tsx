@@ -49,6 +49,8 @@ const ShiftManagementPage = lazy(() => import("./pages/admin/ShiftManagementPage
 const ReportsPage = lazy(() => import("./pages/admin/ReportsPage"));
 const UserManagementPage = lazy(() => import("./pages/admin/UserManagementPage"));
 const BanquetHallPage = lazy(() => import("./pages/admin/BanquetHallPage"));
+const DayClosingPage = lazy(() => import("./pages/admin/DayClosingPage"));
+const InventoryPage = lazy(() => import("./pages/admin/InventoryPage"));
 
 // Chef pages
 const ChefDashboard = lazy(() => import("./pages/chef/index"));
@@ -150,6 +152,14 @@ function App() {
                 }
               />
               <Route
+                path="/admin/inventory"
+                element={
+                  <AuthGuard>
+                    <InventoryPage />
+                  </AuthGuard>
+                }
+              />
+              <Route
                 path="/admin/settings"
                 element={
                   <AuthGuard>
@@ -178,6 +188,14 @@ function App() {
                 element={
                   <AuthGuard>
                     <ShiftManagementPage />
+                  </AuthGuard>
+                }
+              />
+              <Route
+                path="/admin/day-closing"
+                element={
+                  <AuthGuard>
+                    <DayClosingPage />
                   </AuthGuard>
                 }
               />

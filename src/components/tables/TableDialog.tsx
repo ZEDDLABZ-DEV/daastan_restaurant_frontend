@@ -2,11 +2,11 @@ import { useState, useEffect } from "react";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "../ui/dialog";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "../ui/form";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "../ui/dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "../ui/form";
 import { Input } from "../ui/input";
 import { Button } from "../ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
+import { Checkbox } from "../ui/checkbox";
 import { Table } from "../../lib/api/tables";
 import { Menu } from "../../lib/api/menus";
 
@@ -14,7 +14,7 @@ import { Menu } from "../../lib/api/menus";
 const tableFormSchema = z.object({
   tableNumber: z.coerce.number().min(1, "Table number must be at least 1"),
   location: z.string().optional(),
-  menuId: z.string().min(1, "Menu is required"),
+  menuIds: z.array(z.number()).min(1, "At least one menu is required"),
 });
 
 type TableFormValues = z.infer<typeof tableFormSchema>;
@@ -36,11 +36,28 @@ export default function TableDialog({
 }: TableDialogProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Get initial menu IDs from table (support both old menuId and new menus array)
+  const getInitialMenuIds = (): number[] => {
+    if (!table) return [];
+    
+    // Check if table has menus array (new schema)
+    if (table.menus && Array.isArray(table.menus) && table.menus.length > 0) {
+      return table.menus.map((m: any) => typeof m === 'object' ? m.id : m);
+    }
+    
+    // Fallback to old menuId (backward compatibility)
+    if (table.menuId) {
+      return [table.menuId];
+    }
+    
+    return [];
+  };
+
   // Default form values
   const defaultValues = {
     tableNumber: table?.tableNumber || 1,
     location: table?.location || "",
-    menuId: table?.menuId ? String(table.menuId) : "",
+    menuIds: getInitialMenuIds(),
   };
 
   const form = useForm<TableFormValues>({
@@ -54,7 +71,7 @@ export default function TableDialog({
       form.reset({
         tableNumber: table?.tableNumber || 1,
         location: table?.location || "",
-        menuId: table?.menuId ? String(table.menuId) : "",
+        menuIds: getInitialMenuIds(),
       });
     }
   }, [open, table, form]);
@@ -109,27 +126,50 @@ export default function TableDialog({
 
             <FormField
               control={form.control}
-              name="menuId"
-              render={({ field }) => (
+              name="menuIds"
+              render={() => (
                 <FormItem>
-                  <FormLabel>Menu</FormLabel>
-                  <Select
-                    onValueChange={field.onChange}
-                    value={field.value}
-                  >
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select a menu" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {menus.map((menu) => (
-                        <SelectItem key={menu.id} value={String(menu.id)}>
-                          {menu.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <div className="mb-4">
+                    <FormLabel>Menus</FormLabel>
+                    <FormDescription>
+                      Select one or more menus for this table
+                    </FormDescription>
+                  </div>
+                  <div className="space-y-2 max-h-[200px] overflow-y-auto border rounded-lg p-4">
+                    {menus.map((menu) => (
+                      <FormField
+                        key={menu.id}
+                        control={form.control}
+                        name="menuIds"
+                        render={({ field }) => {
+                          return (
+                            <FormItem
+                              key={menu.id}
+                              className="flex flex-row items-start space-x-3 space-y-0"
+                            >
+                              <FormControl>
+                                <Checkbox
+                                  checked={field.value?.includes(menu.id)}
+                                  onCheckedChange={(checked) => {
+                                    return checked
+                                      ? field.onChange([...field.value, menu.id])
+                                      : field.onChange(
+                                          field.value?.filter(
+                                            (value) => value !== menu.id
+                                          )
+                                        )
+                                  }}
+                                />
+                              </FormControl>
+                              <FormLabel className="font-normal cursor-pointer flex-1">
+                                {menu.name}
+                              </FormLabel>
+                            </FormItem>
+                          )
+                        }}
+                      />
+                    ))}
+                  </div>
                   <FormMessage />
                 </FormItem>
               )}

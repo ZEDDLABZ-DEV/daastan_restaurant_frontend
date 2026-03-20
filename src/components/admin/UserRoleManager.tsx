@@ -94,19 +94,19 @@ const roleConfig = {
     label: "POS Cashier", 
     color: "bg-green-100 text-green-800 border-green-200", 
     icon: ShoppingCart,
-    description: "Basic POS operations with limited discount authority (5%)"
+    description: "Basic POS operations with limited discount authority"
   },
   "pos-supervisor": { 
     label: "POS Supervisor", 
     color: "bg-yellow-100 text-yellow-800 border-yellow-200", 
     icon: ShoppingCart,
-    description: "Supervisory POS operations with moderate discount authority (15%)"
+    description: "Supervisory POS operations with moderate discount authority"
   },
   "pos-manager": { 
     label: "POS Manager", 
     color: "bg-indigo-100 text-indigo-800 border-indigo-200", 
     icon: ShoppingCart,
-    description: "Managerial POS operations with high discount authority (25%)"
+    description: "Managerial POS operations with high discount authority"
   }
 };
 

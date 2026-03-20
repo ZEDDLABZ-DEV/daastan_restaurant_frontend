@@ -25,6 +25,7 @@ import { DeleteCategoryConfirmDialog } from "../../components/category/DeleteCat
 import ImportCategoriesDialog from "../../components/category/ImportCategoriesDialog";
 import { Category, categoriesApi } from "../../lib/api/categories";
 import { MenuItem, menuItemsApi } from "../../lib/api/menuItems";
+import { useSearchParams } from "react-router-dom";
 
 export default function CategoryPage() {
   const [categories, setCategories] = useState<Category[]>([]);
@@ -175,6 +176,10 @@ export default function CategoryPage() {
   const handleImportComplete = () => {
     fetchData();
   };
+
+  const [searchParams] = useSearchParams();
+  const tId = searchParams.get("tId");
+  console.log("tId", tId);
 
   // Selection handlers
   const toggleSelectionMode = () => {

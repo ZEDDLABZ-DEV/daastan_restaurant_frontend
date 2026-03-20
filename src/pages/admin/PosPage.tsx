@@ -4,7 +4,7 @@ import { DeliveredOrdersList } from "../../components/pos/DeliveredOrdersList";
 import { OrderDetails } from "../../components/pos/OrderDetails";
 import { ReceiptGenerator } from "../../components/pos/ReceiptGenerator";
 import { Button } from "../../components/ui/button";
-import { HelpCircle, Loader2, BedDouble, Table as TableIcon } from "lucide-react";
+import { HelpCircle, Loader2, BedDouble, Table as TableIcon, Receipt } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -44,8 +44,8 @@ export default function PosPage() {
   const [selectedRoom, setSelectedRoom] = useState<string>('');
   const [creatingOrder, setCreatingOrder] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
-  const [activeTableId, setActiveTableId] = useState<number | null>(null);
-  const [activeRoomId, setActiveRoomId] = useState<number | null>(null);
+  const [activeTableId, _setActiveTableId] = useState<number | null>(null);
+  const [activeRoomId, _setActiveRoomId] = useState<number | null>(null);
   const [orderTypeFilter, setOrderTypeFilter] = useState<'all' | 'room' | 'table'>('all');
   const [orderMenuModalOpen, setOrderMenuModalOpen] = useState(false);
   const [orderMenuModalProps, setOrderMenuModalProps] = useState<{tableId?: number, roomId?: number, menuId?: string}>({});
@@ -281,13 +281,21 @@ export default function PosPage() {
             <p className="text-muted-foreground">Manage payments and generate receipts</p>
           </div>
           
-          <Dialog>
-            <DialogTrigger asChild>
-              <Button variant="outline" size="icon" id="pos-help-button">
-                <HelpCircle className="h-5 w-5" />
-                <span className="sr-only">Keyboard shortcuts</span>
-              </Button>
-            </DialogTrigger>
+          <div className="flex gap-2">
+            <Button 
+              variant="outline" 
+              onClick={() => navigate("/admin/day-closing")}
+            >
+              <Receipt className="mr-2 h-4 w-4" />
+              Day Closing
+            </Button>
+            <Dialog>
+              <DialogTrigger asChild>
+                <Button variant="outline" size="icon" id="pos-help-button">
+                  <HelpCircle className="h-5 w-5" />
+                  <span className="sr-only">Keyboard shortcuts</span>
+                </Button>
+              </DialogTrigger>
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>POS Keyboard Shortcuts</DialogTitle>
@@ -331,6 +339,7 @@ export default function PosPage() {
               </div>
             </DialogContent>
           </Dialog>
+          </div>
         </div>
         
         {loading && deliveredOrders.length === 0 ? (

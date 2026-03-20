@@ -16,6 +16,7 @@ import {
   ChevronDown,
   Calendar,
   Package,
+  Receipt,
 } from "lucide-react";
 import { Role } from "../lib/AuthContext";
 
@@ -137,6 +138,12 @@ export const getAllMenuItems = () => {
       title: "Shift Management",
       path: "/admin/shifts",
       roles: [Role.ADMIN],
+    },
+    {
+      icon: <Receipt size={20} />,
+      title: "Day Closing",
+      path: "/admin/day-closing",
+      roles: [Role.ADMIN, Role.POS_ADMIN, Role.POS_MANAGER, Role.POS_SUPERVISOR],
     },
   ];
 };

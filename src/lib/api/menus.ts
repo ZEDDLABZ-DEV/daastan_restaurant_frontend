@@ -11,6 +11,14 @@ export interface Menu {
   updatedAt: string;
   tables?: Table[];
   items?: Item[];
+  categories?: Category[];
+}
+
+interface Category {
+  id: number;
+  name: string;
+  displayOrder: number;
+  imageUrl?: string;
 }
 
 // Reference interfaces from other parts of the application
@@ -85,6 +93,21 @@ export const menusApi = {
   // Toggle order acceptance
   toggleOrderAcceptance: async (id: string, isAcceptingOrders: boolean): Promise<Menu> => {
     const response = await api.post(`/menus/${id}/toggle-orders`, { isAcceptingOrders });
+    return response.data;
+  },
+
+  // Add category to menu
+  addCategory: async (menuId: string, categoryId: number | number[]): Promise<{ message: string; menu: Menu }> => {
+    const payload = Array.isArray(categoryId) 
+      ? { categoryIds: categoryId }
+      : { categoryId };
+    const response = await api.post(`/menus/${menuId}/categories`, payload);
+    return response.data;
+  },
+
+  // Remove category from menu
+  removeCategory: async (menuId: string, categoryId: number): Promise<{ message: string; menu: Menu }> => {
+    const response = await api.delete(`/menus/${menuId}/categories/${categoryId}`);
     return response.data;
   }
 }; 

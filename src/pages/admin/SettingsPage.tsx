@@ -7,7 +7,9 @@ import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Switch } from "../../components/ui/switch";
-import { Settings, Database, Bell, Shield, Palette } from "lucide-react";
+import { Settings, Database, Bell, Shield, Palette, Receipt } from "lucide-react";
+import { settingsApi, GstSettings } from "../../lib/api/settings";
+import { toast } from "sonner";
 
 export default function SettingsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -15,11 +17,72 @@ export default function SettingsPage() {
   // Get current tab from URL params, default to "general"
   const currentTab = searchParams.get("tab") || "general";
   
+  // GST Settings state
+  const [gstSettings, setGstSettings] = useState<GstSettings>({
+    isGstApplicable: false,
+    gstPercentage: 0
+  });
+  const [loadingGst, setLoadingGst] = useState(false);
+  const [savingGst, setSavingGst] = useState(false);
+  
   // Handle tab change and update URL
   const handleTabChange = (value: string) => {
     const newSearchParams = new URLSearchParams(searchParams);
     newSearchParams.set("tab", value);
     setSearchParams(newSearchParams);
+  };
+  
+  // Load GST settings
+  useEffect(() => {
+    const loadGstSettings = async () => {
+      try {
+        setLoadingGst(true);
+        const settings = await settingsApi.getGstSettings();
+        setGstSettings(settings);
+      } catch (error) {
+        console.error('Error loading GST settings:', error);
+        toast.error('Failed to load GST settings');
+      } finally {
+        setLoadingGst(false);
+      }
+    };
+    
+    if (currentTab === 'pos') {
+      loadGstSettings();
+    }
+  }, [currentTab]);
+  
+  // Handle GST settings update
+  const handleGstUpdate = async () => {
+    try {
+      setSavingGst(true);
+      await settingsApi.updateGstSettings(gstSettings);
+      toast.success('GST settings updated successfully');
+    } catch (error) {
+      console.error('Error updating GST settings:', error);
+      toast.error('Failed to update GST settings');
+    } finally {
+      setSavingGst(false);
+    }
+  };
+  
+  // Handle GST toggle
+  const handleGstToggle = (checked: boolean) => {
+    setGstSettings({
+      isGstApplicable: checked,
+      gstPercentage: checked ? gstSettings.gstPercentage : 0
+    });
+  };
+  
+  // Handle GST percentage change
+  const handleGstPercentageChange = (value: string) => {
+    const numValue = parseFloat(value);
+    if (!isNaN(numValue) && numValue >= 0 && numValue <= 100) {
+      setGstSettings({
+        ...gstSettings,
+        gstPercentage: numValue
+      });
+    }
   };
 
   return (
@@ -33,6 +96,7 @@ export default function SettingsPage() {
         <Tabs value={currentTab} onValueChange={handleTabChange} className="w-full">
           <TabsList className="mb-4">
             <TabsTrigger value="general">General Settings</TabsTrigger>
+            <TabsTrigger value="pos">POS Settings</TabsTrigger>
             <TabsTrigger value="notifications">Notifications</TabsTrigger>
             <TabsTrigger value="security">Security</TabsTrigger>
             <TabsTrigger value="appearance">Appearance</TabsTrigger>
@@ -79,6 +143,73 @@ export default function SettingsPage() {
                   <Switch id="auto-backup" />
                   <Label htmlFor="auto-backup">Automatic Backups</Label>
                 </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+          
+          <TabsContent value="pos" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Receipt className="h-5 w-5" />
+                  POS Settings
+                </CardTitle>
+                <CardDescription>
+                  Configure Point of Sale system settings including GST.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {loadingGst ? (
+                  <div className="text-center py-4">
+                    <p className="text-muted-foreground">Loading GST settings...</p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <div className="space-y-0.5">
+                          <Label htmlFor="gst-applicable">GST Applicable</Label>
+                          <p className="text-sm text-muted-foreground">
+                            Enable or disable GST for all POS transactions
+                          </p>
+                        </div>
+                        <Switch
+                          id="gst-applicable"
+                          checked={gstSettings.isGstApplicable}
+                          onCheckedChange={handleGstToggle}
+                        />
+                      </div>
+                      
+                      {gstSettings.isGstApplicable && (
+                        <div className="space-y-2">
+                          <Label htmlFor="gst-percentage">GST Percentage (%)</Label>
+                          <Input
+                            id="gst-percentage"
+                            type="number"
+                            min="0"
+                            max="100"
+                            step="0.01"
+                            value={gstSettings.gstPercentage}
+                            onChange={(e) => handleGstPercentageChange(e.target.value)}
+                            placeholder="Enter GST percentage"
+                          />
+                          <p className="text-xs text-muted-foreground">
+                            Enter the GST percentage (0-100) that will be applied to all orders
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                    
+                    <div className="pt-4 border-t">
+                      <Button 
+                        onClick={handleGstUpdate}
+                        disabled={savingGst || (gstSettings.isGstApplicable && gstSettings.gstPercentage <= 0)}
+                      >
+                        {savingGst ? 'Saving...' : 'Save GST Settings'}
+                      </Button>
+                    </div>
+                  </>
+                )}
               </CardContent>
             </Card>
           </TabsContent>

@@ -61,17 +61,18 @@ export function PermissionProvider({ children }: PermissionProviderProps) {
   };
 
   const getRoleDescription = (roleName: string): string => {
-    const descriptions: Record<string, string> = {
+    const baseDescriptions: Record<string, string> = {
       admin: "Full system access and control",
       chef: "Kitchen management and order processing",
       waiter: "Table service and order management",
       "pos-admin": "Legacy POS admin role",
       customer: "Basic customer access",
-      "pos-cashier": "Basic POS operations with limited discount authority (5%)",
-      "pos-supervisor": "Supervisory POS operations with moderate discount authority (15%)",
-      "pos-manager": "Managerial POS operations with high discount authority (25%)",
+      "pos-cashier": "Basic POS operations with limited discount authority",
+      "pos-supervisor": "Supervisory POS operations with moderate discount authority",
+      "pos-manager": "Managerial POS operations with high discount authority",
     };
-    return descriptions[roleName] || "Custom role";
+    // Return base description - discount limits will be shown dynamically where needed
+    return baseDescriptions[roleName] || "Custom role";
   };
 
   const updateUserPermissions = () => {

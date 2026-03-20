@@ -62,7 +62,6 @@ export default function MenuCardPage() {
   const { tableNumber } = useParams();
   const navigate = useNavigate();
   const { socket } = useSocket();
-
   const [loading, setLoading] = useState(true);
   const [table, setTable] = useState<any>(null);
   const [menu, setMenu] = useState<any>(null);

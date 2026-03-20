@@ -1,9 +1,21 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Card, CardContent } from "../ui/card";
 import { Button } from "../ui/button";
-import { Printer, RotateCcw } from "lucide-react";
-import { WaiterOrder } from "../../lib/api/orders";
+import { Printer, RotateCcw, Copy, AlertCircle } from "lucide-react";
+import { WaiterOrder, ordersApi } from "../../lib/api/orders";
 import { format } from "date-fns";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "../ui/dialog";
+import { Input } from "../ui/input";
+import { Label } from "../ui/label";
+import { toast } from "sonner";
+import { Badge } from "../ui/badge";
 
 interface ReceiptGeneratorProps {
   order: WaiterOrder;
@@ -17,6 +29,9 @@ export function ReceiptGenerator({
   onNewTransaction,
 }: ReceiptGeneratorProps) {
   const receiptRef = useRef<HTMLDivElement>(null);
+  const [duplicateDialogOpen, setDuplicateDialogOpen] = useState(false);
+  const [duplicateReason, setDuplicateReason] = useState("");
+  const [generatingDuplicate, setGeneratingDuplicate] = useState(false);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -43,42 +58,64 @@ export function ReceiptGenerator({
     );
   };
 
-  // Get tax amount
-  const getTaxAmount = () => {
-    const subtotal = calculateSubtotal();
-    const total = Number(order.total);
+  // Get CGST amount
+  const getCgstAmount = () => {
+    if (order.paymentDetails?.cgstAmount) {
+      return Number(order.paymentDetails.cgstAmount);
+    }
     
-    // If we have payment details with tax information
+    return order.orderItems.reduce(
+      (sum, orderItem) => {
+        if (orderItem.isComplimentary) {
+          return sum;
+        }
+        const isGstApplicable = orderItem.item?.isGstApplicable || false;
+        if (isGstApplicable) {
+          const cgstRate = Number(orderItem.item?.cgst) || 9;
+          const itemTotal = Number(orderItem.price) * orderItem.quantity;
+          const discount = Number(orderItem.discountAmount) || 0;
+          const itemSubtotal = itemTotal - discount;
+          const itemCgst = (itemSubtotal * cgstRate) / 100;
+          return sum + itemCgst;
+        }
+        return sum;
+      },
+      0
+    );
+  };
+
+  // Get SGST amount
+  const getSgstAmount = () => {
+    if (order.paymentDetails?.sgstAmount) {
+      return Number(order.paymentDetails.sgstAmount);
+    }
+    
+    return order.orderItems.reduce(
+      (sum, orderItem) => {
+        if (orderItem.isComplimentary) {
+          return sum;
+        }
+        const isGstApplicable = orderItem.item?.isGstApplicable || false;
+        if (isGstApplicable) {
+          const sgstRate = Number(orderItem.item?.sgst) || 9;
+          const itemTotal = Number(orderItem.price) * orderItem.quantity;
+          const discount = Number(orderItem.discountAmount) || 0;
+          const itemSubtotal = itemTotal - discount;
+          const itemSgst = (itemSubtotal * sgstRate) / 100;
+          return sum + itemSgst;
+        }
+        return sum;
+      },
+      0
+    );
+  };
+
+  // Get total tax amount
+  const getTaxAmount = () => {
     if (order.paymentDetails?.taxAmount) {
       return Number(order.paymentDetails.taxAmount);
     }
-    
-    // If total > subtotal, assume difference is tax
-    if (total > subtotal) {
-      return total - subtotal;
-    }
-    
-    // Default to 0 if no tax info
-    return 0;
-  };
-
-  // Get tax percentage
-  const getTaxPercentage = () => {
-    // If we have payment details with tax percentage
-    if (order.paymentDetails?.taxPercentage) {
-      return Number(order.paymentDetails.taxPercentage);
-    }
-    
-    // Try to calculate it from amounts
-    const taxAmount = getTaxAmount();
-    const subtotal = calculateSubtotal();
-    
-    if (subtotal > 0 && taxAmount > 0) {
-      return Math.round((taxAmount / subtotal) * 100 * 10) / 10; // Round to 1 decimal place
-    }
-    
-    // Default
-    return 0;
+    return getCgstAmount() + getSgstAmount();
   };
 
   // Specialized function for thermal receipt printing
@@ -96,20 +133,28 @@ export function ReceiptGenerator({
     // Prepare receipt content
     const items = order.orderItems
       .map(
-        (item) => `
+        (item: any) => {
+          const isComplimentary = item.isComplimentary || false;
+          const itemTotal = isComplimentary ? 0 : (Number(item.price) * item.quantity);
+          return `
       <tr>
-        <td>${item.item?.name}</td>
+        <td>
+          ${item.item?.name}${isComplimentary ? ' <span style="color: #16a34a; font-weight: bold;">(COMPLIMENTARY)</span>' : ''}
+          ${isComplimentary && item.complimentaryCustomerName ? `<br><small style="color: #666;">${item.complimentaryCustomerName} (${item.complimentaryCustomerPhone})</small>` : ''}
+        </td>
         <td>${item.quantity}</td>
-        <td>₹${Number(item.price).toFixed(2)}</td>
-        <td>₹${(Number(item.price) * item.quantity).toFixed(2)}</td>
+        <td>${isComplimentary ? `<span style="text-decoration: line-through; color: #999;">₹${Number(item.price).toFixed(2)}</span>` : `₹${Number(item.price).toFixed(2)}`}</td>
+        <td>${isComplimentary ? `<span style="color: #16a34a; font-weight: bold;">₹0.00</span>` : `₹${itemTotal.toFixed(2)}`}</td>
       </tr>
-    `
+    `;
+        }
       )
       .join("");
 
     const subtotal = calculateSubtotal();
+    const cgstAmount = getCgstAmount();
+    const sgstAmount = getSgstAmount();
     const taxAmount = getTaxAmount();
-    const taxPercentage = getTaxPercentage();
 
     // Write the print document
     printWindow.document.open();
@@ -216,10 +261,11 @@ export function ReceiptGenerator({
               <p>Mobile- 9876543210</p>
               <p>GSTIN- 03ANPPC7864G1ZV</p>
               <p>Receipt</p>
+              ${order.isDuplicate ? `<p style="color: #ea580c; font-weight: bold; margin: 4px 0;">DUPLICATE BILL</p>` : ''}
+              ${order.billNumber ? `<p style="font-weight: bold; margin: 2px 0;">Bill #: ${order.billNumber}</p>` : ''}
               <p>${format(new Date(order.updatedAt), "dd/MM/yyyy HH:mm:ss")}</p>
-              <p>Order: #${order.id} • Table: ${
-      order.table?.tableNumber || "Unknown"
-    }</p>
+              <p>Order: #${order.id} • ${order.table ? `Table: ${order.table.tableNumber}` : order.room ? `Room: ${order.room.roomNumber}` : "Unknown"}</p>
+              ${order.isDuplicate && order.originalOrderId ? `<p style="color: #ea580c; margin-top: 4px;">Original Order: #${order.originalOrderId}</p>` : ''}
             </div>
             
             <div class="divider"></div>
@@ -246,9 +292,25 @@ export function ReceiptGenerator({
                 <span>₹${subtotal.toFixed(2)}</span>
               </div>
               ${
-                taxAmount > 0
+                cgstAmount > 0
                   ? `<div class="total-line">
-                      <span>Tax (${taxPercentage}%):</span>
+                      <span>CGST:</span>
+                      <span>₹${cgstAmount.toFixed(2)}</span>
+                    </div>`
+                  : ""
+              }
+              ${
+                sgstAmount > 0
+                  ? `<div class="total-line">
+                      <span>SGST:</span>
+                      <span>₹${sgstAmount.toFixed(2)}</span>
+                    </div>`
+                  : ""
+              }
+              ${
+                taxAmount > 0
+                  ? `<div class="total-line" style="font-size: 9px; color: #666;">
+                      <span>Total GST:</span>
                       <span>₹${taxAmount.toFixed(2)}</span>
                     </div>`
                   : ""
@@ -260,6 +322,35 @@ export function ReceiptGenerator({
             </div>
             
             <div class="divider"></div>
+            
+            ${order.paymentDetails?.paymentMethod ? `
+            <div class="totals">
+              <div class="total-line">
+                <span>Payment Method:</span>
+                <span style="font-weight: bold; text-transform: uppercase; ${order.paymentDetails.paymentMethod === 'complimentary' ? 'color: #16a34a;' : ''}">${order.paymentDetails.paymentMethod === 'complimentary' ? 'COMPLIMENTARY' : order.paymentDetails.paymentMethod.toUpperCase()}</span>
+              </div>
+              ${order.paymentDetails.paymentMethod === 'complimentary' ? `
+                ${order.paymentDetails.complimentaryCustomerName ? `
+                <div class="total-line">
+                  <span>Customer Name:</span>
+                  <span>${order.paymentDetails.complimentaryCustomerName}</span>
+                </div>
+                ` : ''}
+                ${order.paymentDetails.complimentaryCustomerPhone ? `
+                <div class="total-line">
+                  <span>Phone Number:</span>
+                  <span>${order.paymentDetails.complimentaryCustomerPhone}</span>
+                </div>
+                ` : ''}
+              ` : `
+                <div class="total-line">
+                  <span>Amount Paid:</span>
+                  <span>₹${Number(order.paymentDetails.amountPaid || 0).toFixed(2)}</span>
+                </div>
+              `}
+            </div>
+            <div class="divider"></div>
+            ` : ''}
             
             <div class="thank-you">
               <p>Thank you for your visit!</p>
@@ -282,8 +373,9 @@ export function ReceiptGenerator({
   };
 
   const subtotal = calculateSubtotal();
+  const cgstAmount = getCgstAmount();
+  const sgstAmount = getSgstAmount();
   const taxAmount = getTaxAmount();
-  const taxPercentage = getTaxPercentage();
 
   return (
     <div className="space-y-4">
@@ -296,12 +388,23 @@ export function ReceiptGenerator({
             <p>Mobile- 9876543210</p>
             <p>GSTIN- 03ANPPC7864G1ZV</p>
             <p className="text-xs text-muted-foreground">Receipt</p>
+            {order.isDuplicate && (
+              <Badge variant="outline" className="mt-2 mb-2 border-orange-500 text-orange-600">
+                <AlertCircle className="h-3 w-3 mr-1" />
+                DUPLICATE BILL
+              </Badge>
+            )}
+            {order.billNumber && (
+              <p className="text-xs font-semibold mt-1">Bill #: {order.billNumber}</p>
+            )}
             <div className="text-xs mt-1">
               <p>{format(new Date(order.updatedAt), "dd/MM/yyyy HH:mm:ss")}</p>
               <p>
-                Order: #{order.id} • Table:{" "}
-                {order.table?.tableNumber || "Unknown"}
+                Order: #{order.id} • {order.table ? `Table: ${order.table.tableNumber}` : order.room ? `Room: ${order.room.roomNumber}` : "Unknown"}
               </p>
+              {order.isDuplicate && order.originalOrderId && (
+                <p className="text-orange-600 mt-1">Original Order: #{order.originalOrderId}</p>
+              )}
             </div>
           </div>
 
@@ -320,18 +423,42 @@ export function ReceiptGenerator({
                 </tr>
               </thead>
               <tbody>
-                {order.orderItems.map((item) => (
-                  <tr key={item.id} className="border-b border-dotted">
-                    <td className="py-1 text-left">{item.item?.name}</td>
-                    <td className="py-1 text-center">{item.quantity}</td>
-                    <td className="py-1 text-right">
-                      ₹{Number(item.price).toFixed(2)}
-                    </td>
-                    <td className="py-1 text-right">
-                      ₹{(Number(item.price) * item.quantity).toFixed(2)}
-                    </td>
-                  </tr>
-                ))}
+                {order.orderItems.map((item) => {
+                  const isComplimentary = item.isComplimentary || false;
+                  const itemTotal = isComplimentary ? 0 : (Number(item.price) * item.quantity);
+                  return (
+                    <tr key={item.id} className="border-b border-dotted">
+                      <td className="py-1 text-left">
+                        <div>
+                          {item.item?.name}
+                          {isComplimentary && (
+                            <span className="text-xs text-green-600 font-semibold ml-2">(COMPLIMENTARY)</span>
+                          )}
+                        </div>
+                        {isComplimentary && item.complimentaryCustomerName && (
+                          <div className="text-xs text-muted-foreground">
+                            {item.complimentaryCustomerName} ({item.complimentaryCustomerPhone})
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-1 text-center">{item.quantity}</td>
+                      <td className="py-1 text-right">
+                        {isComplimentary ? (
+                          <span className="line-through text-muted-foreground">₹{Number(item.price).toFixed(2)}</span>
+                        ) : (
+                          `₹${Number(item.price).toFixed(2)}`
+                        )}
+                      </td>
+                      <td className="py-1 text-right">
+                        {isComplimentary ? (
+                          <span className="text-green-600 font-semibold">₹0.00</span>
+                        ) : (
+                          `₹${itemTotal.toFixed(2)}`
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -345,9 +472,21 @@ export function ReceiptGenerator({
               <div>Subtotal:</div>
               <div>₹{subtotal.toFixed(2)}</div>
             </div>
-            {taxAmount > 0 && (
+            {cgstAmount > 0 && (
               <div className="flex justify-between py-1">
-                <div>Tax ({taxPercentage}%):</div>
+                <div>CGST:</div>
+                <div>₹{cgstAmount.toFixed(2)}</div>
+              </div>
+            )}
+            {sgstAmount > 0 && (
+              <div className="flex justify-between py-1">
+                <div>SGST:</div>
+                <div>₹{sgstAmount.toFixed(2)}</div>
+              </div>
+            )}
+            {taxAmount > 0 && (
+              <div className="flex justify-between py-1 text-muted-foreground">
+                <div>Total GST:</div>
                 <div>₹{taxAmount.toFixed(2)}</div>
               </div>
             )}
@@ -356,6 +495,47 @@ export function ReceiptGenerator({
               <div>₹{Number(order.total).toFixed(2)}</div>
             </div>
           </div>
+
+          {/* Payment Method */}
+          {order.paymentDetails?.paymentMethod && (
+            <>
+              <div className="border-t border-dashed my-2"></div>
+              <div className="text-xs my-2">
+                <div className="flex justify-between py-1">
+                  <div className="font-semibold">Payment Method:</div>
+                  <div className="font-semibold uppercase">
+                    {order.paymentDetails.paymentMethod === 'complimentary' ? (
+                      <span className="text-green-600">COMPLIMENTARY</span>
+                    ) : (
+                      order.paymentDetails.paymentMethod.toUpperCase()
+                    )}
+                  </div>
+                </div>
+                {order.paymentDetails.paymentMethod === 'complimentary' && (
+                  <>
+                    {order.paymentDetails.complimentaryCustomerName && (
+                      <div className="flex justify-between py-1">
+                        <div>Customer Name:</div>
+                        <div>{order.paymentDetails.complimentaryCustomerName}</div>
+                      </div>
+                    )}
+                    {order.paymentDetails.complimentaryCustomerPhone && (
+                      <div className="flex justify-between py-1">
+                        <div>Phone Number:</div>
+                        <div>{order.paymentDetails.complimentaryCustomerPhone}</div>
+                      </div>
+                    )}
+                  </>
+                )}
+                {order.paymentDetails.paymentMethod !== 'complimentary' && (
+                  <div className="flex justify-between py-1">
+                    <div>Amount Paid:</div>
+                    <div>₹{Number(order.paymentDetails.amountPaid || 0).toFixed(2)}</div>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
 
           {/* Line separator */}
           <div className="border-t border-dashed my-2"></div>
@@ -369,16 +549,97 @@ export function ReceiptGenerator({
         </CardContent>
       </Card>
 
-      <div className="flex gap-4 print:hidden">
-        <Button variant="outline" className="flex-1" onClick={onNewTransaction}>
-          <RotateCcw className="mr-2 h-4 w-4" />
-          New Transaction (Alt+N)
-        </Button>
-        <Button className="flex-1" onClick={printThermalReceipt}>
-          <Printer className="mr-2 h-4 w-4" />
-          Print Receipt (Alt+P)
-        </Button>
+      <div className="flex flex-col gap-4 print:hidden">
+        <div className="flex gap-4">
+          <Button variant="outline" className="flex-1" onClick={onNewTransaction}>
+            <RotateCcw className="mr-2 h-4 w-4" />
+            New Transaction (Alt+N)
+          </Button>
+          <Button className="flex-1" onClick={printThermalReceipt}>
+            <Printer className="mr-2 h-4 w-4" />
+            Print Receipt (Alt+P)
+          </Button>
+        </div>
+        {order.status === 'COMPLETED' && (
+          <Button 
+            variant="outline" 
+            className="w-full border-orange-500 text-orange-600 hover:bg-orange-50"
+            onClick={() => setDuplicateDialogOpen(true)}
+          >
+            <Copy className="mr-2 h-4 w-4" />
+            Generate Duplicate Bill
+          </Button>
+        )}
       </div>
+
+      {/* Duplicate Bill Dialog */}
+      <Dialog open={duplicateDialogOpen} onOpenChange={setDuplicateDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Generate Duplicate Bill</DialogTitle>
+            <DialogDescription>
+              Create a duplicate bill for Order #{order.id}. This will generate a new bill with a new bill number.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="p-3 bg-muted rounded-md">
+              <p className="text-sm font-medium mb-1">Original Order Details:</p>
+              <p className="text-sm text-muted-foreground">
+                Order #{order.id} • Bill #{order.billNumber || 'N/A'} • ₹{Number(order.total).toFixed(2)}
+              </p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="duplicate-reason">Reason for Duplicate Bill *</Label>
+              <Input
+                id="duplicate-reason"
+                value={duplicateReason}
+                onChange={(e) => setDuplicateReason(e.target.value)}
+                placeholder="e.g., Customer requested reprint, Lost original bill"
+                maxLength={500}
+              />
+              <p className="text-xs text-muted-foreground">
+                {duplicateReason.length}/500 characters (minimum 3 required)
+              </p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button 
+              variant="outline" 
+              onClick={() => {
+                setDuplicateDialogOpen(false);
+                setDuplicateReason("");
+              }}
+            >
+              Cancel
+            </Button>
+            <Button 
+              onClick={async () => {
+                if (!duplicateReason.trim() || duplicateReason.trim().length < 3) {
+                  toast.error("Please provide a reason (minimum 3 characters)");
+                  return;
+                }
+                
+                try {
+                  setGeneratingDuplicate(true);
+                  const response = await ordersApi.generateDuplicateBill(order.id, duplicateReason.trim());
+                  toast.success(`Duplicate bill generated successfully! New Order #${response.order.id}`);
+                  setDuplicateDialogOpen(false);
+                  setDuplicateReason("");
+                  // Optionally refresh or navigate to the new order
+                } catch (error: any) {
+                  console.error('Error generating duplicate bill:', error);
+                  toast.error(error.response?.data?.error || "Failed to generate duplicate bill");
+                } finally {
+                  setGeneratingDuplicate(false);
+                }
+              }}
+              disabled={generatingDuplicate || !duplicateReason.trim() || duplicateReason.trim().length < 3}
+            >
+              {generatingDuplicate ? "Generating..." : "Generate Duplicate Bill"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

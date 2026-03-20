@@ -141,14 +141,21 @@ export default function OrderMenuModal({ open, onOpenChange, tableId, roomId, me
               onChange={e => setSearch(e.target.value)}
               className="mb-4"
             />
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {loading ? (
-                <div>Loading...</div>
-              ) : filteredItems.length === 0 ? (
-                <div className="col-span-3 text-center text-gray-400">No items found</div>
-              ) : (
-                filteredItems.map(item => (
-                  <div key={item.id} className="relative group">
+            {loading ? (
+              <div className="flex items-center justify-center h-full">
+                <div className="text-gray-400">Loading menu items...</div>
+              </div>
+            ) : filteredItems.length === 0 ? (
+              <div className="flex items-center justify-center h-full">
+                <div className="text-center text-gray-400">
+                  <p className="text-lg mb-2">No items found</p>
+                  <p className="text-sm">Try adjusting your search</p>
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 auto-rows-fr">
+                {filteredItems.map(item => (
+                  <div key={item.id} className="relative group h-full">
                     <MenuItemCard
                       item={item}
                       onEdit={() => {}}
@@ -157,49 +164,67 @@ export default function OrderMenuModal({ open, onOpenChange, tableId, roomId, me
                       onSelect={() => {}}
                     />
                     <button
-                      className="absolute bottom-4 right-4 bg-primary text-white rounded-full p-2 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity"
+                      className="absolute bottom-4 right-4 bg-primary text-white rounded-full p-2 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity hover:bg-primary/90 z-10"
                       onClick={() => handleAddToCart(item)}
-                      style={{ zIndex: 10 }}
+                      title="Add to cart"
                     >
                       <Plus className="h-5 w-5" />
                     </button>
                   </div>
-                ))
-              )}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
           {/* Cart Summary */}
-          <div className="w-full md:w-96 p-6 bg-gray-50 flex flex-col">
+          <div className="w-full md:w-96 p-6 bg-gray-50 flex flex-col border-t md:border-t-0 md:border-l">
             <h3 className="font-bold text-lg mb-4">Cart</h3>
-            <div className="flex-1 overflow-auto">
+            <div className="flex-1 overflow-auto min-h-0">
               {cart.length === 0 ? (
-                <div className="text-gray-400 text-center">Cart is empty</div>
+                <div className="flex flex-col items-center justify-center h-full text-gray-400">
+                  <div className="text-center">
+                    <p className="text-lg mb-2">Cart is empty</p>
+                    <p className="text-sm">Add items from the menu</p>
+                  </div>
+                </div>
               ) : (
-                <ul className="divide-y">
+                <ul className="space-y-2">
                   {cart.map(cartItem => (
-                    <li key={cartItem.id} className="flex items-center justify-between py-2">
-                      <div>
-                        <div className="font-medium">{cartItem.item.name}</div>
-                        <div className="text-xs text-gray-500">Qty: {cartItem.quantity}</div>
+                    <li key={cartItem.id} className="flex items-start justify-between p-3 bg-white rounded-lg border border-gray-200 hover:border-gray-300 transition-colors">
+                      <div className="flex-1 min-w-0">
+                        <div className="font-medium text-sm truncate">{cartItem.item.name}</div>
+                        <div className="text-xs text-gray-500 mt-1">Qty: {cartItem.quantity}</div>
+                        <div className="text-sm font-semibold text-gray-700 mt-1">
+                          ₹{(cartItem.item.fullPrice * cartItem.quantity).toFixed(2)}
+                        </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold">₹{cartItem.item.fullPrice * cartItem.quantity}</span>
-                        <Button size="icon" variant="ghost" onClick={() => handleRemoveFromCart(cartItem.id)}>
-                          ×
-                        </Button>
-                      </div>
+                      <Button 
+                        size="icon" 
+                        variant="ghost" 
+                        onClick={() => handleRemoveFromCart(cartItem.id)}
+                        className="ml-2 h-8 w-8 text-gray-500 hover:text-destructive hover:bg-destructive/10 flex-shrink-0"
+                        title="Remove from cart"
+                      >
+                        ×
+                      </Button>
                     </li>
                   ))}
                 </ul>
               )}
             </div>
-            <div className="mt-4 flex justify-between items-center font-bold text-lg">
-              <span>Total:</span>
-              <span>₹{cartTotal}</span>
+            <div className="mt-4 pt-4 border-t border-gray-200">
+              <div className="flex justify-between items-center font-bold text-lg mb-4">
+                <span>Total:</span>
+                <span>₹{cartTotal.toFixed(2)}</span>
+              </div>
+              <Button 
+                className="w-full" 
+                onClick={handlePlaceOrder} 
+                disabled={placingOrder || cart.length === 0}
+                size="lg"
+              >
+                {placingOrder ? 'Placing Order...' : 'Place Order'}
+              </Button>
             </div>
-            <Button className="mt-6 w-full" onClick={handlePlaceOrder} disabled={placingOrder || cart.length === 0}>
-              {placingOrder ? 'Placing Order...' : 'Place Order'}
-            </Button>
           </div>
         </div>
       </DialogContent>

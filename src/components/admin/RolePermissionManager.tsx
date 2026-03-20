@@ -59,6 +59,7 @@ import {
   DEFAULT_ROLE_PERMISSIONS,
   RolePermissions,
 } from "../../types/permissions";
+import { settingsApi } from "../../lib/api/settings";
 
 interface RolePermissionManagerProps {
   onPermissionsUpdate?: (rolePermissions: RolePermissions[]) => void;
@@ -75,20 +76,109 @@ export function RolePermissionManager({ onPermissionsUpdate }: RolePermissionMan
   const [newRoleDescription, setNewRoleDescription] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState("overview");
+  const [discountLimits, setDiscountLimits] = useState<Record<number, number>>({});
+  const [discountDialogOpen, setDiscountDialogOpen] = useState(false);
+  const [editingDiscountRole, setEditingDiscountRole] = useState<number | null>(null);
+  const [discountLimitValue, setDiscountLimitValue] = useState(0);
 
-  // Initialize with default role permissions
+  // Role number mapping
+  const roleNameToNumber: Record<string, number> = {
+    admin: 0,
+    chef: 1,
+    waiter: 2,
+    "pos-admin": 3,
+    customer: 4,
+    "pos-cashier": 5,
+    "pos-supervisor": 6,
+    "pos-manager": 7,
+  };
+
+  // Initialize with default role permissions and fetch discount limits
   useEffect(() => {
     initializeRolePermissions();
+    fetchDiscountLimits();
   }, []);
 
+  const fetchDiscountLimits = async () => {
+    try {
+      const limits = await settingsApi.getRoleDiscountLimits();
+      setDiscountLimits(limits);
+    } catch (error) {
+      console.error('Error fetching discount limits:', error);
+    }
+  };
+
+  const getDiscountLimit = (roleName: string): number => {
+    const roleNumber = roleNameToNumber[roleName];
+    return discountLimits[roleNumber] ?? 0;
+  };
+
+  const getRoleDescription = (roleName: string, baseDescription: string): string => {
+    const discountLimit = getDiscountLimit(roleName);
+    if (discountLimit > 0) {
+      // Update description to include dynamic discount limit
+      if (roleName === "pos-cashier") {
+        return `Basic POS operations with limited discount authority (${discountLimit}%)`;
+      } else if (roleName === "pos-supervisor") {
+        return `Supervisory POS operations with moderate discount authority (${discountLimit}%)`;
+      } else if (roleName === "pos-manager") {
+        return `Managerial POS operations with high discount authority (${discountLimit}%)`;
+      }
+    }
+    return baseDescription;
+  };
+
+  const handleEditDiscount = (roleName: string) => {
+    const roleNumber = roleNameToNumber[roleName];
+    setEditingDiscountRole(roleNumber);
+    setDiscountLimitValue(getDiscountLimit(roleName));
+    setDiscountDialogOpen(true);
+  };
+
+  const handleSaveDiscount = async () => {
+    if (editingDiscountRole === null) return;
+
+    try {
+      const updatedLimits = {
+        ...discountLimits,
+        [editingDiscountRole]: discountLimitValue
+      };
+      await settingsApi.updateRoleDiscountLimits(updatedLimits);
+      setDiscountLimits(updatedLimits);
+      toast.success("Discount limit updated successfully");
+      setDiscountDialogOpen(false);
+      
+      // Update role descriptions
+      const updatedRoles = rolePermissions.map(role => ({
+        ...role,
+        description: getRoleDescription(role.roleName, role.description || "")
+      }));
+      setRolePermissions(updatedRoles);
+    } catch (error) {
+      console.error('Error updating discount limit:', error);
+      toast.error("Failed to update discount limit");
+    }
+  };
+
   const initializeRolePermissions = () => {
+    const baseDescriptions: Record<string, string> = {
+      admin: "Full system access and control",
+      chef: "Kitchen management and order processing",
+      waiter: "Table service and order management",
+      "pos-admin": "Legacy POS admin role",
+      customer: "Basic customer access",
+      "pos-cashier": "Basic POS operations with limited discount authority",
+      "pos-supervisor": "Supervisory POS operations with moderate discount authority",
+      "pos-manager": "Managerial POS operations with high discount authority",
+    };
+
     const defaultRoles: RolePermissions[] = Object.entries(DEFAULT_ROLE_PERMISSIONS).map(
       ([roleName, permissions], index) => ({
         roleId: index,
         roleName,
         permissions,
         isCustom: false,
-        description: getRoleDescription(roleName),
+        description: getRoleDescription(roleName, baseDescriptions[roleName] || "Custom role"),
       })
     );
 
@@ -103,20 +193,6 @@ export function RolePermissionManager({ onPermissionsUpdate }: RolePermissionMan
 
     setRolePermissions([adminRole, ...defaultRoles]);
     setLoading(false);
-  };
-
-  const getRoleDescription = (roleName: string): string => {
-    const descriptions: Record<string, string> = {
-      admin: "Full system access and control",
-      chef: "Kitchen management and order processing",
-      waiter: "Table service and order management",
-      "pos-admin": "Legacy POS admin role",
-      customer: "Basic customer access",
-      "pos-cashier": "Basic POS operations with limited discount authority (5%)",
-      "pos-supervisor": "Supervisory POS operations with moderate discount authority (15%)",
-      "pos-manager": "Managerial POS operations with high discount authority (25%)",
-    };
-    return descriptions[roleName] || "Custom role";
   };
 
   const handlePermissionToggle = (roleId: number, permission: Permission, checked: boolean) => {
@@ -357,7 +433,7 @@ export function RolePermissionManager({ onPermissionsUpdate }: RolePermissionMan
                     </Badge>
                   </div>
                   <CardDescription className="text-sm">
-                    {role.description}
+                    {getRoleDescription(role.roleName, role.description || "")}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -367,6 +443,23 @@ export function RolePermissionManager({ onPermissionsUpdate }: RolePermissionMan
                       {getPermissionCount(role)} / {getTotalPermissions()}
                     </span>
                   </div>
+                  {(role.roleName === "pos-cashier" || role.roleName === "pos-supervisor" || role.roleName === "pos-manager" || role.roleName === "admin") && (
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-muted-foreground">Discount Limit:</span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium">{getDiscountLimit(role.roleName)}%</span>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleEditDiscount(role.roleName)}
+                          className="h-6 w-6 p-0"
+                          title="Edit discount limit"
+                        >
+                          <Edit className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    </div>
+                  )}
                   
                   <div className="flex gap-2">
                     <Button
@@ -664,6 +757,46 @@ export function RolePermissionManager({ onPermissionsUpdate }: RolePermissionMan
             </Button>
             <Button onClick={handleCreateRole}>
               Create Role
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Discount Limit Dialog */}
+      <Dialog open={discountDialogOpen} onOpenChange={setDiscountDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Discount Limit</DialogTitle>
+            <DialogDescription>
+              Set the maximum discount percentage allowed for this role
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Discount Limit (%)</label>
+              <Input
+                type="number"
+                min="0"
+                max="100"
+                step="0.1"
+                value={discountLimitValue}
+                onChange={(e) => setDiscountLimitValue(Number(e.target.value))}
+                placeholder="Enter discount limit"
+              />
+              <p className="text-xs text-muted-foreground">
+                Maximum discount percentage this role can apply (0-100%)
+              </p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDiscountDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleSaveDiscount}
+              disabled={discountLimitValue < 0 || discountLimitValue > 100}
+            >
+              Save
             </Button>
           </DialogFooter>
         </DialogContent>

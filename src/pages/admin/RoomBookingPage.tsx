@@ -47,7 +47,7 @@ interface Room {
   id: number;
   roomNumber: string;
   status: string;
-  type: RoomType;
+  type: RoomType | null;
   images: string[];
 }
 
@@ -282,6 +282,8 @@ export default function RoomBookingPage() {
   };
 
   const filteredRooms = rooms.filter(room => {
+    // Filter out rooms without type information
+    if (!room || !room.type || !room.type.id) return false;
     if (selectedRoomType && room.type.id !== parseInt(selectedRoomType)) return false;
     return room.status === 'AVAILABLE';
   });
@@ -347,7 +349,7 @@ export default function RoomBookingPage() {
                           Room {booking.room.roomNumber}
                         </CardTitle>
                         <CardDescription>
-                          {booking.room.type.name} • {booking.bookingType}
+                          {booking.room.type?.name || 'Unknown Type'} • {booking.bookingType}
                         </CardDescription>
                       </div>
                       <Badge variant={booking.status === 'ACTIVE' ? 'default' : 'secondary'}>
@@ -497,7 +499,7 @@ export default function RoomBookingPage() {
                           Room {room.roomNumber}
                         </CardTitle>
                         <CardDescription>
-                          {room.type.name}
+                          {room.type?.name || 'Unknown Type'}
                         </CardDescription>
                       </div>
                       <Badge 
@@ -510,7 +512,7 @@ export default function RoomBookingPage() {
                   <CardContent>
                     <div className="flex items-center gap-2">
                       <BedDouble className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-sm">{room.type.name}</span>
+                      <span className="text-sm">{room.type?.name || 'Unknown Type'}</span>
                     </div>
                   </CardContent>
                 </Card>
@@ -549,11 +551,17 @@ export default function RoomBookingPage() {
                     <SelectValue placeholder="Select room" />
                   </SelectTrigger>
                   <SelectContent>
-                    {filteredRooms.map((room) => (
-                      <SelectItem key={room.id} value={room.id.toString()}>
-                        Room {room.roomNumber} - {room.type.name}
+                    {filteredRooms.length === 0 ? (
+                      <SelectItem value="no-rooms" disabled>
+                        No available rooms found
                       </SelectItem>
-                    ))}
+                    ) : (
+                      filteredRooms.map((room) => (
+                        <SelectItem key={room.id} value={room.id.toString()}>
+                          Room {room.roomNumber || 'N/A'} - {room.type?.name || 'Unknown Type'}
+                        </SelectItem>
+                      ))
+                    )}
                   </SelectContent>
                 </Select>
               </div>
@@ -800,7 +808,7 @@ export default function RoomBookingPage() {
                   <div>
                     <Label className="text-sm font-medium">Room</Label>
                     <p className="text-sm text-muted-foreground">
-                      Room {selectedBooking.room.roomNumber} - {selectedBooking.room.type.name}
+                      Room {selectedBooking.room.roomNumber} - {selectedBooking.room.type?.name || 'Unknown Type'}
                     </p>
                   </div>
                   <div>

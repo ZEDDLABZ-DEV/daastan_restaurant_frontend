@@ -36,6 +36,9 @@ import {
   Eye,
   BedDouble,
   Table as TableIcon,
+  X,
+  Copy,
+  Receipt,
 } from "lucide-react";
 import { Input } from "../../components/ui/input";
 import {
@@ -47,7 +50,7 @@ import {
 } from "../../components/ui/select";
 import { ordersApi, WaiterOrder } from "../../lib/api/orders";
 import { toast } from "sonner";
-
+import { ReceiptGenerator } from "../../components/pos/ReceiptGenerator";
 import { useSocket } from "../../lib/SocketContext";
 
 // Define interface to represent an order with table name for easy display
@@ -63,6 +66,16 @@ function OrdersPage() {
   const [selectedOrder, setSelectedOrder] = useState<DisplayOrder | null>(null);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const [orderTypeFilter, setOrderTypeFilter] = useState<'all' | 'room' | 'table'>('all');
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+  const [cancellingOrder, setCancellingOrder] = useState<DisplayOrder | null>(null);
+  const [cancellationReason, setCancellationReason] = useState("");
+  const [cancelling, setCancelling] = useState(false);
+  const [duplicateBillDialogOpen, setDuplicateBillDialogOpen] = useState(false);
+  const [duplicateBillOrder, setDuplicateBillOrder] = useState<DisplayOrder | null>(null);
+  const [duplicateReason, setDuplicateReason] = useState("");
+  const [generatingDuplicate, setGeneratingDuplicate] = useState(false);
+  const [receiptViewOpen, setReceiptViewOpen] = useState(false);
+  const [receiptOrder, setReceiptOrder] = useState<DisplayOrder | null>(null);
   const { socket } = useSocket();
 
   // Set up socket listeners for real-time updates
@@ -184,7 +197,8 @@ function OrdersPage() {
     const matchesSearch =
       searchQuery === "" ||
       order.tableName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      order.id.toString().includes(searchQuery);
+      order.id.toString().includes(searchQuery) ||
+      (order.billNumber && order.billNumber.toLowerCase().includes(searchQuery.toLowerCase()));
 
     const matchesStatus =
       statusFilter === "all" || order.status === statusFilter;
@@ -192,7 +206,8 @@ function OrdersPage() {
     return matchesSearch && matchesStatus;
   });
 
-  const filteredOrders = orders.filter(order => {
+  // Apply order type filter to the already filtered (by search and status) orders
+  const filteredOrders = filtered.filter(order => {
     if (orderTypeFilter === 'all') return true;
     if (orderTypeFilter === 'room') return !!order.roomId;
     if (orderTypeFilter === 'table') return !!order.tableId;
@@ -226,6 +241,82 @@ function OrdersPage() {
     } catch (error) {
       console.error(`Error updating order ${orderId} status:`, error);
       toast.error("Failed to update order status");
+    }
+  };
+
+  // Handle cancel order
+  const handleCancelOrder = (order: DisplayOrder) => {
+    setCancellingOrder(order);
+    setCancellationReason("");
+    setCancelDialogOpen(true);
+  };
+
+  const confirmCancelOrder = async () => {
+    if (!cancellingOrder || !cancellationReason.trim() || cancellationReason.trim().length < 3) {
+      toast.error("Please provide a cancellation reason (at least 3 characters)");
+      return;
+    }
+
+    try {
+      setCancelling(true);
+      await ordersApi.cancelOrder(cancellingOrder.id, cancellationReason.trim());
+
+      // Update local state
+      setOrders((prevOrders) =>
+        prevOrders.map((order) =>
+          order.id === cancellingOrder.id ? { ...order, status: "CANCELLED" } : order
+        )
+      );
+
+      toast.success(`Order #${cancellingOrder.id} cancelled successfully`);
+      setCancelDialogOpen(false);
+      setCancellingOrder(null);
+      setCancellationReason("");
+
+      // If we were viewing this order's details, update the selected order too
+      if (selectedOrder && selectedOrder.id === cancellingOrder.id) {
+        setSelectedOrder({
+          ...selectedOrder,
+          status: "CANCELLED",
+        });
+      }
+    } catch (error: any) {
+      console.error(`Error cancelling order ${cancellingOrder.id}:`, error);
+      toast.error(error.response?.data?.error || "Failed to cancel order");
+    } finally {
+      setCancelling(false);
+    }
+  };
+
+  // Handle generate duplicate bill
+  const handleGenerateDuplicateBill = (order: DisplayOrder) => {
+    setDuplicateBillOrder(order);
+    setDuplicateReason("");
+    setDuplicateBillDialogOpen(true);
+  };
+
+  const confirmGenerateDuplicateBill = async () => {
+    if (!duplicateBillOrder || !duplicateReason.trim() || duplicateReason.trim().length < 3) {
+      toast.error("Please provide a reason for duplicate bill (minimum 3 characters)");
+      return;
+    }
+
+    try {
+      setGeneratingDuplicate(true);
+      const response = await ordersApi.generateDuplicateBill(duplicateBillOrder.id, duplicateReason.trim());
+      
+      toast.success(`Duplicate bill generated successfully! New Order #${response.order.id}`);
+      setDuplicateBillDialogOpen(false);
+      setDuplicateBillOrder(null);
+      setDuplicateReason("");
+      
+      // Refresh orders list
+      fetchOrders();
+    } catch (error: any) {
+      console.error(`Error generating duplicate bill for order ${duplicateBillOrder.id}:`, error);
+      toast.error(error.response?.data?.error || "Failed to generate duplicate bill");
+    } finally {
+      setGeneratingDuplicate(false);
     }
   };
 
@@ -316,7 +407,7 @@ function OrdersPage() {
         <div className="relative flex-1">
           <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Search by table or order ID..."
+            placeholder="Search by table, order ID, or bill number..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="pl-10"
@@ -380,9 +471,7 @@ function OrdersPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredOrders
-                .filter((order) => order.status !== "COMPLETED")
-                .map((order) => (
+              {filteredOrders.map((order) => (
                   <TableRow key={order.id}>
                     <TableCell className="font-medium">#{order.id}</TableCell>
                     <TableCell>
@@ -419,29 +508,56 @@ function OrdersPage() {
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             {order.status === "PENDING" && (
-                              <DropdownMenuItem
-                                onClick={() =>
-                                  handleUpdateStatus(order.id, "PREPARING")
-                                }
-                              >
-                                <Clock className="h-4 w-4 mr-2" />
-                                Mark as Preparing
-                              </DropdownMenuItem>
+                              <>
+                                <DropdownMenuItem
+                                  onClick={() =>
+                                    handleUpdateStatus(order.id, "PREPARING")
+                                  }
+                                >
+                                  <Clock className="h-4 w-4 mr-2" />
+                                  Mark as Preparing
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  onClick={() => handleCancelOrder(order)}
+                                  className="text-red-600"
+                                >
+                                  <X className="h-4 w-4 mr-2" />
+                                  Cancel Order
+                                </DropdownMenuItem>
+                              </>
                             )}
                             {order.status === "PREPARING" && (
-                              <DropdownMenuItem>
-                                Only chef can mark as ready
-                              </DropdownMenuItem>
+                              <>
+                                <DropdownMenuItem disabled>
+                                  Only chef can mark as ready
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  onClick={() => handleCancelOrder(order)}
+                                  className="text-red-600"
+                                >
+                                  <X className="h-4 w-4 mr-2" />
+                                  Cancel Order
+                                </DropdownMenuItem>
+                              </>
                             )}
                             {order.status === "READY" && (
-                              <DropdownMenuItem
-                                onClick={() =>
-                                  handleUpdateStatus(order.id, "DELIVERED")
-                                }
-                              >
-                                <ArrowRight className="h-4 w-4 mr-2" />
-                                Mark as Delivered
-                              </DropdownMenuItem>
+                              <>
+                                <DropdownMenuItem
+                                  onClick={() =>
+                                    handleUpdateStatus(order.id, "DELIVERED")
+                                  }
+                                >
+                                  <ArrowRight className="h-4 w-4 mr-2" />
+                                  Mark as Delivered
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  onClick={() => handleCancelOrder(order)}
+                                  className="text-red-600"
+                                >
+                                  <X className="h-4 w-4 mr-2" />
+                                  Cancel Order
+                                </DropdownMenuItem>
+                              </>
                             )}
                             {order.status === "DELIVERED" && (
                               <DropdownMenuItem
@@ -451,6 +567,40 @@ function OrdersPage() {
                               >
                                 <CheckCircle className="h-4 w-4 mr-2" />
                                 Mark as Completed
+                              </DropdownMenuItem>
+                            )}
+                            {order.status === "COMPLETED" && (
+                              <>
+                                <DropdownMenuItem
+                                  onClick={() => {
+                                    setReceiptOrder(order);
+                                    setReceiptViewOpen(true);
+                                  }}
+                                >
+                                  <Receipt className="h-4 w-4 mr-2" />
+                                  View Receipt/Bill
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  onClick={() => {
+                                    setSelectedOrder(order);
+                                    setIsDetailsOpen(true);
+                                  }}
+                                >
+                                  <Eye className="h-4 w-4 mr-2" />
+                                  View Order Details
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  onClick={() => handleGenerateDuplicateBill(order)}
+                                >
+                                  <Copy className="h-4 w-4 mr-2" />
+                                  Generate Duplicate Bill
+                                </DropdownMenuItem>
+                              </>
+                            )}
+                            {order.status === "CANCELLED" && (
+                              <DropdownMenuItem disabled>
+                                <XCircle className="h-4 w-4 mr-2" />
+                                Order Cancelled
                               </DropdownMenuItem>
                             )}
                           </DropdownMenuContent>
@@ -482,24 +632,76 @@ function OrdersPage() {
                   {getStatusBadge(selectedOrder.status)}
                 </div>
                 <div className="border rounded-lg divide-y">
-                  {selectedOrder.orderItems.map((item) => (
-                    <div key={item.id} className="p-3 flex justify-between">
-                      <div>
-                        <span className="font-medium">
-                          {item.item?.name || `Item #${item.itemId}`}
-                        </span>
-                        <p className="text-sm text-muted-foreground">
-                          Quantity: {item.quantity}
-                        </p>
+                  {selectedOrder.orderItems.map((item) => {
+                    const isComplimentary = item.isComplimentary || false;
+                    const hasDiscount = Number(item.discountAmount) > 0 && !isComplimentary;
+                    const itemTotal = Number(item.price) * item.quantity;
+                    const discountAmount = Number(item.discountAmount) || 0;
+                    const finalPrice = isComplimentary ? 0 : (itemTotal - discountAmount);
+                    
+                    return (
+                      <div key={item.id} className="p-3 flex justify-between">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-medium">
+                              {item.item?.name || `Item #${item.itemId}`}
+                            </span>
+                            {isComplimentary && (
+                              <Badge className="bg-green-100 text-green-700 border-green-300 text-xs">
+                                COMPLIMENTARY
+                              </Badge>
+                            )}
+                            {hasDiscount && (
+                              <Badge className="bg-blue-100 text-blue-700 border-blue-300 text-xs">
+                                DISCOUNTED
+                              </Badge>
+                            )}
+                          </div>
+                          <p className="text-sm text-muted-foreground mt-1">
+                            Quantity: {item.quantity}
+                          </p>
+                          {isComplimentary && item.complimentaryCustomerName && (
+                            <p className="text-xs text-green-600 mt-1">
+                              Customer: {item.complimentaryCustomerName} ({item.complimentaryCustomerPhone})
+                            </p>
+                          )}
+                          {hasDiscount && item.discountPercentage && (
+                            <p className="text-xs text-blue-600 mt-1">
+                              Discount: {Number(item.discountPercentage).toFixed(1)}% (₹{discountAmount.toFixed(2)})
+                              {item.discountReason && ` - ${item.discountReason}`}
+                            </p>
+                          )}
+                        </div>
+                        <div className="text-right ml-4">
+                          {isComplimentary ? (
+                            <>
+                              <span className="text-green-600 font-semibold">₹0.00</span>
+                              <p className="text-xs text-muted-foreground line-through">
+                                {formatPrice(item.price)} each
+                              </p>
+                            </>
+                          ) : hasDiscount ? (
+                            <>
+                              <span className="text-blue-600 font-semibold">{formatPrice(finalPrice)}</span>
+                              <p className="text-xs text-muted-foreground line-through">
+                                {formatPrice(itemTotal)}
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                {formatPrice(item.price)} each
+                              </p>
+                            </>
+                          ) : (
+                            <>
+                              <span>{formatPrice(itemTotal)}</span>
+                              <p className="text-xs text-muted-foreground">
+                                {formatPrice(item.price)} each
+                              </p>
+                            </>
+                          )}
+                        </div>
                       </div>
-                      <div className="text-right">
-                        <span>{formatPrice(item.price * item.quantity)}</span>
-                        <p className="text-xs text-muted-foreground">
-                          {formatPrice(item.price)} each
-                        </p>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
                 <div className="flex justify-between font-medium text-lg">
                   <span>Total</span>
@@ -517,38 +719,63 @@ function OrdersPage() {
                   Close
                 </Button>
                 {selectedOrder.status === "PENDING" && (
-                  <Button
-                    onClick={() => {
-                      handleUpdateStatus(selectedOrder.id, "PREPARING");
-                      setIsDetailsOpen(false);
-                    }}
-                  >
-                    <Clock className="h-4 w-4 mr-2" />
-                    Mark as Preparing
-                  </Button>
+                  <>
+                    <Button
+                      onClick={() => {
+                        handleUpdateStatus(selectedOrder.id, "PREPARING");
+                        setIsDetailsOpen(false);
+                      }}
+                    >
+                      <Clock className="h-4 w-4 mr-2" />
+                      Mark as Preparing
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      onClick={() => {
+                        setIsDetailsOpen(false);
+                        handleCancelOrder(selectedOrder);
+                      }}
+                    >
+                      <X className="h-4 w-4 mr-2" />
+                      Cancel Order
+                    </Button>
+                  </>
                 )}
                 {selectedOrder.status === "PREPARING" && (
                   <Button
+                    variant="destructive"
                     onClick={() => {
-                      handleUpdateStatus(selectedOrder.id, "READY");
                       setIsDetailsOpen(false);
+                      handleCancelOrder(selectedOrder);
                     }}
                   >
-                    <CheckCircle className="h-4 w-4 mr-2" />
-                    Mark as Ready
+                    <X className="h-4 w-4 mr-2" />
+                    Cancel Order
                   </Button>
                 )}
                 {selectedOrder.status === "READY" && (
-                  <Button
-                    className="bg-green-500 hover:bg-green-600"
-                    onClick={() => {
-                      handleUpdateStatus(selectedOrder.id, "DELIVERED");
-                      setIsDetailsOpen(false);
-                    }}
-                  >
-                    <ArrowRight className="h-4 w-4 mr-2" />
-                    Mark as Delivered
-                  </Button>
+                  <>
+                    <Button
+                      className="bg-green-500 hover:bg-green-600"
+                      onClick={() => {
+                        handleUpdateStatus(selectedOrder.id, "DELIVERED");
+                        setIsDetailsOpen(false);
+                      }}
+                    >
+                      <ArrowRight className="h-4 w-4 mr-2" />
+                      Mark as Delivered
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      onClick={() => {
+                        setIsDetailsOpen(false);
+                        handleCancelOrder(selectedOrder);
+                      }}
+                    >
+                      <X className="h-4 w-4 mr-2" />
+                      Cancel Order
+                    </Button>
+                  </>
                 )}
                 {selectedOrder.status === "DELIVERED" && (
                   <Button
@@ -562,8 +789,152 @@ function OrdersPage() {
                     Mark as Completed
                   </Button>
                 )}
+                {selectedOrder.status === "CANCELLED" && selectedOrder.cancellationReason && (
+                  <div className="w-full p-3 bg-red-50 border border-red-200 rounded-md">
+                    <p className="text-sm font-medium text-red-800">Cancelled</p>
+                    <p className="text-xs text-red-600 mt-1">Reason: {selectedOrder.cancellationReason}</p>
+                  </div>
+                )}
               </DialogFooter>
             </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Cancel Order Dialog */}
+      <Dialog open={cancelDialogOpen} onOpenChange={setCancelDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Cancel Order</DialogTitle>
+            <DialogDescription>
+              {cancellingOrder && `Cancel Order #${cancellingOrder.id}?`}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Cancellation Reason *</label>
+              <textarea
+                className="w-full min-h-[100px] p-2 border rounded-md resize-none"
+                value={cancellationReason}
+                onChange={(e) => setCancellationReason(e.target.value)}
+                placeholder="Enter reason for cancellation (minimum 3 characters)"
+                maxLength={500}
+              />
+              <p className="text-xs text-muted-foreground">
+                {cancellationReason.length}/500 characters (minimum 3 required)
+              </p>
+            </div>
+            {cancellingOrder && (
+              <div className="p-3 bg-muted rounded-md">
+                <p className="text-sm font-medium mb-1">Order Details:</p>
+                <p className="text-sm text-muted-foreground">
+                  Order #{cancellingOrder.id} • {cancellingOrder.tableName} • ₹{formatPrice(cancellingOrder.total)}
+                </p>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => {
+              setCancelDialogOpen(false);
+              setCancellingOrder(null);
+              setCancellationReason("");
+            }}>
+              Cancel
+            </Button>
+            <Button
+              onClick={confirmCancelOrder}
+              disabled={cancelling || !cancellationReason.trim() || cancellationReason.trim().length < 3}
+              variant="destructive"
+            >
+              {cancelling ? "Cancelling..." : "Confirm Cancellation"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Generate Duplicate Bill Dialog */}
+      <Dialog open={duplicateBillDialogOpen} onOpenChange={setDuplicateBillDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Generate Duplicate Bill</DialogTitle>
+            <DialogDescription>
+              {duplicateBillOrder && `Create a duplicate bill for Order #${duplicateBillOrder.id}?`}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Reason for Duplicate Bill *</label>
+              <textarea
+                className="w-full min-h-[100px] p-2 border rounded-md resize-none"
+                value={duplicateReason}
+                onChange={(e) => setDuplicateReason(e.target.value)}
+                placeholder="e.g., Customer requested reprint, Lost original bill"
+                maxLength={500}
+              />
+              <p className="text-xs text-muted-foreground">
+                {duplicateReason.length}/500 characters (minimum 3 required)
+              </p>
+            </div>
+            {duplicateBillOrder && (
+              <div className="p-3 bg-muted rounded-md">
+                <p className="text-sm font-medium mb-1">Original Order Details:</p>
+                <p className="text-sm text-muted-foreground">
+                  Order #{duplicateBillOrder.id} • {duplicateBillOrder.tableName} • ₹{formatPrice(duplicateBillOrder.total)}
+                </p>
+                {duplicateBillOrder.billNumber && (
+                  <p className="text-sm text-muted-foreground mt-1">
+                    Bill #: {duplicateBillOrder.billNumber}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => {
+              setDuplicateBillDialogOpen(false);
+              setDuplicateBillOrder(null);
+              setDuplicateReason("");
+            }}>
+              Cancel
+            </Button>
+            <Button
+              onClick={confirmGenerateDuplicateBill}
+              disabled={generatingDuplicate || !duplicateReason.trim() || duplicateReason.trim().length < 3}
+              className="bg-orange-600 hover:bg-orange-700"
+            >
+              {generatingDuplicate ? "Generating..." : "Generate Duplicate Bill"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Receipt/Bill View Dialog */}
+      <Dialog open={receiptViewOpen} onOpenChange={setReceiptViewOpen}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Bill/Receipt - Order #{receiptOrder?.id}</DialogTitle>
+            <DialogDescription>
+              {receiptOrder && (
+                <>
+                  {receiptOrder.billNumber && `Bill #: ${receiptOrder.billNumber} • `}
+                  {receiptOrder.tableName} • {formatPrice(receiptOrder.total)}
+                </>
+              )}
+            </DialogDescription>
+          </DialogHeader>
+          {receiptOrder && (
+            <div className="mt-4">
+              <ReceiptGenerator
+                order={receiptOrder}
+                onPrint={() => {
+                  // Print is handled by ReceiptGenerator component
+                }}
+                onNewTransaction={() => {
+                  setReceiptViewOpen(false);
+                  setReceiptOrder(null);
+                }}
+              />
+            </div>
           )}
         </DialogContent>
       </Dialog>

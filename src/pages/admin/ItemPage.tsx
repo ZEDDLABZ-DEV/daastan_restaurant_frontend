@@ -162,7 +162,7 @@ export default function ItemPage() {
   }, [menuId, navigate]);
 
   // Handle add/edit item
-  const handleAddEditItem = async (formData: any) => {
+  const handleAddEditItem = async (formData: any): Promise<MenuItem> => {
     try {
       // Show loading toast for image uploads
       if (formData.image) {
@@ -238,10 +238,13 @@ export default function ItemPage() {
         }
         
         toast.success("Menu item created successfully");
+        
+        // Return the created item so MenuItemDialog can save inventory links
+        return newItem;
       }
       
-      // Close the dialog
-      setAddEditDialogOpen(false);
+      // Return updated item for consistency
+      return updatedItem;
     } catch (error) {
       console.error("Error saving menu item:", error);
       

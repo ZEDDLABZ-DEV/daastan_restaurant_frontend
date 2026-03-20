@@ -5,14 +5,21 @@ export interface Table {
   tableNumber: number;
   qrCodeUrl: string;
   location?: string;
-  menuId: number;
+  menuId?: number; // For backward compatibility
+  menuIds?: number[]; // New field for multiple menus
+  menus?: Array<{
+    id: number;
+    name: string;
+  }>;
   createdAt: string;
   updatedAt: string;
   menuName?: string;
+  menuNames?: string; // For multiple menus
+  menuCount?: number;
   menu?: {
     id: number;
     name: string;
-  };
+  }; // For backward compatibility
 }
 
 const API_URL = '/tables';
@@ -48,7 +55,8 @@ export const tablesApi = {
   async create(data: {
     tableNumber: number;
     location?: string;
-    menuId: number;
+    menuId?: number; // For backward compatibility
+    menuIds?: number[]; // New field for multiple menus
   }): Promise<Table> {
     const response = await api.post(API_URL, data);
     return response.data;
@@ -62,7 +70,8 @@ export const tablesApi = {
     data: {
       tableNumber?: number;
       location?: string;
-      menuId?: number;
+      menuId?: number; // For backward compatibility
+      menuIds?: number[]; // New field for multiple menus
     }
   ): Promise<Table> {
     const response = await api.put(`${API_URL}/${id}`, data);

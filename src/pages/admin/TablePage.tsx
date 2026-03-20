@@ -9,7 +9,8 @@ import {
   XCircle, 
   RefreshCw, 
   AlertTriangle,
-  Download
+  Download,
+  MapPin
 } from "lucide-react";
 import { AdminLayout } from "../../components/layout/AdminLayout";
 import { Button } from "../../components/ui/button";
@@ -46,6 +47,7 @@ export default function TablePage() {
   // Filtering states
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedMenu, setSelectedMenu] = useState<string>("all");
+  const [selectedLocation, setSelectedLocation] = useState<string>("all");
   const [isFilterExpanded, setIsFilterExpanded] = useState(false);
 
   // Fetch tables and menus
@@ -79,11 +81,18 @@ export default function TablePage() {
   // Handle add/edit table
   const handleAddEditTable = async (formData: any) => {
     try {
-      const data = {
+      const data: any = {
         tableNumber: parseInt(formData.tableNumber),
-        location: formData.location,
-        menuId: parseInt(formData.menuId),
+        location: formData.location || undefined,
       };
+
+      // Handle menuIds array (for multiple menus)
+      if (formData.menuIds && Array.isArray(formData.menuIds) && formData.menuIds.length > 0) {
+        data.menuIds = formData.menuIds;
+      } else if (formData.menuId) {
+        // Fallback to single menuId for backward compatibility
+        data.menuId = parseInt(formData.menuId);
+      }
 
       if (currentTable) {
         // Update existing table
@@ -128,23 +137,43 @@ export default function TablePage() {
     setQrTemplateDialogOpen(true);
   };
 
+  // Get unique locations from tables
+  const uniqueLocations = Array.from(
+    new Set(tables.map(t => t.location).filter(Boolean) as string[])
+  ).sort();
+
   // Filter tables
   const filteredTables = tables.filter((table) => {
     const matchesSearch = 
       table.tableNumber.toString().includes(searchQuery) ||
       (table.location?.toLowerCase().includes(searchQuery.toLowerCase()) ?? false) ||
-      (table.menuName?.toLowerCase().includes(searchQuery.toLowerCase()) ?? false);
+      (table.menuName?.toLowerCase().includes(searchQuery.toLowerCase()) ?? false) ||
+      (table.menuNames?.toLowerCase().includes(searchQuery.toLowerCase()) ?? false);
     
-    // Convert menuId to string for comparison
-    const tableMenuId = String(table.menuId);
-    const matchesMenu = selectedMenu === "all" || tableMenuId === selectedMenu;
-    
-    // Debug log
-    if (selectedMenu !== "all" && matchesMenu) {
-      console.log(`Matched table: ${table.id}, menuId: ${tableMenuId}`);
+    // Check menu filter - support both old (menuId) and new (menus array) schema
+    let matchesMenu = true;
+    if (selectedMenu !== "all") {
+      const selectedMenuId = parseInt(selectedMenu);
+      if (table.menus && Array.isArray(table.menus)) {
+        // New schema: check if any menu in the array matches
+        matchesMenu = table.menus.some((m: any) => {
+          const menuId = typeof m === 'object' ? m.id : m;
+          return menuId === selectedMenuId;
+        });
+      } else if (table.menuId) {
+        // Old schema: check menuId
+        matchesMenu = table.menuId === selectedMenuId;
+      } else {
+        matchesMenu = false;
+      }
     }
     
-    return matchesSearch && matchesMenu;
+    // Match location filter
+    const matchesLocation = selectedLocation === "all" || 
+      (selectedLocation === "none" && !table.location) ||
+      table.location === selectedLocation;
+    
+    return matchesSearch && matchesMenu && matchesLocation;
   });
 
   // Debug the filtered results
@@ -226,27 +255,51 @@ export default function TablePage() {
                   className="overflow-hidden"
                 >
                   <div className="border-t p-4">
-                    <div>
-                      <label className="text-sm font-medium mb-1 block">Menu</label>
-                      <Select
-                        value={selectedMenu}
-                        onValueChange={(value) => {
-                          console.log(`Menu selected: ${value}`);
-                          setSelectedMenu(value);
-                        }}
-                      >
-                        <SelectTrigger className="w-full">
-                          <SelectValue placeholder="All Menus" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="all">All Menus</SelectItem>
-                          {menus.map((menu) => (
-                            <SelectItem key={menu.id} value={String(menu.id)}>
-                              {menu.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="text-sm font-medium mb-1 block">Menu</label>
+                        <Select
+                          value={selectedMenu}
+                          onValueChange={(value) => {
+                            console.log(`Menu selected: ${value}`);
+                            setSelectedMenu(value);
+                          }}
+                        >
+                          <SelectTrigger className="w-full">
+                            <SelectValue placeholder="All Menus" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">All Menus</SelectItem>
+                            {menus.map((menu) => (
+                              <SelectItem key={menu.id} value={String(menu.id)}>
+                                {menu.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div>
+                        <label className="text-sm font-medium mb-1 block">Location</label>
+                        <Select
+                          value={selectedLocation}
+                          onValueChange={(value) => {
+                            setSelectedLocation(value);
+                          }}
+                        >
+                          <SelectTrigger className="w-full">
+                            <SelectValue placeholder="All Locations" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">All Locations</SelectItem>
+                            <SelectItem value="none">No Location</SelectItem>
+                            {uniqueLocations.map((location) => (
+                              <SelectItem key={location} value={location}>
+                                {location}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
                     </div>
                   </div>
                 </motion.div>
@@ -297,63 +350,91 @@ export default function TablePage() {
               </Button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
               <AnimatePresence>
                 {filteredTables.map((table) => (
-                  <Card key={table.id} className="overflow-hidden">
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-lg flex items-center">
-                        Table #{table.tableNumber}
-                        {table.location && <span className="text-sm font-normal ml-2 text-muted-foreground">({table.location})</span>}
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="pb-2">
-                      <div className="flex flex-col gap-2">
-                        <div className="text-sm text-muted-foreground">
-                          Menu: {table.menuName || table.menu?.name || "No Menu"}
+                  <motion.div
+                    key={table.id}
+                    initial={{ opacity: 0, scale: 0.9 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.9 }}
+                    transition={{ duration: 0.2 }}
+                  >
+                    <Card key={table.id} className="overflow-hidden hover:shadow-lg transition-shadow duration-200 h-full flex flex-col">
+                      <CardHeader className="pb-3">
+                        <div className="flex items-start justify-between">
+                          <CardTitle className="text-xl font-bold">
+                            Table #{table.tableNumber}
+                          </CardTitle>
                         </div>
-                        <div className="aspect-square max-h-32 mx-auto">
-                          <img 
-                            src={table.qrCodeUrl} 
-                            alt={`QR Code for Table ${table.tableNumber}`}
-                            className="max-h-full mx-auto"
-                          />
+                        {table.location && (
+                          <div className="flex items-center gap-1.5 mt-2">
+                            <MapPin className="h-3.5 w-3.5 text-primary" />
+                            <span className="text-sm font-medium text-primary bg-primary/10 px-2 py-1 rounded-md">
+                              {table.location}
+                            </span>
+                          </div>
+                        )}
+                      </CardHeader>
+                      <CardContent className="pb-3 flex-1 flex flex-col">
+                        <div className="flex flex-col gap-3 flex-1">
+                          <div className="text-sm">
+                            <span className="text-muted-foreground">
+                              {table.menuCount && table.menuCount > 1 ? "Menus: " : "Menu: "}
+                            </span>
+                            <span className="font-medium">
+                              {table.menuNames || table.menuName || 
+                               (table.menus && table.menus.length > 0 
+                                 ? table.menus.map((m: any) => typeof m === 'object' ? m.name : m).join(', ')
+                                 : table.menu?.name || "No Menu")}
+                            </span>
+                          </div>
+                          <div className="aspect-square max-h-40 mx-auto bg-muted rounded-lg p-2 flex items-center justify-center">
+                            <img 
+                              src={table.qrCodeUrl} 
+                              alt={`QR Code for Table ${table.tableNumber}`}
+                              className="max-h-full max-w-full object-contain"
+                            />
+                          </div>
                         </div>
-                      </div>
-                    </CardContent>
-                    <CardFooter className="grid grid-cols-3 gap-2 pt-2">
-                      <Button 
-                        size="sm" 
-                        variant="outline"
-                        className="col-span-1"
-                        onClick={() => handleDownloadQR(table)}
-                      >
-                        <Download className="h-4 w-4" />
-                      </Button>
-                      <Button 
-                        size="sm"
-                        variant="outline"
-                        className="col-span-1"
-                        onClick={() => {
-                          setCurrentTable(table);
-                          setAddEditDialogOpen(true);
-                        }}
-                      >
-                        Edit
-                      </Button>
-                      <Button 
-                        size="sm"
-                        variant="destructive"
-                        className="col-span-1"
-                        onClick={() => {
-                          setCurrentTable(table);
-                          setDeleteDialogOpen(true);
-                        }}
-                      >
-                        Delete
-                      </Button>
-                    </CardFooter>
-                  </Card>
+                      </CardContent>
+                      <CardFooter className="grid grid-cols-3 gap-2 pt-3 border-t">
+                        <Button 
+                          size="sm" 
+                          variant="outline"
+                          className="col-span-1"
+                          onClick={() => handleDownloadQR(table)}
+                          title="Download QR Code"
+                        >
+                          <Download className="h-4 w-4" />
+                        </Button>
+                        <Button 
+                          size="sm"
+                          variant="outline"
+                          className="col-span-1"
+                          onClick={() => {
+                            setCurrentTable(table);
+                            setAddEditDialogOpen(true);
+                          }}
+                          title="Edit Table"
+                        >
+                          Edit
+                        </Button>
+                        <Button 
+                          size="sm"
+                          variant="destructive"
+                          className="col-span-1"
+                          onClick={() => {
+                            setCurrentTable(table);
+                            setDeleteDialogOpen(true);
+                          }}
+                          title="Delete Table"
+                        >
+                          Delete
+                        </Button>
+                      </CardFooter>
+                    </Card>
+                  </motion.div>
                 ))}
               </AnimatePresence>
             </div>

@@ -8,6 +8,7 @@ import {
   FormLabel,
   FormMessage,
 } from "../ui/form";
+import { Label } from "../ui/label";
 import { Button } from "../ui/button";
 import { Textarea } from "../ui/textarea";
 import { Switch } from "../ui/switch";
@@ -43,6 +44,10 @@ type FormData = {
   categoryId: string;
   subcategory?: string;
   tags?: string[];
+  isGstApplicable?: boolean;
+  cgst?: string;
+  sgst?: string;
+  canHaveDiscount?: boolean;
   image?: File;
 };
 
@@ -60,7 +65,7 @@ const TAG_SUGGESTIONS = [
 interface MenuItemDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSubmit: (data: CreateMenuItemPayload | UpdateMenuItemPayload) => void;
+  onSubmit: (data: CreateMenuItemPayload | UpdateMenuItemPayload) => Promise<MenuItem | void>;
   categories: Category[];
   menuItem?: MenuItem;
   title?: string;
@@ -92,6 +97,10 @@ export default function MenuItemDialog({
       categoryId: "",
       subcategory: "",
       tags: [],
+      isGstApplicable: false,
+      cgst: "9",
+      sgst: "9",
+      canHaveDiscount: true,
       image: undefined,
     },
   });
@@ -113,6 +122,10 @@ export default function MenuItemDialog({
         categoryId: menuItem.categoryId.toString(),
         subcategory: menuItem.subcategory || "",
         tags: menuItem.tags || [],
+        isGstApplicable: menuItem.isGstApplicable || false,
+        cgst: menuItem.cgst?.toString() || "9",
+        sgst: menuItem.sgst?.toString() || "9",
+        canHaveDiscount: menuItem.canHaveDiscount !== undefined ? menuItem.canHaveDiscount : true,
         image: undefined,
       });
     } else {
@@ -126,6 +139,10 @@ export default function MenuItemDialog({
         categoryId: "",
         subcategory: "",
         tags: [],
+        isGstApplicable: false,
+        cgst: "9",
+        sgst: "9",
+        canHaveDiscount: true,
         image: undefined,
       });
     }
@@ -199,6 +216,7 @@ export default function MenuItemDialog({
     }
   };
 
+
   const handleSubmit = async (values: FormData) => {
     // Validate required fields
     if (!values.name) {
@@ -260,6 +278,10 @@ export default function MenuItemDialog({
         categoryId: parseInt(values.categoryId, 10),
         subcategory: values.subcategory || undefined,
         tags: values.tags || [],
+        isGstApplicable: values.isGstApplicable || false,
+        cgst: values.isGstApplicable && values.cgst ? parseFloat(values.cgst) : undefined,
+        sgst: values.isGstApplicable && values.sgst ? parseFloat(values.sgst) : undefined,
+        canHaveDiscount: values.canHaveDiscount !== undefined ? values.canHaveDiscount : true,
         image: values.image,
       };
       
@@ -567,6 +589,98 @@ export default function MenuItemDialog({
                   <FormControl>
                     <Switch
                       checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="isGstApplicable"
+              render={({ field }) => (
+                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
+                  <div className="space-y-0.5">
+                    <FormLabel>GST Applicable</FormLabel>
+                    <p className="text-xs text-muted-foreground">
+                      If enabled, GST will be applied on orders of this item
+                    </p>
+                  </div>
+                  <FormControl>
+                    <Switch
+                      checked={field.value || false}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                </FormItem>
+              )}
+            />
+
+            {form.watch("isGstApplicable") && (
+              <div className="grid grid-cols-2 gap-4 p-3 border rounded-lg bg-muted/30">
+                <FormField
+                  control={form.control}
+                  name="cgst"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>CGST (%)</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="0.01"
+                          placeholder="9"
+                          {...field}
+                          value={field.value || "9"}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="sgst"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>SGST (%)</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="0.01"
+                          placeholder="9"
+                          {...field}
+                          value={field.value || "9"}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <p className="col-span-2 text-xs text-muted-foreground">
+                  Total GST: {(parseFloat(form.watch("cgst") || "0") + parseFloat(form.watch("sgst") || "0")).toFixed(2)}%
+                </p>
+              </div>
+            )}
+
+            <FormField
+              control={form.control}
+              name="canHaveDiscount"
+              render={({ field }) => (
+                <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
+                  <div className="space-y-0.5">
+                    <FormLabel>Allow Discounts</FormLabel>
+                    <p className="text-xs text-muted-foreground">
+                      If enabled, discounts can be applied to this item in POS
+                    </p>
+                  </div>
+                  <FormControl>
+                    <Switch
+                      checked={field.value !== undefined ? field.value : true}
                       onCheckedChange={field.onChange}
                     />
                   </FormControl>

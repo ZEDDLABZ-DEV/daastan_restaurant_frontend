@@ -12,6 +12,10 @@ export interface MenuItem {
   subcategory?: string;
   tags?: string[];
   categoryId: number;
+  isGstApplicable?: boolean;
+  cgst?: number;
+  sgst?: number;
+  canHaveDiscount?: boolean;
   category?: {
     id: number;
     name: string;
@@ -30,6 +34,10 @@ export interface CreateMenuItemPayload {
   subcategory?: string;
   tags?: string[];
   categoryId: number;
+  isGstApplicable?: boolean;
+  cgst?: number;
+  sgst?: number;
+  canHaveDiscount?: boolean;
   image?: File;
 }
 
@@ -43,6 +51,10 @@ export interface UpdateMenuItemPayload {
   subcategory?: string;
   tags?: string[];
   categoryId?: number;
+  isGstApplicable?: boolean;
+  cgst?: number;
+  sgst?: number;
+  canHaveDiscount?: boolean;
   image?: File;
 }
 
@@ -171,6 +183,10 @@ export const menuItemsApi = {
           categoryId: item.categoryId,
           subcategory: item.subcategory,
           tags: item.tags,
+          isGstApplicable: item.isGstApplicable || false,
+          cgst: item.cgst,
+          sgst: item.sgst,
+          canHaveDiscount: item.canHaveDiscount !== undefined ? item.canHaveDiscount : true,
           image: base64Image
         };
         
@@ -218,6 +234,80 @@ export const menuItemsApi = {
       await api.delete(`/items/${id}`);
     } catch (error) {
       console.error(`Error deleting menu item with id ${id}:`, error);
+      throw error;
+    }
+  },
+};
+
+// Item Inventory Management
+export interface ItemInventory {
+  id: number;
+  itemId: number;
+  inventoryId: number;
+  quantity: number;
+  unit?: string;
+  notes?: string;
+  inventory?: {
+    id: number;
+    name: string;
+    unit: string;
+    quantityInStock: number;
+  };
+}
+
+export interface CreateItemInventoryRequest {
+  inventoryId: number;
+  quantity: number;
+  unit?: string;
+  notes?: string;
+}
+
+export interface UpdateItemInventoryRequest {
+  quantity?: number;
+  unit?: string;
+  notes?: string;
+}
+
+export const itemInventoryApi = {
+  // Get inventory items for a menu item
+  getByItemId: async (itemId: number): Promise<ItemInventory[]> => {
+    try {
+      const response = await api.get(`/items/${itemId}/inventory`);
+      return response.data;
+    } catch (error) {
+      console.error(`Error fetching inventory for item ${itemId}:`, error);
+      throw error;
+    }
+  },
+
+  // Add inventory item to menu item
+  add: async (itemId: number, data: CreateItemInventoryRequest): Promise<ItemInventory> => {
+    try {
+      const response = await api.post(`/items/${itemId}/inventory`, data);
+      return response.data;
+    } catch (error) {
+      console.error(`Error adding inventory to item ${itemId}:`, error);
+      throw error;
+    }
+  },
+
+  // Update inventory item for menu item
+  update: async (itemId: number, inventoryId: number, data: UpdateItemInventoryRequest): Promise<ItemInventory> => {
+    try {
+      const response = await api.put(`/items/${itemId}/inventory/${inventoryId}`, data);
+      return response.data;
+    } catch (error) {
+      console.error(`Error updating inventory for item ${itemId}:`, error);
+      throw error;
+    }
+  },
+
+  // Remove inventory item from menu item
+  remove: async (itemId: number, inventoryId: number): Promise<void> => {
+    try {
+      await api.delete(`/items/${itemId}/inventory/${inventoryId}`);
+    } catch (error) {
+      console.error(`Error removing inventory from item ${itemId}:`, error);
       throw error;
     }
   },
