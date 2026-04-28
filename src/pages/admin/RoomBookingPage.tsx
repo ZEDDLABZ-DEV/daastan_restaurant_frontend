@@ -1,41 +1,34 @@
-import React, { useState, useEffect } from 'react';
+import {
+  BedDouble,
+  Calendar,
+  CheckCircle,
+  CreditCard,
+  Edit,
+  Edit3,
+  Eye,
+  Loader2,
+  Phone,
+  Plus,
+  Receipt,
+  User,
+  Users,
+  XCircle
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { AdminLayout } from '../../components/layout/AdminLayout';
+import { generateRoomBookingReceipt } from '../../components/pos/ReceiptGenerator';
+import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
+import { Checkbox } from '../../components/ui/checkbox';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
-import { Badge } from '../../components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '../../components/ui/dialog';
 import { Textarea } from '../../components/ui/textarea';
-import { toast } from 'sonner';
 import { roomsApi } from '../../lib/api/rooms';
-import { generateRoomBookingReceipt } from '../../components/pos/ReceiptGenerator';
-import { 
-  Plus, 
-  Edit, 
-  Trash, 
-  CheckCircle, 
-  XCircle, 
-  Loader2, 
-  Search, 
-  Filter, 
-  Grid3X3, 
-  List, 
-  BedDouble,
-  Users,
-  Building,
-  Calendar,
-  Clock,
-  Phone,
-  Mail,
-  User,
-  CreditCard,
-  Receipt,
-  Edit3,
-  Eye
-} from 'lucide-react';
 
 interface RoomType {
   id: number;
@@ -97,9 +90,11 @@ export default function RoomBookingPage() {
     roomId: string;
     occupancy: number;
     guestDetails: GuestDetail[];
+    hasExtraBedding: boolean;
+    extraBeddingCount: number;
   }
   const [roomSelections, setRoomSelections] = useState<RoomSelection[]>([
-    { id: '1', roomTypeId: '', roomId: '', occupancy: 1, guestDetails: [] }
+    { id: '1', roomTypeId: '', roomId: '', occupancy: 1, guestDetails: [], hasExtraBedding: false, extraBeddingCount: 0 }
   ]);
   
   const [bookingDialogOpen, setBookingDialogOpen] = useState(false);
@@ -171,6 +166,8 @@ export default function RoomBookingPage() {
           ...bookingForm,
           occupancy: selection.occupancy,
           guestDetails: selection.guestDetails,
+          hasExtraBedding: selection.hasExtraBedding,
+          extraBeddingCount: selection.extraBeddingCount,
         };
         await roomsApi.createRoomBooking(bookingData);
       }
@@ -264,7 +261,7 @@ export default function RoomBookingPage() {
       notes: '',
     });
     setRoomSelections([
-      { id: Date.now().toString(), roomTypeId: '', roomId: '', occupancy: 1, guestDetails: [] }
+      { id: Date.now().toString(), roomTypeId: '', roomId: '', occupancy: 1, guestDetails: [], hasExtraBedding: false, extraBeddingCount: 0 }
     ]);
   };
 
@@ -307,7 +304,7 @@ export default function RoomBookingPage() {
   });
 
   const addRoomSelection = () => {
-    setRoomSelections([...roomSelections, { id: Date.now().toString(), roomTypeId: '', roomId: '', occupancy: 1, guestDetails: [] }]);
+    setRoomSelections([...roomSelections, { id: Date.now().toString(), roomTypeId: '', roomId: '', occupancy: 1, guestDetails: [], hasExtraBedding: false, extraBeddingCount: 0 }]);
   };
 
   const removeRoomSelection = (id: string) => {
@@ -783,6 +780,37 @@ export default function RoomBookingPage() {
                             ))}
                           </div>
                         )}
+
+                        {/* Extra Bedding */}
+                        <div className="space-y-3 mt-4 border-t pt-4">
+                          <div className="flex items-center space-x-2">
+                            <Checkbox 
+                              id={`extra-bedding-${selection.id}`}
+                              checked={selection.hasExtraBedding}
+                              onCheckedChange={(checked) => {
+                                updateRoomSelection(selection.id, 'hasExtraBedding', !!checked);
+                                if (checked && selection.extraBeddingCount === 0) {
+                                  updateRoomSelection(selection.id, 'extraBeddingCount', 1);
+                                }
+                              }}
+                            />
+                            <Label htmlFor={`extra-bedding-${selection.id}`} className="text-sm font-medium">
+                              Need Extra Bedding? (₹500 per bedding)
+                            </Label>
+                          </div>
+                          
+                          {selection.hasExtraBedding && (
+                            <div className="space-y-1 w-1/3">
+                              <Label className="text-xs">Number of Beddings</Label>
+                              <Input
+                                type="number"
+                                min="1"
+                                value={selection.extraBeddingCount}
+                                onChange={(e) => updateRoomSelection(selection.id, 'extraBeddingCount', parseInt(e.target.value) || 1)}
+                              />
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </Card>
                   );
