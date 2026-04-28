@@ -93,9 +93,11 @@ export default function RoomBookingPage() {
     guestDetails: GuestDetail[];
     hasExtraBedding: boolean;
     extraBeddingCount: number;
+    mealsIncluded: boolean;
+    includedMeals: string[];
   }
   const [roomSelections, setRoomSelections] = useState<RoomSelection[]>([
-    { id: '1', roomTypeId: '', roomId: '', occupancy: 1, guestDetails: [], hasExtraBedding: false, extraBeddingCount: 0 }
+    { id: '1', roomTypeId: '', roomId: '', occupancy: 1, guestDetails: [], hasExtraBedding: false, extraBeddingCount: 0, mealsIncluded: false, includedMeals: [] }
   ]);
   
   const [bookingDialogOpen, setBookingDialogOpen] = useState(false);
@@ -179,6 +181,8 @@ export default function RoomBookingPage() {
           guestDetails: selection.guestDetails,
           hasExtraBedding: selection.hasExtraBedding,
           extraBeddingCount: selection.extraBeddingCount,
+          mealsIncluded: selection.mealsIncluded,
+          includedMeals: selection.includedMeals,
         };
         await roomsApi.createRoomBooking(bookingData);
       }
@@ -272,7 +276,7 @@ export default function RoomBookingPage() {
       notes: '',
     });
     setRoomSelections([
-      { id: Date.now().toString(), roomTypeId: '', roomId: '', occupancy: 1, guestDetails: [], hasExtraBedding: false, extraBeddingCount: 0 }
+      { id: Date.now().toString(), roomTypeId: '', roomId: '', occupancy: 1, guestDetails: [], hasExtraBedding: false, extraBeddingCount: 0, mealsIncluded: false, includedMeals: [] }
     ]);
   };
 
@@ -315,7 +319,7 @@ export default function RoomBookingPage() {
   });
 
   const addRoomSelection = () => {
-    setRoomSelections([...roomSelections, { id: Date.now().toString(), roomTypeId: '', roomId: '', occupancy: 1, guestDetails: [], hasExtraBedding: false, extraBeddingCount: 0 }]);
+    setRoomSelections([...roomSelections, { id: Date.now().toString(), roomTypeId: '', roomId: '', occupancy: 1, guestDetails: [], hasExtraBedding: false, extraBeddingCount: 0, mealsIncluded: false, includedMeals: [] }]);
   };
 
   const removeRoomSelection = (id: string) => {
@@ -819,6 +823,54 @@ export default function RoomBookingPage() {
                                 value={selection.extraBeddingCount}
                                 onChange={(e) => updateRoomSelection(selection.id, 'extraBeddingCount', parseInt(e.target.value) || 1)}
                               />
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Meals Included */}
+                        <div className="space-y-3 mt-4 border-t pt-4">
+                          <div className="flex items-center space-x-2">
+                            <Checkbox 
+                              id={`meals-included-${selection.id}`}
+                              checked={selection.mealsIncluded}
+                              onCheckedChange={(checked) => {
+                                updateRoomSelection(selection.id, 'mealsIncluded', !!checked);
+                                if (!checked) {
+                                  updateRoomSelection(selection.id, 'includedMeals', []);
+                                }
+                              }}
+                            />
+                            <Label htmlFor={`meals-included-${selection.id}`} className="text-sm font-medium">
+                              Meals Included?
+                            </Label>
+                          </div>
+                          
+                          {selection.mealsIncluded && (
+                            <div className="flex flex-col space-y-2 mt-2">
+                              <Label className="text-xs mb-1">Select Meals</Label>
+                              <div className="flex space-x-4">
+                                {['Breakfast', 'Lunch', 'Dinner'].map((meal) => (
+                                  <div key={meal} className="flex items-center space-x-2">
+                                    <Checkbox 
+                                      id={`meal-${meal}-${selection.id}`}
+                                      checked={selection.includedMeals.includes(meal)}
+                                      onCheckedChange={(checked) => {
+                                        const currentMeals = [...selection.includedMeals];
+                                        if (checked) {
+                                          if (!currentMeals.includes(meal)) currentMeals.push(meal);
+                                        } else {
+                                          const index = currentMeals.indexOf(meal);
+                                          if (index > -1) currentMeals.splice(index, 1);
+                                        }
+                                        updateRoomSelection(selection.id, 'includedMeals', currentMeals);
+                                      }}
+                                    />
+                                    <Label htmlFor={`meal-${meal}-${selection.id}`} className="text-sm">
+                                      {meal}
+                                    </Label>
+                                  </div>
+                                ))}
+                              </div>
                             </div>
                           )}
                         </div>

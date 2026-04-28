@@ -67,6 +67,8 @@ export const roomsApi = {
     guestDetails?: any;
     hasExtraBedding?: boolean;
     extraBeddingCount?: number;
+    mealsIncluded?: boolean;
+    includedMeals?: string[];
   }) => (await apiClient.post('/rooms/bookings', data)).data,
   updateRoomBooking: async (id: number, data: any) => (await apiClient.put(`/rooms/bookings/${id}`, data)).data,
   checkoutRoomBooking: async (id: number, data: {
