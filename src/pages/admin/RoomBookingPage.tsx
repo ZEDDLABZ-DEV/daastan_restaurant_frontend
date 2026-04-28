@@ -86,8 +86,22 @@ export default function RoomBookingPage() {
   const [roomPricing, setRoomPricing] = useState<RoomPricing[]>([]);
   const [bookings, setBookings] = useState<RoomBooking[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedRoomType, setSelectedRoomType] = useState<string>('');
-  const [selectedRoom, setSelectedRoom] = useState<string>('');
+  
+  interface GuestDetail {
+    name: string;
+    phone: string;
+  }
+  interface RoomSelection {
+    id: string;
+    roomTypeId: string;
+    roomId: string;
+    occupancy: number;
+    guestDetails: GuestDetail[];
+  }
+  const [roomSelections, setRoomSelections] = useState<RoomSelection[]>([
+    { id: '1', roomTypeId: '', roomId: '', occupancy: 1, guestDetails: [] }
+  ]);
+  
   const [bookingDialogOpen, setBookingDialogOpen] = useState(false);
   const [pricingDialogOpen, setPricingDialogOpen] = useState(false);
   const [editPricingDialogOpen, setEditPricingDialogOpen] = useState(false);
@@ -106,7 +120,6 @@ export default function RoomBookingPage() {
     companyName: '',
     companyGST: '',
     companyNumber: '',
-    occupancy: 1,
     notes: '',
   });
 
@@ -145,20 +158,24 @@ export default function RoomBookingPage() {
 
   const handleCreateBooking = async () => {
     try {
-      if (!selectedRoom) {
-        toast.error('Please select a room');
+      if (roomSelections.some(rs => !rs.roomId)) {
+        toast.error('Please select a room for all entries');
         return;
       }
 
-      const bookingData = {
-        roomId: parseInt(selectedRoom),
-        checkInTime: new Date().toISOString(),
-        ...bookingForm,
-        occupancy: parseInt(bookingForm.occupancy.toString()),
-      };
+      const checkInTime = new Date().toISOString();
+      for (const selection of roomSelections) {
+        const bookingData = {
+          roomId: parseInt(selection.roomId),
+          checkInTime,
+          ...bookingForm,
+          occupancy: selection.occupancy,
+          guestDetails: selection.guestDetails,
+        };
+        await roomsApi.createRoomBooking(bookingData);
+      }
 
-      await roomsApi.createRoomBooking(bookingData);
-      toast.success('Room booked successfully!');
+      toast.success('Rooms booked successfully!');
       setBookingDialogOpen(false);
       resetBookingForm();
       fetchData();
@@ -244,11 +261,11 @@ export default function RoomBookingPage() {
       companyName: '',
       companyGST: '',
       companyNumber: '',
-      occupancy: 1,
       notes: '',
     });
-    setSelectedRoomType('');
-    setSelectedRoom('');
+    setRoomSelections([
+      { id: Date.now().toString(), roomTypeId: '', roomId: '', occupancy: 1, guestDetails: [] }
+    ]);
   };
 
   const resetPricingForm = () => {
@@ -281,12 +298,58 @@ export default function RoomBookingPage() {
     setEditBookingDialogOpen(true);
   };
 
-  const filteredRooms = rooms.filter(room => {
-    // Filter out rooms without type information
+  const getFilteredRooms = (roomTypeId: string, currentSelectionId: string) => rooms.filter(room => {
     if (!room || !room.type || !room.type.id) return false;
-    if (selectedRoomType && room.type.id !== parseInt(selectedRoomType)) return false;
+    if (roomTypeId && room.type.id !== parseInt(roomTypeId)) return false;
+    // Hide rooms already selected in another selection row
+    if (roomSelections.some(rs => rs.id !== currentSelectionId && rs.roomId === room.id.toString())) return false;
     return room.status === 'AVAILABLE';
   });
+
+  const addRoomSelection = () => {
+    setRoomSelections([...roomSelections, { id: Date.now().toString(), roomTypeId: '', roomId: '', occupancy: 1, guestDetails: [] }]);
+  };
+
+  const removeRoomSelection = (id: string) => {
+    if (roomSelections.length > 1) {
+      setRoomSelections(roomSelections.filter(rs => rs.id !== id));
+    }
+  };
+
+  const updateRoomSelection = (id: string, field: string, value: any) => {
+    setRoomSelections(roomSelections.map(rs => {
+      if (rs.id === id) {
+        const updated = { ...rs, [field]: value } as any;
+        if (field === 'occupancy') {
+          const newOccupancy = parseInt(value) || 1;
+          const currentGuests = [...rs.guestDetails];
+          while (currentGuests.length < newOccupancy - 1) {
+            currentGuests.push({ name: '', phone: '' });
+          }
+          if (currentGuests.length > newOccupancy - 1) {
+            currentGuests.length = Math.max(0, newOccupancy - 1);
+          }
+          updated.guestDetails = currentGuests;
+        }
+        if (field === 'roomTypeId') {
+          updated.roomId = '';
+        }
+        return updated;
+      }
+      return rs;
+    }));
+  };
+
+  const updateGuestDetail = (selectionId: string, guestIndex: number, field: string, value: string) => {
+    setRoomSelections(roomSelections.map(rs => {
+      if (rs.id === selectionId) {
+        const newGuestDetails = [...rs.guestDetails];
+        newGuestDetails[guestIndex] = { ...newGuestDetails[guestIndex], [field]: value };
+        return { ...rs, guestDetails: newGuestDetails };
+      }
+      return rs;
+    }));
+  };
 
   const formatPrice = (price: number) => {
     return new Intl.NumberFormat('en-IN', {
@@ -527,145 +590,203 @@ export default function RoomBookingPage() {
             <DialogHeader>
               <DialogTitle>New Room Booking</DialogTitle>
             </DialogHeader>
-                         <div className="space-y-4">
-               <div className="space-y-2">
-                 <Label>Room Type</Label>
-                 <Select value={selectedRoomType} onValueChange={setSelectedRoomType}>
-                   <SelectTrigger>
-                     <SelectValue placeholder="Select room type" />
-                   </SelectTrigger>
-                   <SelectContent>
-                     {roomTypes.map((type) => (
-                       <SelectItem key={type.id} value={type.id.toString()}>
-                         {type.name}
-                       </SelectItem>
-                     ))}
-                   </SelectContent>
-                 </Select>
-               </div>
+            <div className="space-y-6 max-h-[70vh] overflow-y-auto pr-2">
+              {/* Customer Details */}
+              <div className="space-y-4">
+                <Tabs value={bookingForm.bookingType} onValueChange={(value) => setBookingForm({ ...bookingForm, bookingType: value as 'INDIVIDUAL' | 'CORPORATE' })}>
+                  <TabsList>
+                    <TabsTrigger value="INDIVIDUAL">Individual</TabsTrigger>
+                    <TabsTrigger value="CORPORATE">Corporate</TabsTrigger>
+                  </TabsList>
+                  <TabsContent value="INDIVIDUAL" className="space-y-4 mt-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label>Customer Name</Label>
+                        <Input
+                          value={bookingForm.customerName}
+                          onChange={(e) => setBookingForm({ ...bookingForm, customerName: e.target.value })}
+                          placeholder="Enter customer name"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Phone Number</Label>
+                        <Input
+                          value={bookingForm.customerPhone}
+                          onChange={(e) => setBookingForm({ ...bookingForm, customerPhone: e.target.value })}
+                          placeholder="Enter phone number"
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Email (Optional)</Label>
+                      <Input
+                        value={bookingForm.customerEmail}
+                        onChange={(e) => setBookingForm({ ...bookingForm, customerEmail: e.target.value })}
+                        placeholder="Enter email address"
+                      />
+                    </div>
+                  </TabsContent>
+                  <TabsContent value="CORPORATE" className="space-y-4 mt-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label>Company Name</Label>
+                        <Input
+                          value={bookingForm.companyName}
+                          onChange={(e) => setBookingForm({ ...bookingForm, companyName: e.target.value })}
+                          placeholder="Enter company name"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Company GST</Label>
+                        <Input
+                          value={bookingForm.companyGST}
+                          onChange={(e) => setBookingForm({ ...bookingForm, companyGST: e.target.value })}
+                          placeholder="Enter GST number"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label>Contact Person</Label>
+                        <Input
+                          value={bookingForm.customerName}
+                          onChange={(e) => setBookingForm({ ...bookingForm, customerName: e.target.value })}
+                          placeholder="Enter contact person name"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Phone Number</Label>
+                        <Input
+                          value={bookingForm.customerPhone}
+                          onChange={(e) => setBookingForm({ ...bookingForm, customerPhone: e.target.value })}
+                          placeholder="Enter phone number"
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Company Number</Label>
+                      <Input
+                        value={bookingForm.companyNumber}
+                        onChange={(e) => setBookingForm({ ...bookingForm, companyNumber: e.target.value })}
+                        placeholder="Enter company number"
+                      />
+                    </div>
+                  </TabsContent>
+                </Tabs>
 
-              <div className="space-y-2">
-                <Label>Room</Label>
-                <Select value={selectedRoom} onValueChange={setSelectedRoom}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select room" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {filteredRooms.length === 0 ? (
-                      <SelectItem value="no-rooms" disabled>
-                        No available rooms found
-                      </SelectItem>
-                    ) : (
-                      filteredRooms.map((room) => (
-                        <SelectItem key={room.id} value={room.id.toString()}>
-                          Room {room.roomNumber || 'N/A'} - {room.type?.name || 'Unknown Type'}
-                        </SelectItem>
-                      ))
-                    )}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <Tabs value={bookingForm.bookingType} onValueChange={(value) => setBookingForm({ ...bookingForm, bookingType: value as 'INDIVIDUAL' | 'CORPORATE' })}>
-                <TabsList>
-                  <TabsTrigger value="INDIVIDUAL">Individual</TabsTrigger>
-                  <TabsTrigger value="CORPORATE">Corporate</TabsTrigger>
-                </TabsList>
-                <TabsContent value="INDIVIDUAL" className="space-y-4">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label>Customer Name</Label>
-                      <Input
-                        value={bookingForm.customerName}
-                        onChange={(e) => setBookingForm({ ...bookingForm, customerName: e.target.value })}
-                        placeholder="Enter customer name"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Phone Number</Label>
-                      <Input
-                        value={bookingForm.customerPhone}
-                        onChange={(e) => setBookingForm({ ...bookingForm, customerPhone: e.target.value })}
-                        placeholder="Enter phone number"
-                      />
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Email (Optional)</Label>
-                    <Input
-                      value={bookingForm.customerEmail}
-                      onChange={(e) => setBookingForm({ ...bookingForm, customerEmail: e.target.value })}
-                      placeholder="Enter email address"
-                    />
-                  </div>
-                </TabsContent>
-                <TabsContent value="CORPORATE" className="space-y-4">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label>Company Name</Label>
-                      <Input
-                        value={bookingForm.companyName}
-                        onChange={(e) => setBookingForm({ ...bookingForm, companyName: e.target.value })}
-                        placeholder="Enter company name"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Company GST</Label>
-                      <Input
-                        value={bookingForm.companyGST}
-                        onChange={(e) => setBookingForm({ ...bookingForm, companyGST: e.target.value })}
-                        placeholder="Enter GST number"
-                      />
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label>Contact Person</Label>
-                      <Input
-                        value={bookingForm.customerName}
-                        onChange={(e) => setBookingForm({ ...bookingForm, customerName: e.target.value })}
-                        placeholder="Enter contact person name"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Phone Number</Label>
-                      <Input
-                        value={bookingForm.customerPhone}
-                        onChange={(e) => setBookingForm({ ...bookingForm, customerPhone: e.target.value })}
-                        placeholder="Enter phone number"
-                      />
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Company Number</Label>
-                    <Input
-                      value={bookingForm.companyNumber}
-                      onChange={(e) => setBookingForm({ ...bookingForm, companyNumber: e.target.value })}
-                      placeholder="Enter company number"
-                    />
-                  </div>
-                </TabsContent>
-              </Tabs>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label>Occupancy</Label>
-                  <Input
-                    type="number"
-                    min="1"
-                    value={bookingForm.occupancy}
-                    onChange={(e) => setBookingForm({ ...bookingForm, occupancy: parseInt(e.target.value) })}
-                    placeholder="Number of people"
-                  />
-                </div>
                 <div className="space-y-2">
                   <Label>Notes (Optional)</Label>
                   <Input
                     value={bookingForm.notes}
                     onChange={(e) => setBookingForm({ ...bookingForm, notes: e.target.value })}
-                    placeholder="Any special requirements"
+                    placeholder="Any special requirements for the whole booking"
                   />
                 </div>
+              </div>
+
+              {/* Room Selections */}
+              <div className="space-y-4">
+                <div className="flex justify-between items-center">
+                  <h3 className="font-semibold text-lg">Rooms</h3>
+                  <Button type="button" variant="outline" size="sm" onClick={addRoomSelection}>
+                    <Plus className="h-4 w-4 mr-2" /> Add Room
+                  </Button>
+                </div>
+                
+                {roomSelections.map((selection, index) => {
+                  const filteredRoomsForType = getFilteredRooms(selection.roomTypeId, selection.id);
+                  return (
+                    <Card key={selection.id} className="p-4 relative">
+                      {roomSelections.length > 1 && (
+                        <Button 
+                          type="button" 
+                          variant="ghost" 
+                          size="icon" 
+                          className="absolute top-2 right-2 text-red-500 hover:text-red-700 hover:bg-red-50"
+                          onClick={() => removeRoomSelection(selection.id)}
+                        >
+                          <XCircle className="h-5 w-5" />
+                        </Button>
+                      )}
+                      <div className="space-y-4 pt-2">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                          <div className="space-y-2">
+                            <Label>Room Type</Label>
+                            <Select value={selection.roomTypeId} onValueChange={(val) => updateRoomSelection(selection.id, 'roomTypeId', val)}>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select type" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {roomTypes.map((type) => (
+                                  <SelectItem key={type.id} value={type.id.toString()}>
+                                    {type.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="space-y-2">
+                            <Label>Room</Label>
+                            <Select value={selection.roomId} onValueChange={(val) => updateRoomSelection(selection.id, 'roomId', val)}>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select room" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {filteredRoomsForType.length === 0 ? (
+                                  <SelectItem value="no-rooms" disabled>
+                                    No available rooms found
+                                  </SelectItem>
+                                ) : (
+                                  filteredRoomsForType.map((room) => (
+                                    <SelectItem key={room.id} value={room.id.toString()}>
+                                      Room {room.roomNumber}
+                                    </SelectItem>
+                                  ))
+                                )}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="space-y-2">
+                            <Label>Occupancy</Label>
+                            <Input
+                              type="number"
+                              min="1"
+                              value={selection.occupancy}
+                              onChange={(e) => updateRoomSelection(selection.id, 'occupancy', e.target.value)}
+                            />
+                          </div>
+                        </div>
+
+                        {/* Additional Guests */}
+                        {selection.guestDetails.length > 0 && (
+                          <div className="space-y-3 mt-4 border-t pt-4">
+                            <Label className="text-sm font-medium text-muted-foreground">Additional Guest Details</Label>
+                            {selection.guestDetails.map((guest, gIndex) => (
+                              <div key={gIndex} className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div className="space-y-1">
+                                  <Label className="text-xs">Guest {gIndex + 2} Name</Label>
+                                  <Input
+                                    value={guest.name}
+                                    onChange={(e) => updateGuestDetail(selection.id, gIndex, 'name', e.target.value)}
+                                    placeholder="Name"
+                                  />
+                                </div>
+                                <div className="space-y-1">
+                                  <Label className="text-xs">Guest {gIndex + 2} Phone</Label>
+                                  <Input
+                                    value={guest.phone}
+                                    onChange={(e) => updateGuestDetail(selection.id, gIndex, 'phone', e.target.value)}
+                                    placeholder="Phone"
+                                  />
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </Card>
+                  );
+                })}
               </div>
             </div>
             <DialogFooter>
