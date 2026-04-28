@@ -29,6 +29,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { Textarea } from '../../components/ui/textarea';
 import { roomsApi } from '../../lib/api/rooms';
+import { settingsApi } from '../../lib/api/settings';
 
 interface RoomType {
   id: number;
@@ -105,6 +106,7 @@ export default function RoomBookingPage() {
   const [selectedBooking, setSelectedBooking] = useState<RoomBooking | null>(null);
   const [editBookingDialogOpen, setEditBookingDialogOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('bookings');
+  const [extraBeddingCost, setExtraBeddingCost] = useState(500);
 
   // Form states
   const [bookingForm, setBookingForm] = useState({
@@ -143,6 +145,15 @@ export default function RoomBookingPage() {
       setRoomTypes(roomTypesData);
       setRoomPricing(pricingData);
       setBookings(bookingsData);
+
+      try {
+        const costSetting = await settingsApi.getSetting('extraBeddingCost');
+        if (costSetting && costSetting.value) {
+          setExtraBeddingCost(Number(costSetting.value) || 500);
+        }
+      } catch (e) {
+        console.error('Failed to fetch extraBeddingCost setting', e);
+      }
     } catch (error) {
       console.error('Error fetching data:', error);
       toast.error('Failed to load data');
@@ -795,7 +806,7 @@ export default function RoomBookingPage() {
                               }}
                             />
                             <Label htmlFor={`extra-bedding-${selection.id}`} className="text-sm font-medium">
-                              Need Extra Bedding? (₹500 per bedding)
+                              Need Extra Bedding? (₹{extraBeddingCost} per bedding)
                             </Label>
                           </div>
                           
