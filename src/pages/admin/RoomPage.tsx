@@ -91,7 +91,7 @@ export default function RoomPage() {
   const [currentRoom, setCurrentRoom] = useState(null);
   const [currentType, setCurrentType] = useState(null);
   const [form, setForm] = useState({ roomNumber: '', typeId: '', status: 'AVAILABLE', images: [], checklist: {} });
-  const [typeForm, setTypeForm] = useState({ name: '', description: '' });
+  const [typeForm, setTypeForm] = useState({ name: '', description: '', basePrice: '' });
   const [detailsDialogOpen, setDetailsDialogOpen] = useState(false);
   const [selectedRoom, setSelectedRoom] = useState(null);
   const [checklistItems, setChecklistItems] = useState([]);
@@ -183,7 +183,7 @@ export default function RoomPage() {
         toast.success('Room type created');
       }
       setAddEditTypeDialogOpen(false);
-      setTypeForm({ name: '', description: '' });
+      setTypeForm({ name: '', description: '', basePrice: '' });
       setCurrentType(null);
       fetchData();
     } catch {
@@ -905,7 +905,7 @@ export default function RoomPage() {
                     {roomTypes.length} room type{roomTypes.length !== 1 ? 's' : ''} configured
                   </div>
                   <Button 
-                    onClick={() => { setAddEditTypeDialogOpen(true); setCurrentType(null); setTypeForm({ name: '', description: '' }); }}
+                    onClick={() => { setAddEditTypeDialogOpen(true); setCurrentType(null); setTypeForm({ name: '', description: '', basePrice: '' }); }}
                     className="flex items-center gap-2"
                   >
                     <Plus className="h-4 w-4" />
@@ -919,7 +919,7 @@ export default function RoomPage() {
                     <h3 className="text-lg font-medium text-gray-900 mb-2">No room types yet</h3>
                     <p className="text-gray-500 mb-4">Add your first room type to get started</p>
                     <Button 
-                      onClick={() => { setAddEditTypeDialogOpen(true); setCurrentType(null); setTypeForm({ name: '', description: '' }); }}
+                      onClick={() => { setAddEditTypeDialogOpen(true); setCurrentType(null); setTypeForm({ name: '', description: '', basePrice: '' }); }}
                       className="flex items-center gap-2"
                     >
                       <Plus className="h-4 w-4" />
@@ -949,7 +949,7 @@ export default function RoomPage() {
                             <Button
                               size="sm"
                               variant="outline"
-                              onClick={() => { setCurrentType(type); setTypeForm(type); setAddEditTypeDialogOpen(true); }}
+                              onClick={() => { setCurrentType(type); setTypeForm({ name: type.name, description: type.description || '', basePrice: type.roomPricing?.[0]?.basePrice?.toString() || '' }); setAddEditTypeDialogOpen(true); }}
                               className="flex-1"
                             >
                               <Edit className="h-4 w-4 mr-2" />
@@ -1076,6 +1076,15 @@ export default function RoomPage() {
                 placeholder="Brief description of the room type" 
                 value={typeForm.description} 
                 onChange={e => setTypeForm(f => ({ ...f, description: e.target.value }))} 
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Base Price (₹)</label>
+              <Input 
+                type="number"
+                placeholder="e.g., 1500" 
+                value={typeForm.basePrice} 
+                onChange={e => setTypeForm(f => ({ ...f, basePrice: e.target.value }))} 
               />
             </div>
           </div>
