@@ -3,7 +3,7 @@ import { apiClient } from './client';
 export const roomsApi = {
   // Room Types
   getRoomTypes: async () => (await apiClient.get('/rooms/types')).data,
-  createRoomType: async (data: { name: string; description?: string }) => (await apiClient.post('/rooms/types', data)).data,
+  createRoomType: async (data: { name: string; description?: string; basePrice?: string | number }) => (await apiClient.post('/rooms/types', data)).data,
   deleteRoomType: async (id: number) => (await apiClient.delete(`/rooms/types/${id}`)).data,
 
   // Rooms
@@ -62,6 +62,7 @@ export const roomsApi = {
     companyGST?: string;
     companyNumber?: string;
     checkInTime: string;
+    checkOutTime?: string;
     occupancy: number;
     notes?: string;
     guestDetails?: any;
@@ -69,12 +70,19 @@ export const roomsApi = {
     extraBeddingCount?: number;
     mealsIncluded?: boolean;
     includedMeals?: string[];
+    customPrice?: number;
+    authorizedBy?: string;
+    advanceAmount?: number;
+    paymentMethod?: string;
+    isGstApplicable?: boolean;
   }) => (await apiClient.post('/rooms/bookings', data)).data,
   updateRoomBooking: async (id: number, data: any) => (await apiClient.put(`/rooms/bookings/${id}`, data)).data,
   checkoutRoomBooking: async (id: number, data: {
     checkOutTime: string;
     finalAmount?: number;
     notes?: string;
+    paymentMethod?: string;
   }) => (await apiClient.post(`/rooms/bookings/${id}/checkout`, data)).data,
   cancelRoomBooking: async (id: number, data: { notes?: string }) => (await apiClient.post(`/rooms/bookings/${id}/cancel`, data)).data,
-}; 
+  getRoomDayClosingSummary: async (date: string) => (await apiClient.get(`/rooms/day-closing?date=${date}`)).data,
+};
