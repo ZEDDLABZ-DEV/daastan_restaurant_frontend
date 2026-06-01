@@ -1384,7 +1384,7 @@ export default function RoomBookingPage() {
                     {checkoutBooking.isGstApplicable && (
                       <div className="flex justify-between text-amber-700 font-medium">
                         <span>GST (18%):</span>
-                        <span>{formatPrice((checkoutBooking.totalAmount || 0) * 0.18)}</span>
+                        <span>{formatPrice(Number(checkoutBooking.totalAmount || 0) * 0.18)}</span>
                       </div>
                     )}
 
@@ -1393,9 +1393,9 @@ export default function RoomBookingPage() {
                       <span>Total Invoice Amount:</span>
                       <span>
                         {formatPrice(
-                          (checkoutBooking.totalAmount || 0) + 
-                          (checkoutBooking.hasExtraBedding ? (checkoutBooking.extraBeddingCount || 0) * extraBeddingCost : 0) +
-                          (checkoutBooking.isGstApplicable ? (checkoutBooking.totalAmount || 0) * 0.18 : 0)
+                          Number(checkoutBooking.totalAmount || 0) + 
+                          (checkoutBooking.hasExtraBedding ? Number(checkoutBooking.extraBeddingCount || 0) * Number(extraBeddingCost) : 0) +
+                          (checkoutBooking.isGstApplicable ? Number(checkoutBooking.totalAmount || 0) * 0.18 : 0)
                         )}
                       </span>
                     </div>
@@ -1404,7 +1404,7 @@ export default function RoomBookingPage() {
                     {checkoutBooking.advanceAmount > 0 && (
                       <div className="flex justify-between text-green-700 font-semibold bg-green-50 px-2 py-1 rounded">
                         <span>Advance Paid ({checkoutBooking.paymentMethod}):</span>
-                        <span>-{formatPrice(checkoutBooking.advanceAmount)}</span>
+                        <span>-{formatPrice(Number(checkoutBooking.advanceAmount))}</span>
                       </div>
                     )}
 
@@ -1414,10 +1414,10 @@ export default function RoomBookingPage() {
                       <span>
                         {formatPrice(
                           Math.max(0, 
-                            ((checkoutBooking.totalAmount || 0) + 
-                            (checkoutBooking.hasExtraBedding ? (checkoutBooking.extraBeddingCount || 0) * extraBeddingCost : 0) +
-                            (checkoutBooking.isGstApplicable ? (checkoutBooking.totalAmount || 0) * 0.18 : 0)) - 
-                            (checkoutBooking.advanceAmount || 0)
+                            (Number(checkoutBooking.totalAmount || 0) + 
+                            (checkoutBooking.hasExtraBedding ? Number(checkoutBooking.extraBeddingCount || 0) * Number(extraBeddingCost) : 0) +
+                            (checkoutBooking.isGstApplicable ? Number(checkoutBooking.totalAmount || 0) * 0.18 : 0)) - 
+                            Number(checkoutBooking.advanceAmount || 0)
                           )
                         )}
                       </span>
