@@ -441,39 +441,39 @@ export default function BanquetHallPage() {
                 <tr>
                   <td className="border border-gray-300 p-2">Hall Rental Base Price</td>
                   <td className="border border-gray-300 p-2 text-right">Fixed Event Fee</td>
-                  <td className="border border-gray-300 p-2 text-right">${activeInvoice.basePrice?.toFixed(2)}</td>
+                  <td className="border border-gray-300 p-2 text-right">${Number(activeInvoice.basePrice || 0).toFixed(2)}</td>
                 </tr>
                 <tr>
                   <td className="border border-gray-300 p-2">Plate Catering Cost</td>
-                  <td className="border border-gray-300 p-2 text-right">${activeInvoice.pricePerPlate?.toFixed(2)} x {activeInvoice.guestCount} guests</td>
-                  <td className="border border-gray-300 p-2 text-right">${(activeInvoice.guestCount * activeInvoice.pricePerPlate)?.toFixed(2)}</td>
+                  <td className="border border-gray-300 p-2 text-right">${Number(activeInvoice.pricePerPlate || 0).toFixed(2)} x {activeInvoice.guestCount} guests</td>
+                  <td className="border border-gray-300 p-2 text-right">${(activeInvoice.guestCount * Number(activeInvoice.pricePerPlate || 0)).toFixed(2)}</td>
                 </tr>
-                {activeInvoice.extras?.decoration > 0 && (
+                 {activeInvoice.extras?.decoration > 0 && (
                   <tr>
                     <td className="border border-gray-300 p-2">Decoration Charges</td>
                     <td className="border border-gray-300 p-2 text-right">Premium Setup</td>
-                    <td className="border border-gray-300 p-2 text-right">${activeInvoice.extras.decoration.toFixed(2)}</td>
+                    <td className="border border-gray-300 p-2 text-right">${Number(activeInvoice.extras.decoration || 0).toFixed(2)}</td>
                   </tr>
                 )}
                 {activeInvoice.extras?.tent > 0 && (
                   <tr>
                     <td className="border border-gray-300 p-2">Tent Setup Charges</td>
                     <td className="border border-gray-300 p-2 text-right">Premium Seating Setup</td>
-                    <td className="border border-gray-300 p-2 text-right">${activeInvoice.extras.tent.toFixed(2)}</td>
+                    <td className="border border-gray-300 p-2 text-right">${Number(activeInvoice.extras.tent || 0).toFixed(2)}</td>
                   </tr>
                 )}
                 {activeInvoice.dailyExpensesTotal > 0 && (
                   <tr>
                     <td className="border border-gray-300 p-2">Daily Gastronomy Expenses Tracked</td>
                     <td className="border border-gray-300 p-2 text-right">Multi-day logging</td>
-                    <td className="border border-gray-300 p-2 text-right">${activeInvoice.dailyExpensesTotal.toFixed(2)}</td>
+                    <td className="border border-gray-300 p-2 text-right">${Number(activeInvoice.dailyExpensesTotal || 0).toFixed(2)}</td>
                   </tr>
                 )}
                 {activeInvoice.discount > 0 && (
                   <tr className="text-rose-600 font-medium">
                     <td className="border border-gray-300 p-2">Special Manager Discount</td>
                     <td className="border border-gray-300 p-2 text-right">Deducted</td>
-                    <td className="border border-gray-300 p-2 text-right">-${activeInvoice.discount.toFixed(2)}</td>
+                    <td className="border border-gray-300 p-2 text-right">-${Number(activeInvoice.discount || 0).toFixed(2)}</td>
                   </tr>
                 )}
               </tbody>
@@ -483,15 +483,15 @@ export default function BanquetHallPage() {
               <div className="w-1/2 space-y-2 border-t pt-4">
                 <div className="flex justify-between">
                   <span>Gross Total Invoice:</span>
-                  <span className="font-semibold">${activeInvoice.totalAmount?.toFixed(2)}</span>
+                  <span className="font-semibold">${Number(activeInvoice.totalAmount || 0).toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between text-emerald-600 font-medium">
                   <span>Advance Payment Credit:</span>
-                  <span>-${activeInvoice.advancePaid?.toFixed(2)}</span>
+                  <span>-${Number(activeInvoice.advancePaid || 0).toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between border-t-2 pt-2 text-base font-extrabold">
                   <span>Net Outstanding Balance:</span>
-                  <span>${activeInvoice.netPayable?.toFixed(2)}</span>
+                  <span>${Number(activeInvoice.netPayable || 0).toFixed(2)}</span>
                 </div>
               </div>
             </div>
@@ -1155,7 +1155,7 @@ export default function BanquetHallPage() {
                               {format(parseISO(booking.startDate), "dd MMM yyyy, HH:mm")}
                             </p>
                             <p className="text-xs text-muted-foreground font-semibold mt-1">
-                              Advance Paid: <span className="text-emerald-600">${booking.advancePayment?.toFixed(2)}</span>
+                              Advance Paid: <span className="text-emerald-600">${Number(booking.advancePayment || 0).toFixed(2)}</span>
                             </p>
                           </div>
 
@@ -1190,7 +1190,7 @@ export default function BanquetHallPage() {
 
                           <div className="flex flex-col gap-2 items-end justify-center">
                             <div className="text-right">
-                              <p className="font-extrabold text-base text-foreground">${booking.totalAmount?.toFixed(2)}</p>
+                              <p className="font-extrabold text-base text-foreground">${Number(booking.totalAmount || 0).toFixed(2)}</p>
                               {getStatusBadge(booking.status)}
                             </div>
                             
@@ -1264,9 +1264,9 @@ export default function BanquetHallPage() {
                         </div>
 
                         <div className="text-right space-y-1">
-                          <p className="text-xs text-muted-foreground">Total Bill: <span className="font-semibold text-foreground">${booking.totalAmount.toFixed(2)}</span></p>
-                          <p className="text-xs text-muted-foreground">Advance Paid: <span className="font-semibold text-emerald-600">${booking.advancePayment.toFixed(2)}</span></p>
-                          <p className="text-sm font-extrabold text-rose-600">Pending Payable: ${outstanding.toFixed(2)}</p>
+                          <p className="text-xs text-muted-foreground">Total Bill: <span className="font-semibold text-foreground">${Number(booking.totalAmount || 0).toFixed(2)}</span></p>
+                          <p className="text-xs text-muted-foreground">Advance Paid: <span className="font-semibold text-emerald-600">${Number(booking.advancePayment || 0).toFixed(2)}</span></p>
+                          <p className="text-sm font-extrabold text-rose-600">Pending Payable: ${Number(outstanding || 0).toFixed(2)}</p>
                         </div>
 
                         <div>
@@ -1318,11 +1318,11 @@ export default function BanquetHallPage() {
                       </div>
                       <div className="flex justify-between text-sm">
                         <span className="text-muted-foreground">Hall Base Price:</span>
-                        <span className="font-bold text-primary">${hall.basePrice?.toFixed(2)}</span>
+                        <span className="font-bold text-primary">${Number(hall.basePrice || 0).toFixed(2)}</span>
                       </div>
                       <div className="flex justify-between text-sm">
                         <span className="text-muted-foreground">Catering Plate Cost:</span>
-                        <span className="font-bold text-primary">${hall.pricePerPlate?.toFixed(2)} / plate</span>
+                        <span className="font-bold text-primary">${Number(hall.pricePerPlate || 0).toFixed(2)} / plate</span>
                       </div>
                     </div>
                     
