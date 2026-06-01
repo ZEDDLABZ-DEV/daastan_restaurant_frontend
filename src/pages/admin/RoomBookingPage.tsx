@@ -193,10 +193,10 @@ export default function RoomBookingPage() {
 
       for (const selection of roomSelections) {
         const bookingData = {
+          ...bookingForm,
           roomId: parseInt(selection.roomId),
           checkInTime: new Date(bookingForm.checkInTime).toISOString(),
           checkOutTime: bookingForm.checkOutTime ? new Date(bookingForm.checkOutTime).toISOString() : undefined,
-          ...bookingForm,
           occupancy: selection.occupancy,
           guestDetails: selection.guestDetails,
           hasExtraBedding: selection.hasExtraBedding,
