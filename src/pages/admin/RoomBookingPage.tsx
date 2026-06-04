@@ -561,10 +561,6 @@ export default function RoomBookingPage() {
               <Receipt className="mr-2 h-4 w-4" />
               Day Closing
             </Button>
-            <Button onClick={() => setPricingDialogOpen(true)}>
-              <Plus className="h-4 w-4 mr-2" />
-              Add Pricing
-            </Button>
             <Button onClick={() => {
               resetBookingForm();
               setBookingDialogOpen(true);
