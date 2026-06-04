@@ -15,7 +15,9 @@ import {
   XCircle,
   Fingerprint,
   Check,
-  AlertCircle
+  AlertCircle,
+  Briefcase,
+  Coffee
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -1266,63 +1268,208 @@ export default function RoomBookingPage() {
               <DialogTitle>Booking Details</DialogTitle>
             </DialogHeader>
             {selectedBooking && (
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <Label className="text-sm font-medium">Room</Label>
-                    <p className="text-sm text-muted-foreground">
-                      Room {selectedBooking.room.roomNumber} - {selectedBooking.room.type?.name || 'Unknown Type'}
-                    </p>
+              <div className="space-y-6">
+                {/* Hero / Quick Status Banner */}
+                <div className="flex items-center justify-between p-4 bg-indigo-50 border border-indigo-100 rounded-xl">
+                  <div className="flex items-center gap-3">
+                    <div className="p-3 bg-indigo-600 text-white rounded-lg">
+                      <BedDouble className="h-6 w-6" />
+                    </div>
+                    <div>
+                      <h4 className="font-bold text-lg text-indigo-950">
+                        Room {selectedBooking.room.roomNumber}
+                      </h4>
+                      <p className="text-sm text-indigo-700 font-medium">
+                        {selectedBooking.room.type?.name || 'Unknown Type'}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <Label className="text-sm font-medium">Status</Label>
-                    <Badge variant={selectedBooking.status === 'ACTIVE' ? 'default' : 'secondary'}>
+                  <div className="flex flex-col items-end gap-1.5">
+                    <Badge 
+                      className={`px-3 py-1 font-semibold text-xs rounded-full ${
+                        selectedBooking.status === 'ACTIVE' 
+                          ? 'bg-emerald-100 text-emerald-800 border-emerald-200 hover:bg-emerald-100' 
+                          : 'bg-gray-100 text-gray-800 border-gray-200 hover:bg-gray-100'
+                      }`}
+                    >
                       {selectedBooking.status}
+                    </Badge>
+                    <Badge variant="outline" className="capitalize text-gray-600">
+                      {selectedBooking.bookingType.toLowerCase()}
                     </Badge>
                   </div>
                 </div>
+
+                {/* Main Details Grid */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <Label className="text-sm font-medium">Customer Name</Label>
-                    <p className="text-sm text-muted-foreground">{selectedBooking.customerName}</p>
+                  {/* Customer Information Card */}
+                  <div className="p-4 border rounded-xl bg-white shadow-sm space-y-3">
+                    <div className="flex items-center gap-2 border-b pb-2 text-indigo-900 font-semibold">
+                      <User className="h-4 w-4" />
+                      <span>Guest Profile</span>
+                    </div>
+                    <div className="space-y-2 text-sm">
+                      <div className="flex justify-between">
+                        <span className="text-gray-500">Name</span>
+                        <span className="font-medium text-gray-900">{selectedBooking.customerName}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-500">Phone</span>
+                        <span className="font-medium text-gray-900 flex items-center gap-1">
+                          <Phone className="h-3 w-3 text-gray-400" />
+                          {selectedBooking.customerPhone}
+                        </span>
+                      </div>
+                      {selectedBooking.customerEmail && (
+                        <div className="flex justify-between">
+                          <span className="text-gray-500">Email</span>
+                          <span className="font-medium text-gray-900">{selectedBooking.customerEmail}</span>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  <div>
-                    <Label className="text-sm font-medium">Phone</Label>
-                    <p className="text-sm text-muted-foreground">{selectedBooking.customerPhone}</p>
+
+                  {/* Corporate Information Card (conditional) */}
+                  {selectedBooking.bookingType === 'CORPORATE' ? (
+                    <div className="p-4 border rounded-xl bg-white shadow-sm space-y-3">
+                      <div className="flex items-center gap-2 border-b pb-2 text-indigo-900 font-semibold">
+                        <Briefcase className="h-4 w-4" />
+                        <span>Corporate Details</span>
+                      </div>
+                      <div className="space-y-2 text-sm">
+                        <div className="flex justify-between">
+                          <span className="text-gray-500">Company</span>
+                          <span className="font-medium text-gray-900">{selectedBooking.companyName || 'N/A'}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-gray-500">GSTIN</span>
+                          <span className="font-medium text-gray-900">{selectedBooking.companyGST || 'N/A'}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-gray-500">Reg. Number</span>
+                          <span className="font-medium text-gray-900">{selectedBooking.companyNumber || 'N/A'}</span>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    // Default fallback / General Info Card
+                    <div className="p-4 border rounded-xl bg-white shadow-sm space-y-3">
+                      <div className="flex items-center gap-2 border-b pb-2 text-indigo-900 font-semibold">
+                        <Users className="h-4 w-4" />
+                        <span>Stay Info</span>
+                      </div>
+                      <div className="space-y-2 text-sm">
+                        <div className="flex justify-between">
+                          <span className="text-gray-500">Occupancy</span>
+                          <span className="font-medium text-gray-900">{selectedBooking.occupancy} guest{selectedBooking.occupancy > 1 ? 's' : ''}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-gray-500">GST Status</span>
+                          <span className="font-medium text-gray-900">{selectedBooking.isGstApplicable ? 'GST Included (18%)' : 'GST Exempt'}</span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Stay Duration Calendar Card */}
+                <div className="p-4 border rounded-xl bg-white shadow-sm space-y-3">
+                  <div className="flex items-center gap-2 border-b pb-2 text-indigo-900 font-semibold">
+                    <Calendar className="h-4 w-4" />
+                    <span>Duration & Schedule</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4 text-sm divide-x">
+                    <div className="space-y-1">
+                      <span className="text-xs text-gray-400 font-medium uppercase tracking-wider block font-bold">Check-in</span>
+                      <span className="font-semibold text-gray-905">{formatDateTime(selectedBooking.checkInTime)}</span>
+                    </div>
+                    <div className="pl-4 space-y-1">
+                      <span className="text-xs text-gray-400 font-medium uppercase tracking-wider block font-bold">Check-out</span>
+                      <span className="font-semibold text-gray-905">
+                        {selectedBooking.checkOutTime ? formatDateTime(selectedBooking.checkOutTime) : 'Not Checked Out'}
+                      </span>
+                    </div>
                   </div>
                 </div>
-                {selectedBooking.bookingType === 'CORPORATE' && (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <Label className="text-sm font-medium">Company Name</Label>
-                      <p className="text-sm text-muted-foreground">{selectedBooking.companyName}</p>
+
+                {/* Services & Extras Details */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="p-4 border rounded-xl bg-white shadow-sm space-y-3">
+                    <div className="flex items-center gap-2 border-b pb-2 text-indigo-900 font-semibold">
+                      <BedDouble className="h-4 w-4" />
+                      <span>Extra Bedding</span>
                     </div>
-                    <div>
-                      <Label className="text-sm font-medium">Company GST</Label>
-                      <p className="text-sm text-muted-foreground">{selectedBooking.companyGST}</p>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-gray-650">Requested Bedding</span>
+                      {selectedBooking.hasExtraBedding ? (
+                        <Badge className="bg-amber-100 text-amber-855 border-amber-200 hover:bg-amber-100">
+                          {selectedBooking.extraBeddingCount ?? 0} Extra Bed{(selectedBooking.extraBeddingCount ?? 0) > 1 ? 's' : ''}
+                        </Badge>
+                      ) : (
+                        <span className="text-sm text-muted-foreground">None</span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="p-4 border rounded-xl bg-white shadow-sm space-y-3">
+                    <div className="flex items-center gap-2 border-b pb-2 text-indigo-900 font-semibold">
+                      <Coffee className="h-4 w-4" />
+                      <span>Meals Plan</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-gray-650">Included Meals</span>
+                      {selectedBooking.mealsIncluded ? (
+                        <Badge className="bg-emerald-100 text-emerald-850 border-emerald-200 hover:bg-emerald-100 uppercase tracking-wide text-[10px]">
+                          {selectedBooking.includedMeals?.join(', ') || 'Yes'}
+                        </Badge>
+                      ) : (
+                        <span className="text-sm text-muted-foreground">None</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Additional Guests List (if any) */}
+                {selectedBooking.guestDetails && Array.isArray(selectedBooking.guestDetails) && selectedBooking.guestDetails.length > 0 && (
+                  <div className="p-4 border rounded-xl bg-white shadow-sm space-y-3">
+                    <div className="flex items-center gap-2 border-b pb-2 text-indigo-900 font-semibold">
+                      <Users className="h-4 w-4" />
+                      <span>Additional Companions</span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {selectedBooking.guestDetails.map((guest: any, idx: number) => (
+                        <div key={idx} className="flex items-center justify-between p-2.5 bg-gray-50 rounded-lg border text-sm">
+                          <span className="font-medium text-gray-800">{guest.name || `Guest ${idx + 1}`}</span>
+                          <span className="text-xs text-muted-foreground">{guest.phone || 'No phone'}</span>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 )}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <Label className="text-sm font-medium">Check-in Time</Label>
-                    <p className="text-sm text-muted-foreground">
-                      {formatDateTime(selectedBooking.checkInTime)}
-                    </p>
+
+                {/* Pricing / Payment Box */}
+                <div className="p-5 bg-gradient-to-r from-indigo-950 to-indigo-900 text-white rounded-xl shadow-md space-y-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-indigo-200">Advance Deposit Paid</span>
+                    <span className="text-sm font-semibold">
+                      {Number(selectedBooking.advanceAmount) > 0 
+                        ? `${formatPrice(selectedBooking.advanceAmount)} [${selectedBooking.paymentMethod || 'CASH'}]` 
+                        : '₹0.00'}
+                    </span>
                   </div>
-                  <div>
-                    <Label className="text-sm font-medium">Occupancy</Label>
-                    <p className="text-sm text-muted-foreground">{selectedBooking.occupancy} people</p>
+                  <div className="border-t border-indigo-800/60 pt-3 flex items-center justify-between">
+                    <span className="text-base text-indigo-100 font-semibold">Grand Total Stay Charge</span>
+                    <span className="text-2xl font-extrabold text-white">
+                      {formatPrice(selectedBooking.totalAmount)}
+                    </span>
                   </div>
                 </div>
-                <div>
-                  <Label className="text-sm font-medium">Total Amount</Label>
-                  <p className="text-lg font-bold">{formatPrice(selectedBooking.totalAmount)}</p>
-                </div>
+
+                {/* Notes */}
                 {selectedBooking.notes && (
-                  <div>
-                    <Label className="text-sm font-medium">Notes</Label>
-                    <p className="text-sm text-muted-foreground">{selectedBooking.notes}</p>
+                  <div className="p-4 bg-amber-50/60 border border-amber-100 rounded-xl space-y-1">
+                    <Label className="text-xs font-semibold uppercase tracking-wider text-amber-800">Booking Notes / Logs</Label>
+                    <p className="text-sm text-amber-900 whitespace-pre-line leading-relaxed">{selectedBooking.notes}</p>
                   </div>
                 )}
               </div>
