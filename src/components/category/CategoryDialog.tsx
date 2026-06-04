@@ -24,6 +24,7 @@ import { Loader2 } from "lucide-react";
 // Form data type
 type FormData = {
   name: string;
+  code?: string;
   description?: string;
   image?: File;
 };
@@ -48,27 +49,57 @@ export default function CategoryDialog({
   const form = useForm<FormData>({
     defaultValues: {
       name: "",
+      code: "",
       image: undefined,
     },
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [codeSuffix, setCodeSuffix] = useState(() => Math.floor(1000 + Math.random() * 9000).toString());
+  const [isCodeManuallyEdited, setIsCodeManuallyEdited] = useState(false);
 
   const { toast } = useToast();
+
+  const nameValue = form.watch("name");
+
+  // Reset/generate a new suffix when dialog opens for a new category
+  useEffect(() => {
+    if (open && !category) {
+      setCodeSuffix(Math.floor(1000 + Math.random() * 9000).toString());
+      setIsCodeManuallyEdited(false);
+    }
+  }, [open, category]);
 
   // Update form values when category changes
   useEffect(() => {
     if (category) {
       form.reset({
         name: category.name,
+        code: category.code || "",
         image: undefined,
       });
+      setIsCodeManuallyEdited(true);
     } else {
       form.reset({
         name: "",
+        code: "",
         image: undefined,
       });
+      setIsCodeManuallyEdited(false);
     }
   }, [category, form]);
+
+  // Auto-generate code from name initials
+  useEffect(() => {
+    if (!category && nameValue && !isCodeManuallyEdited) {
+      const cleanName = nameValue.replace(/[^a-zA-Z]/g, '');
+      const prefix = cleanName.substring(0, 3).toUpperCase();
+      if (prefix) {
+        form.setValue("code", `${prefix}${codeSuffix}`);
+      } else {
+        form.setValue("code", "");
+      }
+    }
+  }, [nameValue, codeSuffix, isCodeManuallyEdited, category, form]);
 
   // Dropzone for image upload
   const { getRootProps, getInputProps } = useDropzone({
@@ -113,6 +144,7 @@ export default function CategoryDialog({
       // Submit the form data
       const payload: CreateCategoryPayload = {
         name: values.name,
+        code: values.code,
         description: values.description,
         image: values.image,
       };
@@ -156,6 +188,30 @@ export default function CategoryDialog({
                   <FormControl>
                     <Input placeholder="Category name" {...field} />
                   </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="code"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Category Code</FormLabel>
+                  <FormControl>
+                    <Input 
+                      placeholder="e.g. BEV1234" 
+                      {...field} 
+                      onChange={(e) => {
+                        field.onChange(e);
+                        setIsCodeManuallyEdited(true);
+                      }}
+                    />
+                  </FormControl>
+                  <p className="text-xs text-muted-foreground">
+                    Auto-generated from initials. You can edit this manually.
+                  </p>
                   <FormMessage />
                 </FormItem>
               )}

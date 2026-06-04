@@ -166,9 +166,16 @@ export function MenuItemCard({
         </CardContent>
 
         <CardFooter className="p-4 pt-0 flex justify-between items-center">
-          <div className="flex items-center text-xs text-muted-foreground">
-            <Clock className="w-3 h-3 mr-1" />
-            {formatPrepTime(item.preparationTime)} min prep time
+          <div className="flex flex-col gap-1 text-xs text-muted-foreground">
+            <div className="flex items-center">
+              <Clock className="w-3 h-3 mr-1" />
+              {formatPrepTime(item.preparationTime)} min prep time
+            </div>
+            {item.isGstApplicable && (
+              <span className="text-[10px] text-emerald-700 font-semibold bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-100 w-fit">
+                GST: {((Number(item.cgst) || 0) + (Number(item.sgst) || 0))}%
+              </span>
+            )}
           </div>
           
           {!selectionMode && (

@@ -108,7 +108,7 @@ export default function RoomBookingPage() {
   const [roomPricing, setRoomPricing] = useState<RoomPricing[]>([]);
   const [bookings, setBookings] = useState<RoomBooking[]>([]);
   const [loading, setLoading] = useState(true);
-  
+
   interface GuestDetail {
     name: string;
     phone: string;
@@ -127,7 +127,7 @@ export default function RoomBookingPage() {
   const [roomSelections, setRoomSelections] = useState<RoomSelection[]>([
     { id: '1', roomTypeId: '', roomId: '', occupancy: 1, guestDetails: [], hasExtraBedding: false, extraBeddingCount: 0, mealsIncluded: false, includedMeals: [] }
   ]);
-  
+
   const [bookingDialogOpen, setBookingDialogOpen] = useState(false);
   const [pricingDialogOpen, setPricingDialogOpen] = useState(false);
   const [editPricingDialogOpen, setEditPricingDialogOpen] = useState(false);
@@ -137,7 +137,7 @@ export default function RoomBookingPage() {
   const [editBookingDialogOpen, setEditBookingDialogOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('rooms');
   const [extraBeddingCost, setExtraBeddingCost] = useState(500);
-  const [bookingPrefix, setBookingPrefix] = useState<string>("RB-");
+  const [bookingPrefix, setBookingPrefix] = useState<string>("DN-");
 
   const formatBookingNumber = (id: number) => {
     const formattedId = id.toString().padStart(5, '0');
@@ -233,7 +233,7 @@ export default function RoomBookingPage() {
         roomsApi.getRoomPricing(),
         roomsApi.getRoomBookings(),
       ]);
-      
+
       setRooms(roomsData);
       setRoomTypes(roomTypesData);
       setRoomPricing(pricingData);
@@ -251,7 +251,7 @@ export default function RoomBookingPage() {
       try {
         const prefixSetting = await settingsApi.getSetting('roomBookingPrefix');
         if (prefixSetting && prefixSetting.value) {
-          setBookingPrefix(prefixSetting.value.prefix || "RB-");
+          setBookingPrefix(prefixSetting.value.prefix || "DN-");
         }
       } catch {
         console.log("No custom room booking prefix found, using default");
@@ -554,8 +554,8 @@ export default function RoomBookingPage() {
             </p>
           </div>
           <div className="flex gap-2">
-            <Button 
-              variant="outline" 
+            <Button
+              variant="outline"
               onClick={() => navigate("/admin/day-closing")}
             >
               <Receipt className="mr-2 h-4 w-4" />
@@ -597,7 +597,7 @@ export default function RoomBookingPage() {
                           {room.type?.name || 'Unknown Type'}
                         </CardDescription>
                       </div>
-                      <Badge 
+                      <Badge
                         variant={room.status === 'AVAILABLE' ? 'default' : 'secondary'}
                       >
                         {room.status}
@@ -945,16 +945,16 @@ export default function RoomBookingPage() {
                     <Plus className="h-4 w-4 mr-2" /> Add Room
                   </Button>
                 </div>
-                
+
                 {roomSelections.map((selection) => {
                   const filteredRoomsForType = getFilteredRooms(selection.roomTypeId, selection.id);
                   return (
                     <Card key={selection.id} className="p-4 relative border border-gray-100 bg-gray-50/50">
                       {roomSelections.length > 1 && (
-                        <Button 
-                          type="button" 
-                          variant="ghost" 
-                          size="icon" 
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
                           className="absolute top-2 right-2 text-red-500 hover:text-red-700 hover:bg-red-50"
                           onClick={() => removeRoomSelection(selection.id)}
                         >
@@ -1045,7 +1045,7 @@ export default function RoomBookingPage() {
                   <CreditCard className="h-5 w-5 text-indigo-600" />
                   Pricing & GST Configuration
                 </h3>
-                
+
                 <div className="bg-gray-50 p-4 rounded-lg space-y-4 border border-gray-100">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-1">
@@ -1067,10 +1067,10 @@ export default function RoomBookingPage() {
                         value={bookingForm.customPrice}
                         onChange={(e) => {
                           const val = e.target.value;
-                          setBookingForm({ 
-                            ...bookingForm, 
+                          setBookingForm({
+                            ...bookingForm,
                             customPrice: val,
-                            authorizedBy: '' 
+                            authorizedBy: ''
                           });
                           setFingerprintSuccess(false);
                         }}
@@ -1078,36 +1078,36 @@ export default function RoomBookingPage() {
                     </div>
                   </div>
 
-                  {bookingForm.customPrice && 
-                   parseFloat(bookingForm.customPrice) !== getSelectedRoomPricing(roomSelections[0]?.roomTypeId) && (
-                    <div className="p-3 bg-amber-50 rounded-md border border-amber-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
-                      <div className="flex items-center gap-2 text-amber-800 text-sm">
-                        <AlertCircle className="h-5 w-5 shrink-0" />
-                        <div>
-                          <p className="font-semibold">Price Modification Detected</p>
-                          <p className="text-xs">Fingerprint authorization required to track responsible employee.</p>
+                  {bookingForm.customPrice &&
+                    parseFloat(bookingForm.customPrice) !== getSelectedRoomPricing(roomSelections[0]?.roomTypeId) && (
+                      <div className="p-3 bg-amber-50 rounded-md border border-amber-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                        <div className="flex items-center gap-2 text-amber-800 text-sm">
+                          <AlertCircle className="h-5 w-5 shrink-0" />
+                          <div>
+                            <p className="font-semibold">Price Modification Detected</p>
+                            <p className="text-xs">Fingerprint authorization required to track responsible employee.</p>
+                          </div>
                         </div>
+
+                        {!bookingForm.authorizedBy ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={handleScanFingerprint}
+                            className="border-amber-500 text-amber-700 hover:bg-amber-100 flex items-center gap-2"
+                          >
+                            <Fingerprint className="h-4 w-4" />
+                            Scan Fingerprint
+                          </Button>
+                        ) : (
+                          <div className="flex items-center gap-1.5 text-green-700 text-sm font-semibold bg-green-50 px-3 py-1.5 rounded-md border border-green-200">
+                            <Check className="h-4 w-4" />
+                            Authorized: {bookingForm.authorizedBy}
+                          </div>
+                        )}
                       </div>
-                      
-                      {!bookingForm.authorizedBy ? (
-                        <Button 
-                          type="button" 
-                          variant="outline"
-                          size="sm"
-                          onClick={handleScanFingerprint}
-                          className="border-amber-500 text-amber-700 hover:bg-amber-100 flex items-center gap-2"
-                        >
-                          <Fingerprint className="h-4 w-4" />
-                          Scan Fingerprint
-                        </Button>
-                      ) : (
-                        <div className="flex items-center gap-1.5 text-green-700 text-sm font-semibold bg-green-50 px-3 py-1.5 rounded-md border border-green-200">
-                          <Check className="h-4 w-4" />
-                          Authorized: {bookingForm.authorizedBy}
-                        </div>
-                      )}
-                    </div>
-                  )}
+                    )}
 
                   <div className="flex items-center justify-between border-t pt-3">
                     <div>
@@ -1161,7 +1161,7 @@ export default function RoomBookingPage() {
               <Button variant="outline" onClick={() => setBookingDialogOpen(false)}>
                 Cancel
               </Button>
-              <Button 
+              <Button
                 onClick={handleCreateBooking}
                 disabled={!!(bookingForm.customPrice && parseFloat(bookingForm.customPrice) !== getSelectedRoomPricing(roomSelections[0]?.roomTypeId) && !bookingForm.authorizedBy)}
               >
@@ -1178,21 +1178,21 @@ export default function RoomBookingPage() {
               <DialogTitle>Add Room Pricing</DialogTitle>
             </DialogHeader>
             <div className="space-y-4">
-                             <div className="space-y-2">
-                 <Label>Room Type</Label>
-                 <Select value={pricingForm.roomTypeId} onValueChange={(value) => setPricingForm({ ...pricingForm, roomTypeId: value })}>
-                   <SelectTrigger>
-                     <SelectValue placeholder="Select room type" />
-                   </SelectTrigger>
-                   <SelectContent>
-                     {roomTypes.map((type) => (
-                       <SelectItem key={type.id} value={type.id.toString()}>
-                         {type.name}
-                       </SelectItem>
-                     ))}
-                   </SelectContent>
-                 </Select>
-               </div>
+              <div className="space-y-2">
+                <Label>Room Type</Label>
+                <Select value={pricingForm.roomTypeId} onValueChange={(value) => setPricingForm({ ...pricingForm, roomTypeId: value })}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select room type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {roomTypes.map((type) => (
+                      <SelectItem key={type.id} value={type.id.toString()}>
+                        {type.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-2">
                   <Label>Base Price</Label>
@@ -1277,12 +1277,11 @@ export default function RoomBookingPage() {
                     </div>
                   </div>
                   <div className="flex flex-col items-end gap-1.5">
-                    <Badge 
-                      className={`px-3 py-1 font-semibold text-xs rounded-full ${
-                        selectedBooking.status === 'ACTIVE' 
-                          ? 'bg-emerald-100 text-emerald-800 border-emerald-200 hover:bg-emerald-100' 
+                    <Badge
+                      className={`px-3 py-1 font-semibold text-xs rounded-full ${selectedBooking.status === 'ACTIVE'
+                          ? 'bg-emerald-100 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
                           : 'bg-gray-100 text-gray-800 border-gray-200 hover:bg-gray-100'
-                      }`}
+                        }`}
                     >
                       {selectedBooking.status}
                     </Badge>
@@ -1444,8 +1443,8 @@ export default function RoomBookingPage() {
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-indigo-200">Advance Deposit Paid</span>
                     <span className="text-sm font-semibold">
-                      {Number(selectedBooking.advanceAmount) > 0 
-                        ? `${formatPrice(selectedBooking.advanceAmount)} [${selectedBooking.paymentMethod || 'CASH'}]` 
+                      {Number(selectedBooking.advanceAmount) > 0
+                        ? `${formatPrice(selectedBooking.advanceAmount)} [${selectedBooking.paymentMethod || 'CASH'}]`
                         : '₹0.00'}
                     </span>
                   </div>
@@ -1582,7 +1581,7 @@ export default function RoomBookingPage() {
 
                 <div className="space-y-2">
                   <h4 className="font-semibold text-sm text-gray-800 border-b pb-1">Bill Breakdown</h4>
-                  
+
                   <div className="space-y-1.5 text-sm">
                     {/* Room charge */}
                     <div className="flex justify-between text-gray-600">
@@ -1673,7 +1672,7 @@ export default function RoomBookingPage() {
                       ))}
                     </div>
                   </div>
-                  
+
                   <div className="space-y-2">
                     <Label className="text-sm font-semibold">Checkout Notes (Optional)</Label>
                     <Input

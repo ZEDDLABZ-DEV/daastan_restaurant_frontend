@@ -13,10 +13,10 @@ import { toast } from "sonner";
 
 export default function SettingsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  
+
   // Get current tab from URL params, default to "general"
   const currentTab = searchParams.get("tab") || "general";
-  
+
   // GST Settings state
   const [gstSettings, setGstSettings] = useState<GstSettings>({
     isGstApplicable: false,
@@ -27,16 +27,16 @@ export default function SettingsPage() {
   const [savingGst, setSavingGst] = useState(false);
 
   // Booking Prefix state
-  const [bookingPrefix, setBookingPrefix] = useState<string>("RB-");
+  const [bookingPrefix, setBookingPrefix] = useState<string>("DN-");
   const [savingPrefix, setSavingPrefix] = useState(false);
-  
+
   // Handle tab change and update URL
   const handleTabChange = (value: string) => {
     const newSearchParams = new URLSearchParams(searchParams);
     newSearchParams.set("tab", value);
     setSearchParams(newSearchParams);
   };
-  
+
   // Load GST and Prefix settings
   useEffect(() => {
     const loadSettings = async () => {
@@ -49,7 +49,7 @@ export default function SettingsPage() {
         try {
           const prefixSetting = await settingsApi.getSetting("roomBookingPrefix");
           if (prefixSetting && prefixSetting.value) {
-            setBookingPrefix(prefixSetting.value.prefix || "RB-");
+            setBookingPrefix(prefixSetting.value.prefix || "DN-");
           }
         } catch {
           console.log("No custom room booking prefix found, using default");
@@ -61,12 +61,12 @@ export default function SettingsPage() {
         setLoadingGst(false);
       }
     };
-    
+
     if (currentTab === 'pos') {
       loadSettings();
     }
   }, [currentTab]);
-  
+
   // Handle GST settings update
   const handleGstUpdate = async () => {
     try {
@@ -94,7 +94,7 @@ export default function SettingsPage() {
       setSavingPrefix(false);
     }
   };
-  
+
   // Handle GST toggle
   const handleGstToggle = (checked: boolean) => {
     const defaultPercentage = checked ? (parseFloat(gstPercentageInput) || 18) : 0;
@@ -106,7 +106,7 @@ export default function SettingsPage() {
       setGstPercentageInput(defaultPercentage.toString());
     }
   };
-  
+
   // Handle GST percentage change
   const handleGstPercentageChange = (value: string) => {
     setGstPercentageInput(value);
@@ -133,7 +133,7 @@ export default function SettingsPage() {
           <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
           <p className="text-muted-foreground">Manage your application settings and preferences.</p>
         </div>
-        
+
         <Tabs value={currentTab} onValueChange={handleTabChange} className="w-full">
           <TabsList className="mb-4">
             <TabsTrigger value="general">General Settings</TabsTrigger>
@@ -143,7 +143,7 @@ export default function SettingsPage() {
             <TabsTrigger value="appearance">Appearance</TabsTrigger>
             <TabsTrigger value="system">System</TabsTrigger>
           </TabsList>
-          
+
           <TabsContent value="general" className="space-y-4">
             <Card>
               <CardHeader>
@@ -174,12 +174,12 @@ export default function SettingsPage() {
                     <Input id="language" placeholder="Select language" />
                   </div>
                 </div>
-                
+
                 <div className="flex items-center space-x-2">
                   <Switch id="maintenance-mode" />
                   <Label htmlFor="maintenance-mode">Maintenance Mode</Label>
                 </div>
-                
+
                 <div className="flex items-center space-x-2">
                   <Switch id="auto-backup" />
                   <Label htmlFor="auto-backup">Automatic Backups</Label>
@@ -187,7 +187,7 @@ export default function SettingsPage() {
               </CardContent>
             </Card>
           </TabsContent>
-          
+
           <TabsContent value="pos" className="space-y-4">
             <Card>
               <CardHeader>
@@ -220,7 +220,7 @@ export default function SettingsPage() {
                           onCheckedChange={handleGstToggle}
                         />
                       </div>
-                      
+
                       {gstSettings.isGstApplicable && (
                         <div className="space-y-4">
                           <div className="space-y-2">
@@ -253,9 +253,9 @@ export default function SettingsPage() {
                         </div>
                       )}
                     </div>
-                    
+
                     <div className="pt-4 border-t">
-                      <Button 
+                      <Button
                         onClick={handleGstUpdate}
                         disabled={savingGst}
                       >
@@ -291,7 +291,7 @@ export default function SettingsPage() {
                           id="booking-prefix"
                           value={bookingPrefix}
                           onChange={(e) => setBookingPrefix(e.target.value)}
-                          placeholder="e.g. RB-"
+                          placeholder="e.g. DN-"
                         />
                         <p className="text-xs text-muted-foreground">
                           This prefix will be prepended to room booking ID numbers (e.g. "{bookingPrefix}00001")
@@ -300,12 +300,12 @@ export default function SettingsPage() {
 
                       <div className="p-4 bg-gray-50 border border-gray-100 rounded-xl space-y-1">
                         <span className="text-xs text-muted-foreground uppercase tracking-wider block font-bold">Example Serial Number</span>
-                        <span className="text-lg font-bold text-indigo-900">{bookingPrefix || 'RB-'}00042</span>
+                        <span className="text-lg font-bold text-indigo-900">{bookingPrefix || 'DN-'}00042</span>
                       </div>
                     </div>
 
                     <div className="pt-4 border-t">
-                      <Button 
+                      <Button
                         onClick={handlePrefixUpdate}
                         disabled={savingPrefix}
                       >
@@ -317,7 +317,7 @@ export default function SettingsPage() {
               </CardContent>
             </Card>
           </TabsContent>
-          
+
           <TabsContent value="notifications" className="space-y-4">
             <Card>
               <CardHeader>
@@ -338,7 +338,7 @@ export default function SettingsPage() {
                     </div>
                     <Switch />
                   </div>
-                  
+
                   <div className="flex items-center justify-between">
                     <div>
                       <Label>Low Stock Alerts</Label>
@@ -346,7 +346,7 @@ export default function SettingsPage() {
                     </div>
                     <Switch />
                   </div>
-                  
+
                   <div className="flex items-center justify-between">
                     <div>
                       <Label>System Updates</Label>
@@ -354,7 +354,7 @@ export default function SettingsPage() {
                     </div>
                     <Switch />
                   </div>
-                  
+
                   <div className="flex items-center justify-between">
                     <div>
                       <Label>Email Notifications</Label>
@@ -366,7 +366,7 @@ export default function SettingsPage() {
               </CardContent>
             </Card>
           </TabsContent>
-          
+
           <TabsContent value="security" className="space-y-4">
             <Card>
               <CardHeader>
@@ -387,7 +387,7 @@ export default function SettingsPage() {
                     </div>
                     <Switch />
                   </div>
-                  
+
                   <div className="flex items-center justify-between">
                     <div>
                       <Label>Session Timeout</Label>
@@ -395,12 +395,12 @@ export default function SettingsPage() {
                     </div>
                     <Switch />
                   </div>
-                  
+
                   <div className="space-y-2">
                     <Label htmlFor="session-timeout">Session Timeout (minutes)</Label>
                     <Input id="session-timeout" type="number" placeholder="30" />
                   </div>
-                  
+
                   <div className="flex items-center justify-between">
                     <div>
                       <Label>Audit Logging</Label>
@@ -412,7 +412,7 @@ export default function SettingsPage() {
               </CardContent>
             </Card>
           </TabsContent>
-          
+
           <TabsContent value="appearance" className="space-y-4">
             <Card>
               <CardHeader>
@@ -434,7 +434,7 @@ export default function SettingsPage() {
                       <Button variant="outline" size="sm">System</Button>
                     </div>
                   </div>
-                  
+
                   <div className="space-y-2">
                     <Label>Color Scheme</Label>
                     <div className="flex gap-2">
@@ -444,7 +444,7 @@ export default function SettingsPage() {
                       <Button variant="outline" size="sm">Purple</Button>
                     </div>
                   </div>
-                  
+
                   <div className="flex items-center justify-between">
                     <div>
                       <Label>Compact Mode</Label>
@@ -456,7 +456,7 @@ export default function SettingsPage() {
               </CardContent>
             </Card>
           </TabsContent>
-          
+
           <TabsContent value="system" className="space-y-4">
             <Card>
               <CardHeader>
@@ -475,13 +475,13 @@ export default function SettingsPage() {
                     <p className="text-sm text-muted-foreground">Create a backup of your database</p>
                     <Button variant="outline" size="sm">Create Backup</Button>
                   </div>
-                  
+
                   <div className="space-y-2">
                     <Label>Cache Management</Label>
                     <p className="text-sm text-muted-foreground">Clear application cache</p>
                     <Button variant="outline" size="sm">Clear Cache</Button>
                   </div>
-                  
+
                   <div className="space-y-2">
                     <Label>System Information</Label>
                     <div className="text-sm space-y-1">
