@@ -453,6 +453,33 @@ export default function RoomBookingPage() {
     setViewBookingDialogOpen(true);
   };
 
+  const handleRoomCardClick = (room: Room) => {
+    if (room.status === 'AVAILABLE') {
+      resetBookingForm();
+      setRoomSelections([
+        {
+          id: Date.now().toString(),
+          roomTypeId: room.type?.id?.toString() || '',
+          roomId: room.id.toString(),
+          occupancy: 1,
+          guestDetails: [],
+          hasExtraBedding: false,
+          extraBeddingCount: 0,
+          mealsIncluded: false,
+          includedMeals: []
+        }
+      ]);
+      setBookingDialogOpen(true);
+    } else {
+      const activeBooking = bookings.find(b => b.roomId === room.id && b.status === 'ACTIVE');
+      if (activeBooking) {
+        openViewBooking(activeBooking);
+      } else {
+        toast.info(`Room is ${room.status.toLowerCase()}, but no active booking details found.`);
+      }
+    }
+  };
+
   const getFilteredRooms = (roomTypeId: string, currentSelectionId: string) => rooms.filter(room => {
     if (!room || !room.type || !room.type.id) return false;
     if (roomTypeId && room.type.id !== parseInt(roomTypeId)) return false;
@@ -582,7 +609,11 @@ export default function RoomBookingPage() {
           <TabsContent value="rooms" className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {rooms.map((room) => (
-                <Card key={room.id}>
+                <Card 
+                  key={room.id}
+                  className="cursor-pointer hover:shadow-md transition-all duration-250 border hover:border-indigo-200 active:scale-[0.98]"
+                  onClick={() => handleRoomCardClick(room)}
+                >
                   <CardHeader>
                     <div className="flex justify-between items-start">
                       <div>
