@@ -22,6 +22,7 @@ export default function SettingsPage() {
     isGstApplicable: false,
     gstPercentage: 0
   });
+  const [gstPercentageInput, setGstPercentageInput] = useState<string>("");
   const [loadingGst, setLoadingGst] = useState(false);
   const [savingGst, setSavingGst] = useState(false);
   
@@ -39,6 +40,7 @@ export default function SettingsPage() {
         setLoadingGst(true);
         const settings = await settingsApi.getGstSettings();
         setGstSettings(settings);
+        setGstPercentageInput(settings.gstPercentage.toString());
       } catch (error) {
         console.error('Error loading GST settings:', error);
         toast.error('Failed to load GST settings');
@@ -68,20 +70,32 @@ export default function SettingsPage() {
   
   // Handle GST toggle
   const handleGstToggle = (checked: boolean) => {
+    const defaultPercentage = checked ? (parseFloat(gstPercentageInput) || 18) : 0;
     setGstSettings({
       isGstApplicable: checked,
-      gstPercentage: checked ? gstSettings.gstPercentage : 0
+      gstPercentage: defaultPercentage
     });
+    if (checked) {
+      setGstPercentageInput(defaultPercentage.toString());
+    }
   };
   
   // Handle GST percentage change
   const handleGstPercentageChange = (value: string) => {
+    setGstPercentageInput(value);
+    if (value === "") {
+      setGstSettings(prev => ({
+        ...prev,
+        gstPercentage: 0
+      }));
+      return;
+    }
     const numValue = parseFloat(value);
     if (!isNaN(numValue) && numValue >= 0 && numValue <= 100) {
-      setGstSettings({
-        ...gstSettings,
+      setGstSettings(prev => ({
+        ...prev,
         gstPercentage: numValue
-      });
+      }));
     }
   };
 
@@ -96,7 +110,7 @@ export default function SettingsPage() {
         <Tabs value={currentTab} onValueChange={handleTabChange} className="w-full">
           <TabsList className="mb-4">
             <TabsTrigger value="general">General Settings</TabsTrigger>
-            <TabsTrigger value="pos">POS Settings</TabsTrigger>
+            <TabsTrigger value="pos">GST & POS Settings</TabsTrigger>
             <TabsTrigger value="notifications">Notifications</TabsTrigger>
             <TabsTrigger value="security">Security</TabsTrigger>
             <TabsTrigger value="appearance">Appearance</TabsTrigger>
@@ -152,10 +166,10 @@ export default function SettingsPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Receipt className="h-5 w-5" />
-                  POS Settings
+                  GST & POS Settings
                 </CardTitle>
                 <CardDescription>
-                  Configure Point of Sale system settings including GST.
+                  Configure global GST configuration and Point of Sale settings.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -170,7 +184,7 @@ export default function SettingsPage() {
                         <div className="space-y-0.5">
                           <Label htmlFor="gst-applicable">GST Applicable</Label>
                           <p className="text-sm text-muted-foreground">
-                            Enable or disable GST for all POS transactions
+                            Enable or disable GST globally (applies to Room Bookings and Restaurant POS)
                           </p>
                         </div>
                         <Switch
@@ -181,21 +195,34 @@ export default function SettingsPage() {
                       </div>
                       
                       {gstSettings.isGstApplicable && (
-                        <div className="space-y-2">
-                          <Label htmlFor="gst-percentage">GST Percentage (%)</Label>
-                          <Input
-                            id="gst-percentage"
-                            type="number"
-                            min="0"
-                            max="100"
-                            step="0.01"
-                            value={gstSettings.gstPercentage}
-                            onChange={(e) => handleGstPercentageChange(e.target.value)}
-                            placeholder="Enter GST percentage"
-                          />
-                          <p className="text-xs text-muted-foreground">
-                            Enter the GST percentage (0-100) that will be applied to all orders
-                          </p>
+                        <div className="space-y-4">
+                          <div className="space-y-2">
+                            <Label htmlFor="gst-percentage">Total GST Percentage (%)</Label>
+                            <Input
+                              id="gst-percentage"
+                              type="number"
+                              min="0"
+                              max="100"
+                              step="0.01"
+                              value={gstPercentageInput}
+                              onChange={(e) => handleGstPercentageChange(e.target.value)}
+                              placeholder="Enter GST percentage"
+                            />
+                            <p className="text-xs text-muted-foreground">
+                              Enter the total GST percentage (0-100) that will be configured globally
+                            </p>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-indigo-50 border border-indigo-100 rounded-xl">
+                            <div>
+                              <span className="text-xs text-indigo-750 uppercase tracking-wider block font-bold">CGST (9% split)</span>
+                              <span className="text-lg font-bold text-indigo-950">{(gstSettings.gstPercentage / 2).toFixed(2)}%</span>
+                            </div>
+                            <div>
+                              <span className="text-xs text-indigo-750 uppercase tracking-wider block font-bold">SGST (9% split)</span>
+                              <span className="text-lg font-bold text-indigo-950">{(gstSettings.gstPercentage / 2).toFixed(2)}%</span>
+                            </div>
+                          </div>
                         </div>
                       )}
                     </div>
@@ -203,7 +230,7 @@ export default function SettingsPage() {
                     <div className="pt-4 border-t">
                       <Button 
                         onClick={handleGstUpdate}
-                        disabled={savingGst || (gstSettings.isGstApplicable && gstSettings.gstPercentage <= 0)}
+                        disabled={savingGst}
                       >
                         {savingGst ? 'Saving...' : 'Save GST Settings'}
                       </Button>
