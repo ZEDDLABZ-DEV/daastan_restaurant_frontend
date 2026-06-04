@@ -25,7 +25,7 @@ import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
 import { Checkbox } from '../../components/ui/checkbox';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
@@ -526,7 +526,10 @@ export default function RoomBookingPage() {
               <Plus className="h-4 w-4 mr-2" />
               Add Pricing
             </Button>
-            <Button onClick={() => setActiveTab('new-booking')}>
+            <Button onClick={() => {
+              resetBookingForm();
+              setBookingDialogOpen(true);
+            }}>
               <Plus className="h-4 w-4 mr-2" />
               New Booking
             </Button>
@@ -539,7 +542,6 @@ export default function RoomBookingPage() {
             <TabsTrigger value="active-bookings">Active bookings</TabsTrigger>
             <TabsTrigger value="upcoming-bookings">Upcoming bookings</TabsTrigger>
             <TabsTrigger value="food-ordering">Food ordering</TabsTrigger>
-            <TabsTrigger value="new-booking">New booking</TabsTrigger>
           </TabsList>
 
           <TabsContent value="rooms" className="space-y-4">
@@ -814,339 +816,347 @@ export default function RoomBookingPage() {
               )}
             </div>
           </TabsContent>
+        </Tabs>
 
-          <TabsContent value="new-booking" className="space-y-4">
-            <Card className="max-w-3xl mx-auto">
-              <CardHeader>
-                <CardTitle>Create New Room Booking</CardTitle>
-                <CardDescription>Enter details to book rooms and log advance payments.</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                {/* Customer Details */}
-                <div className="space-y-4">
-                  <Tabs value={bookingForm.bookingType} onValueChange={(value) => setBookingForm({ ...bookingForm, bookingType: value as 'INDIVIDUAL' | 'CORPORATE' })}>
-                    <TabsList>
-                      <TabsTrigger value="INDIVIDUAL">Individual</TabsTrigger>
-                      <TabsTrigger value="CORPORATE">Corporate</TabsTrigger>
-                    </TabsList>
-                    <TabsContent value="INDIVIDUAL" className="space-y-4 mt-4">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <Label>Customer Name</Label>
-                          <Input
-                            value={bookingForm.customerName}
-                            onChange={(e) => setBookingForm({ ...bookingForm, customerName: e.target.value })}
-                            placeholder="Enter customer name"
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <Label>Phone Number</Label>
-                          <Input
-                            value={bookingForm.customerPhone}
-                            onChange={(e) => setBookingForm({ ...bookingForm, customerPhone: e.target.value })}
-                            placeholder="Enter phone number"
-                          />
-                        </div>
-                      </div>
+        {/* New Booking Dialog */}
+        <Dialog open={bookingDialogOpen} onOpenChange={setBookingDialogOpen}>
+          <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="text-xl font-bold flex items-center gap-2">
+                <Plus className="h-5 w-5 text-indigo-600" />
+                Create New Room Booking
+              </DialogTitle>
+              <DialogDescription>
+                Enter details to book rooms and log advance payments.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-6 pr-2">
+              {/* Customer Details */}
+              <div className="space-y-4">
+                <Tabs value={bookingForm.bookingType} onValueChange={(value) => setBookingForm({ ...bookingForm, bookingType: value as 'INDIVIDUAL' | 'CORPORATE' })}>
+                  <TabsList>
+                    <TabsTrigger value="INDIVIDUAL">Individual</TabsTrigger>
+                    <TabsTrigger value="CORPORATE">Corporate</TabsTrigger>
+                  </TabsList>
+                  <TabsContent value="INDIVIDUAL" className="space-y-4 mt-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="space-y-2">
-                        <Label>Email (Optional)</Label>
+                        <Label>Customer Name</Label>
                         <Input
-                          value={bookingForm.customerEmail}
-                          onChange={(e) => setBookingForm({ ...bookingForm, customerEmail: e.target.value })}
-                          placeholder="Enter email address"
+                          value={bookingForm.customerName}
+                          onChange={(e) => setBookingForm({ ...bookingForm, customerName: e.target.value })}
+                          placeholder="Enter customer name"
                         />
                       </div>
-                    </TabsContent>
-                    <TabsContent value="CORPORATE" className="space-y-4 mt-4">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <Label>Company Name</Label>
-                          <Input
-                            value={bookingForm.companyName}
-                            onChange={(e) => setBookingForm({ ...bookingForm, companyName: e.target.value })}
-                            placeholder="Enter company name"
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <Label>Company GST</Label>
-                          <Input
-                            value={bookingForm.companyGST}
-                            onChange={(e) => setBookingForm({ ...bookingForm, companyGST: e.target.value })}
-                            placeholder="Enter GST number"
-                          />
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <Label>Contact Person</Label>
-                          <Input
-                            value={bookingForm.customerName}
-                            onChange={(e) => setBookingForm({ ...bookingForm, customerName: e.target.value })}
-                            placeholder="Enter contact person name"
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <Label>Phone Number</Label>
-                          <Input
-                            value={bookingForm.customerPhone}
-                            onChange={(e) => setBookingForm({ ...bookingForm, customerPhone: e.target.value })}
-                            placeholder="Enter phone number"
-                          />
-                        </div>
-                      </div>
                       <div className="space-y-2">
-                        <Label>Company Number</Label>
+                        <Label>Phone Number</Label>
                         <Input
-                          value={bookingForm.companyNumber}
-                          onChange={(e) => setBookingForm({ ...bookingForm, companyNumber: e.target.value })}
-                          placeholder="Enter company number"
+                          value={bookingForm.customerPhone}
+                          onChange={(e) => setBookingForm({ ...bookingForm, customerPhone: e.target.value })}
+                          placeholder="Enter phone number"
                         />
                       </div>
-                    </TabsContent>
-                  </Tabs>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Email (Optional)</Label>
+                      <Input
+                        value={bookingForm.customerEmail}
+                        onChange={(e) => setBookingForm({ ...bookingForm, customerEmail: e.target.value })}
+                        placeholder="Enter email address"
+                      />
+                    </div>
+                  </TabsContent>
+                  <TabsContent value="CORPORATE" className="space-y-4 mt-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label>Company Name</Label>
+                        <Input
+                          value={bookingForm.companyName}
+                          onChange={(e) => setBookingForm({ ...bookingForm, companyName: e.target.value })}
+                          placeholder="Enter company name"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Company GST</Label>
+                        <Input
+                          value={bookingForm.companyGST}
+                          onChange={(e) => setBookingForm({ ...bookingForm, companyGST: e.target.value })}
+                          placeholder="Enter GST number"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label>Contact Person</Label>
+                        <Input
+                          value={bookingForm.customerName}
+                          onChange={(e) => setBookingForm({ ...bookingForm, customerName: e.target.value })}
+                          placeholder="Enter contact person name"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Phone Number</Label>
+                        <Input
+                          value={bookingForm.customerPhone}
+                          onChange={(e) => setBookingForm({ ...bookingForm, customerPhone: e.target.value })}
+                          placeholder="Enter phone number"
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Company Number</Label>
+                      <Input
+                        value={bookingForm.companyNumber}
+                        onChange={(e) => setBookingForm({ ...bookingForm, companyNumber: e.target.value })}
+                        placeholder="Enter company number"
+                      />
+                    </div>
+                  </TabsContent>
+                </Tabs>
 
+                <div className="space-y-2">
+                  <Label>Notes (Optional)</Label>
+                  <Input
+                    value={bookingForm.notes}
+                    onChange={(e) => setBookingForm({ ...bookingForm, notes: e.target.value })}
+                    placeholder="Any special requirements for the whole booking"
+                  />
+                </div>
+              </div>
+
+              {/* Room Selections */}
+              <div className="space-y-4 border-t pt-4">
+                <div className="flex justify-between items-center">
+                  <h3 className="font-semibold text-lg">Rooms</h3>
+                  <Button type="button" variant="outline" size="sm" onClick={addRoomSelection}>
+                    <Plus className="h-4 w-4 mr-2" /> Add Room
+                  </Button>
+                </div>
+                
+                {roomSelections.map((selection, index) => {
+                  const filteredRoomsForType = getFilteredRooms(selection.roomTypeId, selection.id);
+                  return (
+                    <Card key={selection.id} className="p-4 relative border border-gray-100 bg-gray-50/50">
+                      {roomSelections.length > 1 && (
+                        <Button 
+                          type="button" 
+                          variant="ghost" 
+                          size="icon" 
+                          className="absolute top-2 right-2 text-red-500 hover:text-red-700 hover:bg-red-50"
+                          onClick={() => removeRoomSelection(selection.id)}
+                        >
+                          <XCircle className="h-5 w-5" />
+                        </Button>
+                      )}
+                      <div className="space-y-4 pt-2">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                          <div className="space-y-2">
+                            <Label>Room Type</Label>
+                            <Select value={selection.roomTypeId} onValueChange={(val) => updateRoomSelection(selection.id, 'roomTypeId', val)}>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select type" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {roomTypes.map((type) => (
+                                  <SelectItem key={type.id} value={type.id.toString()}>
+                                    {type.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="space-y-2">
+                            <Label>Room</Label>
+                            <Select value={selection.roomId} onValueChange={(val) => updateRoomSelection(selection.id, 'roomId', val)}>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Select room" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {filteredRoomsForType.length === 0 ? (
+                                  <SelectItem value="none" disabled>No rooms available</SelectItem>
+                                ) : (
+                                  filteredRoomsForType.map((room) => (
+                                    <SelectItem key={room.id} value={room.id.toString()}>
+                                      Room {room.roomNumber} ({room.status})
+                                    </SelectItem>
+                                  ))
+                                )}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="space-y-2">
+                            <Label>Occupancy (People)</Label>
+                            <Input
+                              type="number"
+                              min="1"
+                              value={selection.occupancy}
+                              onChange={(e) => updateRoomSelection(selection.id, 'occupancy', parseInt(e.target.value) || 1)}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </Card>
+                  );
+                })}
+              </div>
+
+              {/* Booking Dates */}
+              <div className="space-y-4 border-t pt-4">
+                <h3 className="font-semibold text-lg flex items-center gap-2">
+                  <Calendar className="h-5 w-5 text-indigo-600" />
+                  Booking Dates
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label>Notes (Optional)</Label>
+                    <Label>Check-in Date & Time</Label>
                     <Input
-                      value={bookingForm.notes}
-                      onChange={(e) => setBookingForm({ ...bookingForm, notes: e.target.value })}
-                      placeholder="Any special requirements for the whole booking"
+                      type="datetime-local"
+                      value={bookingForm.checkInTime}
+                      onChange={(e) => setBookingForm({ ...bookingForm, checkInTime: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Check-out Date & Time</Label>
+                    <Input
+                      type="datetime-local"
+                      value={bookingForm.checkOutTime}
+                      onChange={(e) => setBookingForm({ ...bookingForm, checkOutTime: e.target.value })}
                     />
                   </div>
                 </div>
+              </div>
 
-                {/* Room Selections */}
-                <div className="space-y-4 border-t pt-4">
-                  <div className="flex justify-between items-center">
-                    <h3 className="font-semibold text-lg">Rooms</h3>
-                    <Button type="button" variant="outline" size="sm" onClick={addRoomSelection}>
-                      <Plus className="h-4 w-4 mr-2" /> Add Room
-                    </Button>
-                  </div>
-                  
-                  {roomSelections.map((selection, index) => {
-                    const filteredRoomsForType = getFilteredRooms(selection.roomTypeId, selection.id);
-                    return (
-                      <Card key={selection.id} className="p-4 relative border border-gray-100 bg-gray-50/50">
-                        {roomSelections.length > 1 && (
-                          <Button 
-                            type="button" 
-                            variant="ghost" 
-                            size="icon" 
-                            className="absolute top-2 right-2 text-red-500 hover:text-red-700 hover:bg-red-50"
-                            onClick={() => removeRoomSelection(selection.id)}
-                          >
-                            <XCircle className="h-5 w-5" />
-                          </Button>
-                        )}
-                        <div className="space-y-4 pt-2">
-                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <div className="space-y-2">
-                              <Label>Room Type</Label>
-                              <Select value={selection.roomTypeId} onValueChange={(val) => updateRoomSelection(selection.id, 'roomTypeId', val)}>
-                                <SelectTrigger>
-                                  <SelectValue placeholder="Select type" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {roomTypes.map((type) => (
-                                    <SelectItem key={type.id} value={type.id.toString()}>
-                                      {type.name}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            </div>
-                            <div className="space-y-2">
-                              <Label>Room</Label>
-                              <Select value={selection.roomId} onValueChange={(val) => updateRoomSelection(selection.id, 'roomId', val)}>
-                                <SelectTrigger>
-                                  <SelectValue placeholder="Select room" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {filteredRoomsForType.length === 0 ? (
-                                    <SelectItem value="none" disabled>No rooms available</SelectItem>
-                                  ) : (
-                                    filteredRoomsForType.map((room) => (
-                                      <SelectItem key={room.id} value={room.id.toString()}>
-                                        Room {room.roomNumber} ({room.status})
-                                      </SelectItem>
-                                    ))
-                                  )}
-                                </SelectContent>
-                              </Select>
-                            </div>
-                            <div className="space-y-2">
-                              <Label>Occupancy (People)</Label>
-                              <Input
-                                type="number"
-                                min="1"
-                                value={selection.occupancy}
-                                onChange={(e) => updateRoomSelection(selection.id, 'occupancy', parseInt(e.target.value) || 1)}
-                              />
-                            </div>
-                          </div>
-                        </div>
-                      </Card>
-                    );
-                  })}
-                </div>
-
-                {/* Booking Dates */}
-                <div className="space-y-4 border-t pt-4">
-                  <h3 className="font-semibold text-lg flex items-center gap-2">
-                    <Calendar className="h-5 w-5 text-indigo-600" />
-                    Booking Dates
-                  </h3>
+              {/* Pricing & GST Configuration */}
+              <div className="space-y-4 border-t pt-4">
+                <h3 className="font-semibold text-lg flex items-center gap-2">
+                  <CreditCard className="h-5 w-5 text-indigo-600" />
+                  Pricing & GST Configuration
+                </h3>
+                
+                <div className="bg-gray-50 p-4 rounded-lg space-y-4 border border-gray-100">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label>Check-in Date & Time</Label>
-                      <Input
-                        type="datetime-local"
-                        value={bookingForm.checkInTime}
-                        onChange={(e) => setBookingForm({ ...bookingForm, checkInTime: e.target.value })}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label>Check-out Date & Time</Label>
-                      <Input
-                        type="datetime-local"
-                        value={bookingForm.checkOutTime}
-                        onChange={(e) => setBookingForm({ ...bookingForm, checkOutTime: e.target.value })}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Pricing & GST Configuration */}
-                <div className="space-y-4 border-t pt-4">
-                  <h3 className="font-semibold text-lg flex items-center gap-2">
-                    <CreditCard className="h-5 w-5 text-indigo-600" />
-                    Pricing & GST Configuration
-                  </h3>
-                  
-                  <div className="bg-gray-50 p-4 rounded-lg space-y-4 border border-gray-100">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="space-y-1">
-                        <Label className="text-xs text-muted-foreground">Standard Base Price</Label>
-                        <div className="text-lg font-bold text-gray-800">
-                          {roomSelections[0]?.roomTypeId ? (
-                            `₹${getSelectedRoomPricing(roomSelections[0].roomTypeId)}`
-                          ) : (
-                            "Select a Room Type first"
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label>Custom Price (Optional)</Label>
-                        <Input
-                          type="number"
-                          placeholder="Modify base price..."
-                          value={bookingForm.customPrice}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setBookingForm({ 
-                              ...bookingForm, 
-                              customPrice: val,
-                              authorizedBy: '' 
-                            });
-                            setFingerprintSuccess(false);
-                          }}
-                        />
-                      </div>
-                    </div>
-
-                    {bookingForm.customPrice && 
-                     parseFloat(bookingForm.customPrice) !== getSelectedRoomPricing(roomSelections[0]?.roomTypeId) && (
-                      <div className="p-3 bg-amber-50 rounded-md border border-amber-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
-                        <div className="flex items-center gap-2 text-amber-800 text-sm">
-                          <AlertCircle className="h-5 w-5 shrink-0" />
-                          <div>
-                            <p className="font-semibold">Price Modification Detected</p>
-                            <p className="text-xs">Fingerprint authorization required to track responsible employee.</p>
-                          </div>
-                        </div>
-                        
-                        {!bookingForm.authorizedBy ? (
-                          <Button 
-                            type="button" 
-                            variant="outline"
-                            size="sm"
-                            onClick={handleScanFingerprint}
-                            className="border-amber-500 text-amber-700 hover:bg-amber-100 flex items-center gap-2"
-                          >
-                            <Fingerprint className="h-4 w-4" />
-                            Scan Fingerprint
-                          </Button>
+                    <div className="space-y-1">
+                      <Label className="text-xs text-muted-foreground">Standard Base Price</Label>
+                      <div className="text-lg font-bold text-gray-800">
+                        {roomSelections[0]?.roomTypeId ? (
+                          `₹${getSelectedRoomPricing(roomSelections[0].roomTypeId)}`
                         ) : (
-                          <div className="flex items-center gap-1.5 text-green-700 text-sm font-semibold bg-green-50 px-3 py-1.5 rounded-md border border-green-200">
-                            <Check className="h-4 w-4" />
-                            Authorized: {bookingForm.authorizedBy}
-                          </div>
+                          "Select a Room Type first"
                         )}
                       </div>
-                    )}
-
-                    <div className="flex items-center justify-between border-t pt-3">
-                      <div>
-                        <Label className="font-medium text-sm">Include GST (18%)</Label>
-                        <p className="text-xs text-muted-foreground">Toggle to apply CGST (9%) and SGST (9%) to the room bill</p>
-                      </div>
-                      <Checkbox
-                        checked={bookingForm.isGstApplicable}
-                        onCheckedChange={(checked) => setBookingForm({ ...bookingForm, isGstApplicable: !!checked })}
-                      />
                     </div>
-                  </div>
-                </div>
 
-                {/* Advance Payment Section */}
-                <div className="space-y-4 border-t pt-4">
-                  <h3 className="font-semibold text-lg flex items-center gap-2">
-                    <Receipt className="h-5 w-5 text-indigo-600" />
-                    Advance Payment
-                  </h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-gray-50 p-4 rounded-lg border border-gray-100">
                     <div className="space-y-2">
-                      <Label>Advance Paid (Optional)</Label>
+                      <Label>Custom Price (Optional)</Label>
                       <Input
                         type="number"
-                        placeholder="e.g. 1000"
-                        value={bookingForm.advanceAmount}
-                        onChange={(e) => setBookingForm({ ...bookingForm, advanceAmount: e.target.value })}
+                        placeholder="Modify base price..."
+                        value={bookingForm.customPrice}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setBookingForm({ 
+                            ...bookingForm, 
+                            customPrice: val,
+                            authorizedBy: '' 
+                          });
+                          setFingerprintSuccess(false);
+                        }}
                       />
                     </div>
-                    <div className="space-y-2">
-                      <Label>Payment Method</Label>
-                      <div className="flex gap-2">
-                        {['CASH', 'CARD', 'UPI'].map((method) => (
-                          <Button
-                            key={method}
-                            type="button"
-                            variant={bookingForm.paymentMethod === method ? 'default' : 'outline'}
-                            className="flex-1"
-                            onClick={() => setBookingForm({ ...bookingForm, paymentMethod: method })}
-                          >
-                            {method}
-                          </Button>
-                        ))}
+                  </div>
+
+                  {bookingForm.customPrice && 
+                   parseFloat(bookingForm.customPrice) !== getSelectedRoomPricing(roomSelections[0]?.roomTypeId) && (
+                    <div className="p-3 bg-amber-50 rounded-md border border-amber-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                      <div className="flex items-center gap-2 text-amber-800 text-sm">
+                        <AlertCircle className="h-5 w-5 shrink-0" />
+                        <div>
+                          <p className="font-semibold">Price Modification Detected</p>
+                          <p className="text-xs">Fingerprint authorization required to track responsible employee.</p>
+                        </div>
                       </div>
+                      
+                      {!bookingForm.authorizedBy ? (
+                        <Button 
+                          type="button" 
+                          variant="outline"
+                          size="sm"
+                          onClick={handleScanFingerprint}
+                          className="border-amber-500 text-amber-700 hover:bg-amber-100 flex items-center gap-2"
+                        >
+                          <Fingerprint className="h-4 w-4" />
+                          Scan Fingerprint
+                        </Button>
+                      ) : (
+                        <div className="flex items-center gap-1.5 text-green-700 text-sm font-semibold bg-green-50 px-3 py-1.5 rounded-md border border-green-200">
+                          <Check className="h-4 w-4" />
+                          Authorized: {bookingForm.authorizedBy}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between border-t pt-3">
+                    <div>
+                      <Label className="font-medium text-sm">Include GST (18%)</Label>
+                      <p className="text-xs text-muted-foreground">Toggle to apply CGST (9%) and SGST (9%) to the room bill</p>
+                    </div>
+                    <Checkbox
+                      checked={bookingForm.isGstApplicable}
+                      onCheckedChange={(checked) => setBookingForm({ ...bookingForm, isGstApplicable: !!checked })}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Advance Payment Section */}
+              <div className="space-y-4 border-t pt-4">
+                <h3 className="font-semibold text-lg flex items-center gap-2">
+                  <Receipt className="h-5 w-5 text-indigo-600" />
+                  Advance Payment
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-gray-50 p-4 rounded-lg border border-gray-100">
+                  <div className="space-y-2">
+                    <Label>Advance Paid (Optional)</Label>
+                    <Input
+                      type="number"
+                      placeholder="e.g. 1000"
+                      value={bookingForm.advanceAmount}
+                      onChange={(e) => setBookingForm({ ...bookingForm, advanceAmount: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Payment Method</Label>
+                    <div className="flex gap-2">
+                      {['CASH', 'CARD', 'UPI'].map((method) => (
+                        <Button
+                          key={method}
+                          type="button"
+                          variant={bookingForm.paymentMethod === method ? 'default' : 'outline'}
+                          className="flex-1"
+                          onClick={() => setBookingForm({ ...bookingForm, paymentMethod: method })}
+                        >
+                          {method}
+                        </Button>
+                      ))}
                     </div>
                   </div>
                 </div>
-              </CardContent>
-              <CardContent className="flex justify-end gap-2 border-t pt-4">
-                <Button 
-                  onClick={handleCreateBooking}
-                  className="w-full md:w-auto animate-shimmer"
-                  disabled={!!(bookingForm.customPrice && parseFloat(bookingForm.customPrice) !== getSelectedRoomPricing(roomSelections[0]?.roomTypeId) && !bookingForm.authorizedBy)}
-                >
-                  Create Booking
-                </Button>
-              </CardContent>
-            </Card>
-          </TabsContent>
-        </Tabs>
+              </div>
+            </div>
+            <DialogFooter className="mt-6 border-t pt-4 flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setBookingDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button 
+                onClick={handleCreateBooking}
+                disabled={!!(bookingForm.customPrice && parseFloat(bookingForm.customPrice) !== getSelectedRoomPricing(roomSelections[0]?.roomTypeId) && !bookingForm.authorizedBy)}
+              >
+                Create Booking
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         {/* Pricing Dialog */}
         <Dialog open={pricingDialogOpen} onOpenChange={setPricingDialogOpen}>
