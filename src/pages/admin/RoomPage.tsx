@@ -460,13 +460,6 @@ export default function RoomPage() {
             <p className="text-muted-foreground">Manage hotel rooms, types, and checklists</p>
           </div>
           <div className="flex gap-2">
-            <Button 
-              variant="outline" 
-              onClick={() => navigate("/admin/day-closing")}
-            >
-              <Receipt className="mr-2 h-4 w-4" />
-              Day Closing
-            </Button>
             <Button onClick={fetchData} disabled={loading} variant="outline" className="flex items-center gap-2">
               <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
               Refresh

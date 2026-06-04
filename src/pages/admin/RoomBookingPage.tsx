@@ -20,6 +20,7 @@ import {
   Coffee
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { AdminLayout } from '../../components/layout/AdminLayout';
 import { generateRoomBookingReceipt } from '../../components/pos/ReceiptGenerator';
@@ -104,6 +105,7 @@ interface RoomBooking {
 }
 
 export default function RoomBookingPage() {
+  const navigate = useNavigate();
   const [rooms, setRooms] = useState<Room[]>([]);
   const [roomTypes, setRoomTypes] = useState<RoomType[]>([]);
   const [roomPricing, setRoomPricing] = useState<RoomPricing[]>([]);
@@ -580,6 +582,13 @@ export default function RoomBookingPage() {
             </p>
           </div>
           <div className="flex gap-2">
+            <Button 
+              variant="outline" 
+              onClick={() => navigate("/admin/day-closing")}
+            >
+              <Receipt className="mr-2 h-4 w-4" />
+              Day Closing
+            </Button>
             <Button onClick={() => setPricingDialogOpen(true)}>
               <Plus className="h-4 w-4 mr-2" />
               Add Pricing
