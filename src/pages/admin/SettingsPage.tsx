@@ -25,6 +25,10 @@ export default function SettingsPage() {
   const [gstPercentageInput, setGstPercentageInput] = useState<string>("");
   const [loadingGst, setLoadingGst] = useState(false);
   const [savingGst, setSavingGst] = useState(false);
+
+  // Booking Prefix state
+  const [bookingPrefix, setBookingPrefix] = useState<string>("RB-");
+  const [savingPrefix, setSavingPrefix] = useState(false);
   
   // Handle tab change and update URL
   const handleTabChange = (value: string) => {
@@ -33,14 +37,23 @@ export default function SettingsPage() {
     setSearchParams(newSearchParams);
   };
   
-  // Load GST settings
+  // Load GST and Prefix settings
   useEffect(() => {
-    const loadGstSettings = async () => {
+    const loadSettings = async () => {
       try {
         setLoadingGst(true);
         const settings = await settingsApi.getGstSettings();
         setGstSettings(settings);
         setGstPercentageInput(settings.gstPercentage.toString());
+
+        try {
+          const prefixSetting = await settingsApi.getSetting("roomBookingPrefix");
+          if (prefixSetting && prefixSetting.value) {
+            setBookingPrefix(prefixSetting.value.prefix || "RB-");
+          }
+        } catch {
+          console.log("No custom room booking prefix found, using default");
+        }
       } catch (error) {
         console.error('Error loading GST settings:', error);
         toast.error('Failed to load GST settings');
@@ -50,7 +63,7 @@ export default function SettingsPage() {
     };
     
     if (currentTab === 'pos') {
-      loadGstSettings();
+      loadSettings();
     }
   }, [currentTab]);
   
@@ -65,6 +78,20 @@ export default function SettingsPage() {
       toast.error('Failed to update GST settings');
     } finally {
       setSavingGst(false);
+    }
+  };
+
+  // Handle prefix update
+  const handlePrefixUpdate = async () => {
+    try {
+      setSavingPrefix(true);
+      await settingsApi.updateSetting("roomBookingPrefix", { prefix: bookingPrefix }, "Prefix format for room booking serial numbers");
+      toast.success('Room Booking Prefix updated successfully');
+    } catch (error) {
+      console.error('Error updating booking prefix:', error);
+      toast.error('Failed to update booking prefix settings');
+    } finally {
+      setSavingPrefix(false);
     }
   };
   
@@ -233,6 +260,56 @@ export default function SettingsPage() {
                         disabled={savingGst}
                       >
                         {savingGst ? 'Saving...' : 'Save GST Settings'}
+                      </Button>
+                    </div>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Receipt className="h-5 w-5" />
+                  Room Booking Prefix Format
+                </CardTitle>
+                <CardDescription>
+                  Configure the serial number format and prefix for room bookings.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {loadingGst ? (
+                  <div className="text-center py-4">
+                    <p className="text-muted-foreground">Loading settings...</p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="space-y-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="booking-prefix">Room Booking Prefix</Label>
+                        <Input
+                          id="booking-prefix"
+                          value={bookingPrefix}
+                          onChange={(e) => setBookingPrefix(e.target.value)}
+                          placeholder="e.g. RB-"
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          This prefix will be prepended to room booking ID numbers (e.g. "{bookingPrefix}00001")
+                        </p>
+                      </div>
+
+                      <div className="p-4 bg-gray-50 border border-gray-100 rounded-xl space-y-1">
+                        <span className="text-xs text-muted-foreground uppercase tracking-wider block font-bold">Example Serial Number</span>
+                        <span className="text-lg font-bold text-indigo-900">{bookingPrefix || 'RB-'}00042</span>
+                      </div>
+                    </div>
+
+                    <div className="pt-4 border-t">
+                      <Button 
+                        onClick={handlePrefixUpdate}
+                        disabled={savingPrefix}
+                      >
+                        {savingPrefix ? 'Saving...' : 'Save Prefix Settings'}
                       </Button>
                     </div>
                   </>

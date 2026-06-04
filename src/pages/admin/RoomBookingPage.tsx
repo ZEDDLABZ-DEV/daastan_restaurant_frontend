@@ -3,8 +3,6 @@ import {
   Calendar,
   CheckCircle,
   CreditCard,
-  Edit,
-  Edit3,
   Eye,
   Loader2,
   Phone,
@@ -23,7 +21,6 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { AdminLayout } from '../../components/layout/AdminLayout';
-import { generateRoomBookingReceipt } from '../../components/pos/ReceiptGenerator';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
@@ -140,6 +137,12 @@ export default function RoomBookingPage() {
   const [editBookingDialogOpen, setEditBookingDialogOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('rooms');
   const [extraBeddingCost, setExtraBeddingCost] = useState(500);
+  const [bookingPrefix, setBookingPrefix] = useState<string>("RB-");
+
+  const formatBookingNumber = (id: number) => {
+    const formattedId = id.toString().padStart(5, '0');
+    return `${bookingPrefix}${formattedId}`;
+  };
 
   // Checkout Confirmation state
   const [checkoutConfirmOpen, setCheckoutConfirmOpen] = useState(false);
@@ -149,7 +152,6 @@ export default function RoomBookingPage() {
 
   // Fingerprint Scanning simulation state
   const [fingerprintScanning, setFingerprintScanning] = useState(false);
-  const [fingerprintSuccess, setFingerprintSuccess] = useState(false);
 
   // Form states
   const [bookingForm, setBookingForm] = useState({
@@ -244,6 +246,15 @@ export default function RoomBookingPage() {
         }
       } catch (e) {
         console.error('Failed to fetch extraBeddingCost setting', e);
+      }
+
+      try {
+        const prefixSetting = await settingsApi.getSetting('roomBookingPrefix');
+        if (prefixSetting && prefixSetting.value) {
+          setBookingPrefix(prefixSetting.value.prefix || "RB-");
+        }
+      } catch {
+        console.log("No custom room booking prefix found, using default");
       }
     } catch (error) {
       console.error('Error fetching data:', error);
@@ -405,17 +416,6 @@ export default function RoomBookingPage() {
     }
   };
 
-  const handleCancelBooking = async (bookingId: number) => {
-    try {
-      await roomsApi.cancelRoomBooking(bookingId, { notes: 'Cancelled by admin' });
-      toast.success('Booking cancelled successfully!');
-      fetchData();
-    } catch (error) {
-      console.error('Error cancelling booking:', error);
-      toast.error('Failed to cancel booking');
-    }
-  };
-
   const resetBookingForm = () => {
     setBookingForm({
       bookingType: 'INDIVIDUAL',
@@ -437,7 +437,6 @@ export default function RoomBookingPage() {
     setRoomSelections([
       { id: Date.now().toString(), roomTypeId: '', roomId: '', occupancy: 1, guestDetails: [], hasExtraBedding: false, extraBeddingCount: 0, mealsIncluded: false, includedMeals: [] }
     ]);
-    setFingerprintSuccess(false);
   };
 
   const resetPricingForm = () => {
@@ -449,25 +448,9 @@ export default function RoomBookingPage() {
     });
   };
 
-  const openEditPricing = (pricing: RoomPricing) => {
-    setCurrentPricing(pricing);
-    setPricingForm({
-      roomTypeId: pricing.roomType.id.toString(),
-      basePrice: pricing.basePrice.toString(),
-      pricePerHour: pricing.pricePerHour.toString(),
-      pricePerDay: pricing.pricePerDay.toString(),
-    });
-    setEditPricingDialogOpen(true);
-  };
-
   const openViewBooking = (booking: RoomBooking) => {
     setSelectedBooking(booking);
     setViewBookingDialogOpen(true);
-  };
-
-  const openEditBooking = (booking: RoomBooking) => {
-    setSelectedBooking(booking);
-    setEditBookingDialogOpen(true);
   };
 
   const getFilteredRooms = (roomTypeId: string, currentSelectionId: string) => rooms.filter(room => {
@@ -507,17 +490,6 @@ export default function RoomBookingPage() {
           updated.roomId = '';
         }
         return updated;
-      }
-      return rs;
-    }));
-  };
-
-  const updateGuestDetail = (selectionId: string, guestIndex: number, field: string, value: string) => {
-    setRoomSelections(roomSelections.map(rs => {
-      if (rs.id === selectionId) {
-        const newGuestDetails = [...rs.guestDetails];
-        newGuestDetails[guestIndex] = { ...newGuestDetails[guestIndex], [field]: value };
-        return { ...rs, guestDetails: newGuestDetails };
       }
       return rs;
     }));
@@ -659,6 +631,9 @@ export default function RoomBookingPage() {
                             Room {booking.room.roomNumber}
                           </CardTitle>
                           <CardDescription>
+                            <span className="font-semibold text-indigo-600 block mb-0.5">
+                              Booking #: {formatBookingNumber(booking.id)}
+                            </span>
                             {booking.room.type?.name || 'Unknown Type'} • {booking.bookingType}
                           </CardDescription>
                         </div>
@@ -737,6 +712,9 @@ export default function RoomBookingPage() {
                             Room {booking.room.roomNumber}
                           </CardTitle>
                           <CardDescription>
+                            <span className="font-semibold text-indigo-600 block mb-0.5">
+                              Booking #: {formatBookingNumber(booking.id)}
+                            </span>
                             {booking.room.type?.name || 'Unknown Type'} • {booking.bookingType}
                           </CardDescription>
                         </div>
@@ -968,7 +946,7 @@ export default function RoomBookingPage() {
                   </Button>
                 </div>
                 
-                {roomSelections.map((selection, index) => {
+                {roomSelections.map((selection) => {
                   const filteredRoomsForType = getFilteredRooms(selection.roomTypeId, selection.id);
                   return (
                     <Card key={selection.id} className="p-4 relative border border-gray-100 bg-gray-50/50">
@@ -1288,9 +1266,14 @@ export default function RoomBookingPage() {
                       <h4 className="font-bold text-lg text-indigo-950">
                         Room {selectedBooking.room.roomNumber}
                       </h4>
-                      <p className="text-sm text-indigo-700 font-medium">
-                        {selectedBooking.room.type?.name || 'Unknown Type'}
-                      </p>
+                      <div className="flex flex-col gap-0.5">
+                        <span className="text-xs font-semibold text-indigo-650">
+                          Booking #: {formatBookingNumber(selectedBooking.id)}
+                        </span>
+                        <p className="text-sm text-indigo-700 font-medium">
+                          {selectedBooking.room.type?.name || 'Unknown Type'}
+                        </p>
+                      </div>
                     </div>
                   </div>
                   <div className="flex flex-col items-end gap-1.5">
