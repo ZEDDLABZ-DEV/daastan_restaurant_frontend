@@ -812,7 +812,7 @@ export const generateRoomBookingReceipt = (booking: any) => {
           <div class="section-title">Pricing</div>
           <div class="row total-row">
             <span class="label">Total Amount:</span>
-            <span class="value">₹${booking.totalAmount.toFixed(2)}</span>
+            <span class="value">₹${Number(booking.totalAmount).toFixed(2)}</span>
           </div>
         </div>
 

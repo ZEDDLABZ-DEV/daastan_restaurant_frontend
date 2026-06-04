@@ -197,17 +197,18 @@ export default function RoomBookingPage() {
 
   const calculateInvoiceBill = (booking: any) => {
     if (!booking) return { roomBase: 0, extraBedding: 0, roomSubtotal: 0, gst: 0, foodOrdersTotal: 0, totalInvoice: 0, netOutstanding: 0 };
-    const roomBase = Number(booking.totalAmount || 0);
     const extraBedding = booking.hasExtraBedding ? Number(booking.extraBeddingCount || 0) * Number(extraBeddingCost) : 0;
-    const roomSubtotal = roomBase + extraBedding;
-    const gst = booking.isGstApplicable ? roomBase * 0.18 : 0;
+    const roomSubtotal = Number(booking.totalAmount || 0);
+    const roomBase = Math.max(0, roomSubtotal - extraBedding); // room stay charge including GST
+    const gst = booking.isGstApplicable ? (roomBase * 18) / 118 : 0;
+    const roomBaseExclGst = roomBase - gst;
     const foodOrdersTotal = booking.foodOrders
       ? booking.foodOrders.reduce((sum: number, order: any) => sum + Number(order.total), 0)
       : 0;
-    const totalInvoice = roomSubtotal + gst + foodOrdersTotal;
+    const totalInvoice = roomSubtotal + foodOrdersTotal;
     const netOutstanding = Math.max(0, totalInvoice - Number(booking.advanceAmount || 0));
     return {
-      roomBase,
+      roomBase: roomBaseExclGst,
       extraBedding,
       roomSubtotal,
       gst,
@@ -1121,8 +1122,8 @@ export default function RoomBookingPage() {
 
                   <div className="flex items-center justify-between border-t pt-3">
                     <div>
-                      <Label className="font-medium text-sm">Include GST (18%)</Label>
-                      <p className="text-xs text-muted-foreground">Toggle to apply CGST (9%) and SGST (9%) to the room bill</p>
+                      <Label className="font-medium text-sm">Including GST</Label>
+                      <p className="text-xs text-muted-foreground">The price already includes GST and it will not add anything more</p>
                     </div>
                     <Checkbox
                       checked={bookingForm.isGstApplicable}
@@ -1461,7 +1462,7 @@ export default function RoomBookingPage() {
                     {/* Taxes */}
                     {checkoutBooking.isGstApplicable && (
                       <div className="flex justify-between text-amber-700 font-medium">
-                        <span>GST (18% on Room):</span>
+                        <span>GST (18% included):</span>
                         <span>{formatPrice(calculateInvoiceBill(checkoutBooking).gst)}</span>
                       </div>
                     )}
