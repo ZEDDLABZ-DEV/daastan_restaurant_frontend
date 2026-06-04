@@ -163,7 +163,7 @@ export default function RoomBookingPage() {
     authorizedBy: '',
     advanceAmount: '',
     paymentMethod: 'CASH',
-    isGstApplicable: false,
+    isGstApplicable: true,
   });
 
   const [pricingForm, setPricingForm] = useState({
@@ -250,8 +250,52 @@ export default function RoomBookingPage() {
 
   const handleCreateBooking = async () => {
     try {
-      if (roomSelections.some(rs => !rs.roomId)) {
-        toast.error('Please select a room for all entries');
+      // Validate customer information based on booking type
+      if (bookingForm.bookingType === 'INDIVIDUAL') {
+        if (!bookingForm.customerName.trim()) {
+          toast.error('Customer Name is required');
+          return;
+        }
+        if (!bookingForm.customerPhone.trim()) {
+          toast.error('Phone Number is required');
+          return;
+        }
+      } else {
+        if (!bookingForm.companyName.trim()) {
+          toast.error('Company Name is required');
+          return;
+        }
+        if (!bookingForm.companyGST.trim()) {
+          toast.error('Company GST is required');
+          return;
+        }
+        if (!bookingForm.companyNumber.trim()) {
+          toast.error('Company Number is required');
+          return;
+        }
+        if (!bookingForm.customerName.trim()) {
+          toast.error('Contact Person Name is required');
+          return;
+        }
+        if (!bookingForm.customerPhone.trim()) {
+          toast.error('Phone Number is required');
+          return;
+        }
+      }
+
+      // Validate check-in / check-out times
+      if (!bookingForm.checkInTime) {
+        toast.error('Check-in Date & Time is required');
+        return;
+      }
+      if (!bookingForm.checkOutTime) {
+        toast.error('Check-out Date & Time is required');
+        return;
+      }
+
+      // Validate room selections
+      if (roomSelections.some(rs => !rs.roomTypeId || !rs.roomId || rs.roomId === 'none')) {
+        toast.error('Please select Room Type and Room for all entries');
         return;
       }
 
@@ -383,7 +427,7 @@ export default function RoomBookingPage() {
       authorizedBy: '',
       advanceAmount: '',
       paymentMethod: 'CASH',
-      isGstApplicable: false,
+      isGstApplicable: true,
     });
     setRoomSelections([
       { id: Date.now().toString(), roomTypeId: '', roomId: '', occupancy: 1, guestDetails: [], hasExtraBedding: false, extraBeddingCount: 0, mealsIncluded: false, includedMeals: [] }
@@ -482,7 +526,18 @@ export default function RoomBookingPage() {
   };
 
   const formatDateTime = (dateString: string) => {
-    return new Date(dateString).toLocaleString('en-IN');
+    if (!dateString) return '';
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) return dateString;
+    const dd = String(date.getDate()).padStart(2, '0');
+    const mm = String(date.getMonth() + 1).padStart(2, '0');
+    const yyyy = date.getFullYear();
+    let hours = date.getHours();
+    const minutes = String(date.getMinutes()).padStart(2, '0');
+    const ampm = hours >= 12 ? 'PM' : 'AM';
+    hours = hours % 12;
+    hours = hours ? hours : 12;
+    return `${dd}/${mm}/${yyyy} ${hours}:${minutes} ${ampm}`;
   };
 
   const getSelectedRoomPricing = (roomTypeId: string) => {
@@ -641,26 +696,10 @@ export default function RoomBookingPage() {
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => openEditBooking(booking)}
-                        >
-                          <Edit3 className="h-4 w-4 mr-1" />
-                          Edit
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
                           onClick={() => openCheckoutConfirm(booking)}
                         >
                           <CheckCircle className="h-4 w-4 mr-1" />
                           Checkout
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleCancelBooking(booking.id)}
-                        >
-                          <XCircle className="h-4 w-4 mr-1" />
-                          Cancel
                         </Button>
                       </div>
                     </CardContent>
@@ -731,22 +770,6 @@ export default function RoomBookingPage() {
                         >
                           <Eye className="h-4 w-4 mr-1" />
                           View
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => openEditBooking(booking)}
-                        >
-                          <Edit3 className="h-4 w-4 mr-1" />
-                          Edit
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleCancelBooking(booking.id)}
-                        >
-                          <XCircle className="h-4 w-4 mr-1" />
-                          Cancel
                         </Button>
                       </div>
                     </CardContent>
@@ -1304,13 +1327,6 @@ export default function RoomBookingPage() {
               </div>
             )}
             <DialogFooter>
-              <Button 
-                variant="outline" 
-                onClick={() => generateRoomBookingReceipt(selectedBooking)}
-              >
-                <Receipt className="h-4 w-4 mr-2" />
-                Print Receipt
-              </Button>
               <Button variant="outline" onClick={() => setViewBookingDialogOpen(false)}>
                 Close
               </Button>
