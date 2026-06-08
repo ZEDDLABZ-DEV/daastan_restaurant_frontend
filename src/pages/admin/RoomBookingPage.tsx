@@ -33,6 +33,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/ta
 import { Textarea } from '../../components/ui/textarea';
 import { roomsApi } from '../../lib/api/rooms';
 import { settingsApi } from '../../lib/api/settings';
+import { generateRoomBookingReceipt } from '../../components/pos/ReceiptGenerator';
+import OrderMenuModal from '../../components/pos/OrderMenuModal';
+import { useAuth } from '../../lib/AuthContext';
+import { Search, Camera, Trash2 } from 'lucide-react';
 
 interface RoomType {
   id: number;
@@ -139,6 +143,28 @@ export default function RoomBookingPage() {
   const [extraBeddingCost, setExtraBeddingCost] = useState(500);
   const [bookingPrefix, setBookingPrefix] = useState<string>("DN-");
 
+  // Search, sorting & cancellation states
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState('checkInTimeDesc');
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+  const [bookingToCancel, setBookingToCancel] = useState<RoomBooking | null>(null);
+  const [cancelNotes, setCancelNotes] = useState('');
+
+  // Food ordering states
+  const [orderMenuOpen, setOrderMenuOpen] = useState(false);
+  const [selectedRoomForOrder, setSelectedRoomForOrder] = useState<Room | null>(null);
+
+  // Checklist items configuration state
+  const [checklistItems, setChecklistItems] = useState<any[]>([]);
+
+  // Attendance tracking state
+  const [attendanceStatus, setAttendanceStatus] = useState<string>(() => {
+    return localStorage.getItem('receptionist-attendance') || 'IN';
+  });
+  const [lastAttendanceTime, setLastAttendanceTime] = useState<string>(() => {
+    return localStorage.getItem('receptionist-attendance-time') || new Date().toLocaleTimeString('en-IN');
+  });
+
   const formatBookingNumber = (id: number) => {
     const formattedId = id.toString().padStart(5, '0');
     return `${bookingPrefix}${formattedId}`;
@@ -227,17 +253,19 @@ export default function RoomBookingPage() {
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [roomsData, roomTypesData, pricingData, bookingsData] = await Promise.all([
+      const [roomsData, roomTypesData, pricingData, bookingsData, checklistData] = await Promise.all([
         roomsApi.getRooms(),
         roomsApi.getRoomTypes(),
         roomsApi.getRoomPricing(),
         roomsApi.getRoomBookings(),
+        roomsApi.getChecklistItems(),
       ]);
 
       setRooms(roomsData);
       setRoomTypes(roomTypesData);
       setRoomPricing(pricingData);
       setBookings(bookingsData);
+      setChecklistItems(checklistData || []);
 
       try {
         const costSetting = await settingsApi.getSetting('extraBeddingCost');
@@ -333,7 +361,9 @@ export default function RoomBookingPage() {
           paymentMethod: bookingForm.paymentMethod,
           isGstApplicable: bookingForm.isGstApplicable,
         };
-        await roomsApi.createRoomBooking(bookingData);
+        const createdBooking = await roomsApi.createRoomBooking(bookingData);
+        // Automatically print booking confirmation / receipt
+        generateRoomBookingReceipt(createdBooking);
       }
 
       toast.success('Rooms booked successfully!');
@@ -400,20 +430,178 @@ export default function RoomBookingPage() {
     if (!checkoutBooking) return;
     try {
       const invoice = calculateInvoiceBill(checkoutBooking);
-      await roomsApi.checkoutRoomBooking(checkoutBooking.id, {
+      const updatedBookingRes = await roomsApi.checkoutRoomBooking(checkoutBooking.id, {
         checkOutTime: new Date().toISOString(),
         finalAmount: invoice.totalInvoice,
         paymentMethod: checkoutPaymentMethod,
         notes: checkoutNotes || undefined,
       });
+
+      const bookingToPrint = {
+        ...updatedBookingRes,
+        foodOrders: checkoutBooking.foodOrders || []
+      };
+
       toast.success('Room checked out successfully!');
       setCheckoutConfirmOpen(false);
       setCheckoutBooking(null);
       fetchData();
+
+      // Trigger print receipt automatically
+      generateRoomBookingReceipt(bookingToPrint);
     } catch (error) {
       console.error('Error checking out room:', error);
       toast.error('Failed to checkout room');
     }
+  };
+
+  // Filter and sort bookings in memory
+  const getFilteredAndSortedBookings = (rawBookings: RoomBooking[]) => {
+    let result = [...rawBookings];
+
+    // Search query filter
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      result = result.filter(b => 
+        b.customerName.toLowerCase().includes(q) ||
+        b.customerPhone.includes(q) ||
+        (b.room?.roomNumber && b.room.roomNumber.toLowerCase().includes(q)) ||
+        (b.companyName && b.companyName.toLowerCase().includes(q))
+      );
+    }
+
+    // Sort order logic
+    result.sort((a, b) => {
+      if (sortBy === 'checkInTimeDesc') {
+        return new Date(b.checkInTime).getTime() - new Date(a.checkInTime).getTime();
+      }
+      if (sortBy === 'checkInTimeAsc') {
+        return new Date(a.checkInTime).getTime() - new Date(b.checkInTime).getTime();
+      }
+      if (sortBy === 'roomNumber') {
+        return (a.room?.roomNumber || '').localeCompare(b.room?.roomNumber || '');
+      }
+      if (sortBy === 'customerName') {
+        return a.customerName.localeCompare(b.customerName);
+      }
+      return 0;
+    });
+
+    return result;
+  };
+
+  // Checklist helper methods
+  const getChecklistItemState = (room: Room | any, label: string) => {
+    const rawVal = room.checklist?.[label];
+    if (typeof rawVal === 'boolean') {
+      return { checked: rawVal, doubleChecked: false, photos: [] };
+    }
+    if (rawVal && typeof rawVal === 'object') {
+      return {
+        checked: !!rawVal.checked,
+        doubleChecked: !!rawVal.doubleChecked,
+        photos: Array.isArray(rawVal.photos) ? rawVal.photos : []
+      };
+    }
+    return { checked: false, doubleChecked: false, photos: [] };
+  };
+
+  const updateChecklistItem = async (room: Room, label: string, updates: { checked?: boolean; doubleChecked?: boolean; photos?: string[] }) => {
+    try {
+      const currentState = getChecklistItemState(room, label);
+      const newState = {
+        ...currentState,
+        ...updates
+      };
+      
+      const newChecklist = {
+        ...(room.checklist || {}),
+        [label]: newState
+      };
+      
+      await roomsApi.updateRoomChecklist(room.id, newChecklist);
+      
+      // Update local state immediately
+      setRooms(prevRooms => prevRooms.map(r => r.id === room.id ? { ...r, checklist: newChecklist } : r));
+      toast.success(`Checklist "${label}" updated!`);
+    } catch (err) {
+      console.error(err);
+      toast.error('Failed to update room checklist state');
+    }
+  };
+
+  const handleChecklistPhotoUpload = async (room: Room, itemLabel: string, file: File) => {
+    try {
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        const base64 = e.target?.result as string;
+        toast.info("Uploading checklist photo...");
+        const res = await roomsApi.uploadRoomImage(base64);
+        if (res && res.url) {
+          const currentState = getChecklistItemState(room, itemLabel);
+          const updatedPhotos = [...currentState.photos, res.url];
+          await updateChecklistItem(room, itemLabel, { photos: updatedPhotos });
+          toast.success("Photo uploaded successfully!");
+        }
+      };
+      reader.readAsDataURL(file);
+    } catch (err) {
+      console.error(err);
+      toast.error("Failed to upload photo");
+    }
+  };
+
+  // Decode receptionist details from current active token
+  const getReceptionistDetails = () => {
+    try {
+      const token = localStorage.getItem('auth-token');
+      if (!token) return { name: 'Rachit Sharma', role: 'Senior Receptionist' };
+      
+      const payload = token.split('.')[1];
+      if (!payload) return { name: 'Rachit Sharma', role: 'Senior Receptionist' };
+      
+      const decoded = JSON.parse(atob(payload));
+      let roleName = 'Receptionist';
+      if (decoded.role === 0) roleName = 'Administrator';
+      else if (decoded.role === 3) roleName = 'POS Admin';
+      else if (decoded.role === 5) roleName = 'Cashier';
+      else if (decoded.role === 6) roleName = 'Supervisor';
+      else if (decoded.role === 7) roleName = 'Manager';
+
+      const emailName = decoded.email ? decoded.email.split('@')[0] : '';
+      const name = emailName ? emailName.charAt(0).toUpperCase() + emailName.slice(1) : (decoded.phone || 'Receptionist');
+      return { 
+        name: name === 'Rachit' || name === 'Rachit_sharma' ? 'Rachit Sharma' : name, 
+        role: roleName 
+      };
+    } catch (e) {
+      return { name: 'Rachit Sharma', role: 'Senior Receptionist' };
+    }
+  };
+
+  // Handle upcoming booking cancellation
+  const handleConfirmCancel = async () => {
+    if (!bookingToCancel) return;
+    try {
+      await roomsApi.cancelRoomBooking(bookingToCancel.id, { notes: cancelNotes || undefined });
+      toast.success('Room booking cancelled successfully!');
+      setCancelDialogOpen(false);
+      setBookingToCancel(null);
+      setCancelNotes('');
+      fetchData();
+    } catch (err) {
+      console.error('Failed to cancel booking:', err);
+      toast.error('Failed to cancel booking');
+    }
+  };
+
+  const handleAttendanceChange = (status: string) => {
+    setAttendanceStatus(status);
+    const timeStr = new Date().toLocaleTimeString('en-IN');
+    setLastAttendanceTime(timeStr);
+    localStorage.setItem('receptionist-attendance', status);
+    localStorage.setItem('receptionist-attendance-time', timeStr);
+    toast.info(`Attendance logged: ${status}`);
   };
 
   const resetBookingForm = () => {
@@ -604,7 +792,37 @@ export default function RoomBookingPage() {
             <TabsTrigger value="active-bookings">Active bookings</TabsTrigger>
             <TabsTrigger value="upcoming-bookings">Upcoming bookings</TabsTrigger>
             <TabsTrigger value="food-ordering">Food ordering</TabsTrigger>
+            <TabsTrigger value="checklist">Room Checklist</TabsTrigger>
           </TabsList>
+
+          {/* Search and Sort Filter Bar */}
+          {(activeTab === 'active-bookings' || activeTab === 'upcoming-bookings') && (
+            <div className="flex flex-col sm:flex-row gap-4 justify-between items-center bg-white p-4 rounded-lg border shadow-sm my-4">
+              <div className="relative flex-1 w-full max-w-md">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
+                <Input
+                  placeholder="Search by room, guest name, phone or company..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-10 text-sm"
+                />
+              </div>
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <label className="text-xs font-semibold text-gray-500 whitespace-nowrap">Sort By:</label>
+                <Select value={sortBy} onValueChange={setSortBy}>
+                  <SelectTrigger className="w-[180px] text-xs h-9">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="checkInTimeDesc">Check-in (Newest)</SelectItem>
+                    <SelectItem value="checkInTimeAsc">Check-in (Oldest)</SelectItem>
+                    <SelectItem value="roomNumber">Room Number</SelectItem>
+                    <SelectItem value="customerName">Guest Name</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          )}
 
           <TabsContent value="rooms" className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -631,11 +849,57 @@ export default function RoomBookingPage() {
                       </Badge>
                     </div>
                   </CardHeader>
-                  <CardContent>
+                  <CardContent className="space-y-3">
                     <div className="flex items-center gap-2">
                       <BedDouble className="h-4 w-4 text-muted-foreground" />
                       <span className="text-sm">{room.type?.name || 'Unknown Type'}</span>
                     </div>
+
+                    {/* Room Checklist Progress */}
+                    <div className="mt-3 pt-3 border-t border-dashed space-y-1">
+                      <div className="flex justify-between items-center text-xs text-muted-foreground">
+                        <span>Checklist:</span>
+                        <span className="font-semibold text-gray-750 text-[11px]">
+                          {(() => {
+                            const total = checklistItems.length;
+                            const checkedCount = checklistItems.filter(item => getChecklistItemState(room, item.label).checked).length;
+                            const doubleCheckedCount = checklistItems.filter(item => getChecklistItemState(room, item.label).doubleChecked).length;
+                            return `${checkedCount}/${total} checked (${doubleCheckedCount} verified)`;
+                          })()}
+                        </span>
+                      </div>
+                      <div className="w-full bg-gray-200 rounded-full h-1.5 overflow-hidden">
+                        <div 
+                          className="bg-indigo-600 h-1.5 rounded-full transition-all duration-300"
+                          style={{
+                            width: `${
+                              checklistItems.length > 0 
+                                ? (checklistItems.filter(item => getChecklistItemState(room, item.label).checked).length / checklistItems.length) * 100 
+                                : 0
+                            }%`
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Order Food quick button for occupied rooms */}
+                    {room.status === 'OCCUPIED' && (
+                      <div className="mt-3 pt-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="w-full border-indigo-200 text-indigo-700 hover:bg-indigo-50 flex items-center justify-center gap-1.5 h-8 text-xs font-medium"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedRoomForOrder(room);
+                            setOrderMenuOpen(true);
+                          }}
+                        >
+                          <Coffee className="h-3.5 w-3.5 text-indigo-600" />
+                          Order Food
+                        </Button>
+                      </div>
+                    )}
                   </CardContent>
                 </Card>
               ))}
@@ -644,12 +908,12 @@ export default function RoomBookingPage() {
 
           <TabsContent value="active-bookings" className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {bookings.filter(isActiveToday).length === 0 ? (
+              {getFilteredAndSortedBookings(bookings.filter(isActiveToday)).length === 0 ? (
                 <div className="col-span-full text-center py-12 text-muted-foreground bg-gray-50 rounded-lg border border-dashed">
-                  No active bookings for today.
+                  No active bookings found matching search criteria.
                 </div>
               ) : (
-                bookings.filter(isActiveToday).map((booking) => (
+                getFilteredAndSortedBookings(bookings.filter(isActiveToday)).map((booking) => (
                   <Card key={booking.id}>
                     <CardHeader>
                       <div className="flex justify-between items-start">
@@ -698,7 +962,7 @@ export default function RoomBookingPage() {
                       </div>
                     </CardContent>
                     <CardContent className="pt-0">
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         <Button
                           size="sm"
                           variant="outline"
@@ -715,6 +979,18 @@ export default function RoomBookingPage() {
                           <CheckCircle className="h-4 w-4 mr-1" />
                           Checkout
                         </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                          onClick={() => {
+                            setSelectedRoomForOrder(booking.room);
+                            setOrderMenuOpen(true);
+                          }}
+                        >
+                          <Coffee className="h-4 w-4 mr-1" />
+                          Order Food
+                        </Button>
                       </div>
                     </CardContent>
                   </Card>
@@ -725,12 +1001,12 @@ export default function RoomBookingPage() {
 
           <TabsContent value="upcoming-bookings" className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {bookings.filter(isUpcoming).length === 0 ? (
+              {getFilteredAndSortedBookings(bookings.filter(isUpcoming)).length === 0 ? (
                 <div className="col-span-full text-center py-12 text-muted-foreground bg-gray-50 rounded-lg border border-dashed">
-                  No upcoming bookings found.
+                  No upcoming bookings found matching search criteria.
                 </div>
               ) : (
-                bookings.filter(isUpcoming).map((booking) => (
+                getFilteredAndSortedBookings(bookings.filter(isUpcoming)).map((booking) => (
                   <Card key={booking.id}>
                     <CardHeader>
                       <div className="flex justify-between items-start">
@@ -787,6 +1063,19 @@ export default function RoomBookingPage() {
                         >
                           <Eye className="h-4 w-4 mr-1" />
                           View
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="border-red-200 text-red-700 hover:bg-red-50 hover:text-red-800"
+                          onClick={() => {
+                            setBookingToCancel(booking);
+                            setCancelNotes('');
+                            setCancelDialogOpen(true);
+                          }}
+                        >
+                          <Trash2 className="h-4 w-4 mr-1" />
+                          Cancel
                         </Button>
                       </div>
                     </CardContent>
@@ -854,6 +1143,116 @@ export default function RoomBookingPage() {
                   );
                 })
               )}
+            </div>
+          </TabsContent>
+
+          {/* Room Checklist Tab */}
+          <TabsContent value="checklist" className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {rooms.map((room) => (
+                <Card key={room.id} className="border-indigo-100 bg-indigo-50/5">
+                  <CardHeader className="pb-2">
+                    <div className="flex justify-between items-start">
+                      <div>
+                        <CardTitle className="text-lg text-indigo-900">
+                          Room {room.roomNumber}
+                        </CardTitle>
+                        <CardDescription className="text-xs">
+                          {room.type?.name || 'Unknown Type'} • Status: <span className="font-semibold text-indigo-700">{room.status}</span>
+                        </CardDescription>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {checklistItems.length === 0 ? (
+                      <div className="text-xs text-muted-foreground py-2 text-center">
+                        No checklist items configured. Configure them in Room Management page.
+                      </div>
+                    ) : (
+                      <div className="space-y-3.5">
+                        {checklistItems.map((item) => {
+                          const state = getChecklistItemState(room, item.label);
+                          return (
+                            <div key={item.id} className="border-b pb-3 last:border-0 last:pb-0 space-y-2">
+                              <div className="flex justify-between items-start">
+                                <div>
+                                  <div className="text-xs font-semibold text-gray-700">{item.label}</div>
+                                  {item.description && <div className="text-[10px] text-gray-400">{item.description}</div>}
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                  <label 
+                                    htmlFor={`file-${room.id}-${item.id}`} 
+                                    className="cursor-pointer p-1 text-gray-400 hover:text-indigo-600 rounded hover:bg-indigo-50 transition-colors"
+                                    title="Upload Photo Verification"
+                                  >
+                                    <Camera className="h-4.5 w-4.5" />
+                                    <input
+                                      id={`file-${room.id}-${item.id}`}
+                                      type="file"
+                                      accept="image/*"
+                                      className="hidden"
+                                      onChange={(e) => {
+                                        const file = e.target.files?.[0];
+                                        if (file) handleChecklistPhotoUpload(room, item.label, file);
+                                      }}
+                                    />
+                                  </label>
+                                </div>
+                              </div>
+                              
+                              <div className="flex items-center gap-4 text-xs">
+                                <label className="flex items-center gap-1.5 cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-600 h-4 w-4"
+                                    checked={state.checked}
+                                    onChange={(e) => 
+                                      updateChecklistItem(room, item.label, { checked: e.target.checked })
+                                    }
+                                  />
+                                  <span className="text-[11px] text-gray-600 ml-1">Housekeeping Checked</span>
+                                </label>
+                                <label className="flex items-center gap-1.5 cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-600 h-4 w-4 disabled:opacity-50"
+                                    checked={state.doubleChecked}
+                                    disabled={!state.checked}
+                                    onChange={(e) => 
+                                      updateChecklistItem(room, item.label, { doubleChecked: e.target.checked })
+                                    }
+                                  />
+                                  <span className={`text-[11px] font-semibold ml-1 ${state.checked ? 'text-indigo-750' : 'text-gray-400'}`}>
+                                    Double-Check Verification
+                                  </span>
+                                </label>
+                              </div>
+
+                              {state.photos.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5 pt-1">
+                                  {state.photos.map((photoUrl, pIdx) => (
+                                    <div key={pIdx} className="relative w-12 h-12 rounded border overflow-hidden group">
+                                      <img src={photoUrl} alt="Checklist" className="w-full h-full object-cover" />
+                                      <a
+                                        href={photoUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-[9px] text-white font-medium transition-opacity"
+                                      >
+                                        View
+                                      </a>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              ))}
             </div>
           </TabsContent>
         </Tabs>
@@ -1745,6 +2144,102 @@ export default function RoomBookingPage() {
             </div>
           </DialogContent>
         </Dialog>
+        {/* Cancel Booking Dialog */}
+        <Dialog open={cancelDialogOpen} onOpenChange={setCancelDialogOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="text-xl font-bold flex items-center gap-2 text-red-600">
+                <Trash2 className="h-5 w-5 text-red-600" />
+                Cancel Room Booking
+              </DialogTitle>
+              <DialogDescription>
+                Are you sure you want to cancel this booking? This action cannot be undone.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3 py-2">
+              <Label htmlFor="cancel-notes" className="text-sm font-semibold">Cancellation Reason / Notes</Label>
+              <Textarea
+                id="cancel-notes"
+                placeholder="e.g. guest requested, plan change..."
+                value={cancelNotes}
+                onChange={(e) => setCancelNotes(e.target.value)}
+                rows={3}
+              />
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => {
+                setCancelDialogOpen(false);
+                setBookingToCancel(null);
+                setCancelNotes('');
+              }}>
+                Keep Booking
+              </Button>
+              <Button onClick={handleConfirmCancel} className="bg-red-600 hover:bg-red-750 text-white">
+                Confirm Cancellation
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Food ordering modal from active bookings */}
+        {selectedRoomForOrder && (
+          <OrderMenuModal
+            open={orderMenuOpen}
+            onOpenChange={setOrderMenuOpen}
+            roomId={selectedRoomForOrder.id}
+            onOrderPlaced={() => {
+              toast.success(`Food ordered successfully for Room ${selectedRoomForOrder.roomNumber}!`);
+              fetchData();
+            }}
+          />
+        )}
+
+        {/* Bottom Operational Tracking Panel */}
+        <div className="mt-8 pt-6 border-t border-gray-200 flex flex-col md:flex-row justify-end items-stretch md:items-center gap-4">
+          <div className="flex flex-col sm:flex-row gap-4 bg-white p-4 rounded-xl border shadow-sm max-w-xl">
+            {/* Receptionist Profile Column */}
+            <div className="flex-1 flex items-center gap-3 pr-4 sm:border-r border-gray-200">
+              <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-700 font-bold text-sm">
+                {getReceptionistDetails().name.slice(0, 2).toUpperCase()}
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Active Agent</p>
+                <p className="text-sm font-bold text-gray-800">{getReceptionistDetails().name}</p>
+                <p className="text-[10px] text-gray-500 font-medium">{getReceptionistDetails().role}</p>
+              </div>
+            </div>
+
+            {/* Attendance Status Column */}
+            <div className="flex-1 space-y-1.5 min-w-[180px]">
+              <div className="flex justify-between items-center">
+                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Duty Tracker</span>
+                <span className="text-[10px] text-gray-500 font-medium">Logged: {lastAttendanceTime}</span>
+              </div>
+              <div className="flex gap-1.5">
+                {[
+                  { value: 'IN', label: 'In-Duty', color: 'bg-green-500' },
+                  { value: 'OUT', label: 'Off-Duty', color: 'bg-red-500' },
+                  { value: 'BREAK', label: 'On Break', color: 'bg-amber-500' }
+                ].map((status) => (
+                  <Button
+                    key={status.value}
+                    size="sm"
+                    variant={attendanceStatus === status.value ? 'default' : 'outline'}
+                    className={`flex-1 text-[10px] px-1 h-7 font-bold ${
+                      attendanceStatus === status.value 
+                        ? 'bg-indigo-600 text-white' 
+                        : 'text-gray-600 hover:bg-gray-50'
+                    }`}
+                    onClick={() => handleAttendanceChange(status.value)}
+                  >
+                    <span className={`w-1.5 h-1.5 rounded-full mr-1 ${status.color}`}></span>
+                    {status.label}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </AdminLayout>
   );
