@@ -2196,9 +2196,9 @@ export default function RoomBookingPage() {
 
         {/* Bottom Operational Tracking Panel */}
         <div className="mt-8 pt-6 border-t border-gray-200 flex flex-col md:flex-row justify-end items-stretch md:items-center gap-4">
-          <div className="flex flex-col sm:flex-row gap-4 bg-white p-4 rounded-xl border shadow-sm max-w-xl">
+          <div className="flex flex-col sm:flex-row gap-4 bg-white p-4 rounded-xl border shadow-sm w-full max-w-2xl">
             {/* Receptionist Profile Column */}
-            <div className="flex-1 flex items-center gap-3 pr-4 sm:border-r border-gray-200">
+            <div className="flex items-center gap-3 pr-6 sm:border-r border-gray-200 shrink-0">
               <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-700 font-bold text-sm">
                 {getReceptionistDetails().name.slice(0, 2).toUpperCase()}
               </div>
@@ -2210,7 +2210,7 @@ export default function RoomBookingPage() {
             </div>
 
             {/* Attendance Status Column */}
-            <div className="flex-1 space-y-1.5 min-w-[180px]">
+            <div className="flex-1 space-y-1.5 min-w-[300px]">
               <div className="flex justify-between items-center">
                 <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Duty Tracker</span>
                 <span className="text-[10px] text-gray-500 font-medium">Logged: {lastAttendanceTime}</span>
