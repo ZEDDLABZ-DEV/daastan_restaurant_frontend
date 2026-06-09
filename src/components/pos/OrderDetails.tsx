@@ -22,8 +22,9 @@ import {
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { ordersApi } from "../../lib/api/orders";
+import { roomsApi } from "../../lib/api/rooms";
 import { toast } from "sonner";
-import { Percent as PercentIcon, X, Gift, Package } from "lucide-react";
+import { Percent as PercentIcon, X, Gift, Package, User } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -56,7 +57,28 @@ export function OrderDetails({ order, onCompleteOrder }: OrderDetailsProps) {
   // Complimentary order fields (for whole order payment method)
   const [orderComplimentaryName, setOrderComplimentaryName] = useState("");
   const [orderComplimentaryPhone, setOrderComplimentaryPhone] = useState("");
+  const [activeBooking, setActiveBooking] = useState<any>(null);
   
+  // Fetch active room booking if it's a room order
+  useEffect(() => {
+    if (currentOrder.roomId) {
+      roomsApi.getRoomBookings("ACTIVE")
+        .then((bookings: any[]) => {
+          const roomBooking = bookings.find(b => b.roomId === currentOrder.roomId);
+          if (roomBooking) {
+            setActiveBooking(roomBooking);
+          } else {
+            setActiveBooking(null);
+          }
+        })
+        .catch(err => {
+          console.error("Error fetching active room bookings:", err);
+        });
+    } else {
+      setActiveBooking(null);
+    }
+  }, [currentOrder.roomId]);
+
   // Update current order when order prop changes
   useEffect(() => {
     setCurrentOrder(order);
@@ -600,6 +622,22 @@ export function OrderDetails({ order, onCompleteOrder }: OrderDetailsProps) {
                 
                 {paymentMethod === "complimentary" && (
                   <div className="space-y-3 p-4 border rounded-md bg-muted/30">
+                    {activeBooking && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="w-full text-xs flex items-center justify-center gap-1.5 border-dashed border-teal-500 hover:border-teal-600 hover:bg-teal-50/50"
+                        onClick={() => {
+                          setOrderComplimentaryName(activeBooking.customerName);
+                          setOrderComplimentaryPhone(activeBooking.customerPhone);
+                          toast.success("Guest details loaded successfully");
+                        }}
+                      >
+                        <User className="h-3.5 w-3.5" />
+                        Use Room Guest: {activeBooking.customerName}
+                      </Button>
+                    )}
                     <div className="space-y-2">
                       <Label htmlFor="complimentary-name" className="text-sm font-medium">
                         Customer Name <span className="text-red-500">*</span>
@@ -723,6 +761,22 @@ export function OrderDetails({ order, onCompleteOrder }: OrderDetailsProps) {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
+            {activeBooking && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="w-full text-xs flex items-center justify-center gap-1.5 border-dashed border-teal-500 hover:border-teal-600 hover:bg-teal-50/50"
+                onClick={() => {
+                  setComplimentaryName(activeBooking.customerName);
+                  setComplimentaryPhone(activeBooking.customerPhone);
+                  toast.success("Guest details loaded successfully");
+                }}
+              >
+                <User className="h-3.5 w-3.5" />
+                Use Room Guest: {activeBooking.customerName}
+              </Button>
+            )}
             <div className="space-y-2">
               <Label htmlFor="complimentary-item-name" className="text-sm font-medium">
                 Customer Name <span className="text-red-500">*</span>

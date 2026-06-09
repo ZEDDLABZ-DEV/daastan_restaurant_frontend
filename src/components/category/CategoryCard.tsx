@@ -102,6 +102,11 @@ export function CategoryCard({
           >
             <div className="space-y-1">
               <h3 className="font-bold text-white truncate">{category.name}</h3>
+              {category.code && (
+                <span className="inline-block text-[10px] text-teal-200 font-medium tracking-wider bg-teal-900/50 px-1.5 py-0.5 rounded">
+                  {category.code}
+                </span>
+              )}
             </div>
           </div>
         </div>

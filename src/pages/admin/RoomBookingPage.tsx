@@ -3,8 +3,6 @@ import {
   Calendar,
   CheckCircle,
   CreditCard,
-  Edit,
-  Edit3,
   Eye,
   Loader2,
   Phone,
@@ -15,17 +13,19 @@ import {
   XCircle,
   Fingerprint,
   Check,
-  AlertCircle
+  AlertCircle,
+  Briefcase,
+  Coffee
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { AdminLayout } from '../../components/layout/AdminLayout';
-import { generateRoomBookingReceipt } from '../../components/pos/ReceiptGenerator';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
 import { Checkbox } from '../../components/ui/checkbox';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
@@ -33,6 +33,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/ta
 import { Textarea } from '../../components/ui/textarea';
 import { roomsApi } from '../../lib/api/rooms';
 import { settingsApi } from '../../lib/api/settings';
+import { generateRoomBookingReceipt } from '../../components/pos/ReceiptGenerator';
+import OrderMenuModal from '../../components/pos/OrderMenuModal';
+import { useAuth } from '../../lib/AuthContext';
+import { Search, Camera, Trash2 } from 'lucide-react';
 
 interface RoomType {
   id: number;
@@ -58,6 +62,24 @@ interface RoomPricing {
   isActive: boolean;
 }
 
+interface OrderItem {
+  id: number;
+  quantity: number;
+  price: number;
+  item: {
+    name: string;
+  };
+}
+
+interface Order {
+  id: number;
+  billNumber?: string;
+  orderTime: string;
+  total: number;
+  status: string;
+  orderItems: OrderItem[];
+}
+
 interface RoomBooking {
   id: number;
   room: Room;
@@ -75,15 +97,22 @@ interface RoomBooking {
   status: string;
   notes?: string;
   createdAt: string;
+  hasExtraBedding?: boolean;
+  extraBeddingCount?: number;
+  advanceAmount: number;
+  paymentMethod?: string;
+  isGstApplicable?: boolean;
+  foodOrders?: Order[];
 }
 
 export default function RoomBookingPage() {
+  const navigate = useNavigate();
   const [rooms, setRooms] = useState<Room[]>([]);
   const [roomTypes, setRoomTypes] = useState<RoomType[]>([]);
   const [roomPricing, setRoomPricing] = useState<RoomPricing[]>([]);
   const [bookings, setBookings] = useState<RoomBooking[]>([]);
   const [loading, setLoading] = useState(true);
-  
+
   interface GuestDetail {
     name: string;
     phone: string;
@@ -102,7 +131,7 @@ export default function RoomBookingPage() {
   const [roomSelections, setRoomSelections] = useState<RoomSelection[]>([
     { id: '1', roomTypeId: '', roomId: '', occupancy: 1, guestDetails: [], hasExtraBedding: false, extraBeddingCount: 0, mealsIncluded: false, includedMeals: [] }
   ]);
-  
+
   const [bookingDialogOpen, setBookingDialogOpen] = useState(false);
   const [pricingDialogOpen, setPricingDialogOpen] = useState(false);
   const [editPricingDialogOpen, setEditPricingDialogOpen] = useState(false);
@@ -110,8 +139,36 @@ export default function RoomBookingPage() {
   const [viewBookingDialogOpen, setViewBookingDialogOpen] = useState(false);
   const [selectedBooking, setSelectedBooking] = useState<RoomBooking | null>(null);
   const [editBookingDialogOpen, setEditBookingDialogOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState('bookings');
+  const [activeTab, setActiveTab] = useState('rooms');
   const [extraBeddingCost, setExtraBeddingCost] = useState(500);
+  const [bookingPrefix, setBookingPrefix] = useState<string>("DN-");
+
+  // Search, sorting & cancellation states
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState('checkInTimeDesc');
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+  const [bookingToCancel, setBookingToCancel] = useState<RoomBooking | null>(null);
+  const [cancelNotes, setCancelNotes] = useState('');
+
+  // Food ordering states
+  const [orderMenuOpen, setOrderMenuOpen] = useState(false);
+  const [selectedRoomForOrder, setSelectedRoomForOrder] = useState<Room | null>(null);
+
+  // Checklist items configuration state
+  const [checklistItems, setChecklistItems] = useState<any[]>([]);
+
+  // Attendance tracking state
+  const [attendanceStatus, setAttendanceStatus] = useState<string>(() => {
+    return localStorage.getItem('receptionist-attendance') || 'IN';
+  });
+  const [lastAttendanceTime, setLastAttendanceTime] = useState<string>(() => {
+    return localStorage.getItem('receptionist-attendance-time') || new Date().toLocaleTimeString('en-IN');
+  });
+
+  const formatBookingNumber = (id: number) => {
+    const formattedId = id.toString().padStart(5, '0');
+    return `${bookingPrefix}${formattedId}`;
+  };
 
   // Checkout Confirmation state
   const [checkoutConfirmOpen, setCheckoutConfirmOpen] = useState(false);
@@ -121,7 +178,6 @@ export default function RoomBookingPage() {
 
   // Fingerprint Scanning simulation state
   const [fingerprintScanning, setFingerprintScanning] = useState(false);
-  const [fingerprintSuccess, setFingerprintSuccess] = useState(false);
 
   // Form states
   const [bookingForm, setBookingForm] = useState({
@@ -139,7 +195,7 @@ export default function RoomBookingPage() {
     authorizedBy: '',
     advanceAmount: '',
     paymentMethod: 'CASH',
-    isGstApplicable: false,
+    isGstApplicable: true,
   });
 
   const [pricingForm, setPricingForm] = useState({
@@ -153,20 +209,63 @@ export default function RoomBookingPage() {
     fetchData();
   }, []);
 
+  const isActiveToday = (booking: RoomBooking) => {
+    if (booking.status !== 'ACTIVE') return false;
+    const checkIn = new Date(booking.checkInTime);
+    const now = new Date();
+    const checkInDate = new Date(checkIn.getFullYear(), checkIn.getMonth(), checkIn.getDate());
+    const todayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    return checkInDate <= todayDate;
+  };
+
+  const isUpcoming = (booking: RoomBooking) => {
+    if (booking.status !== 'ACTIVE') return false;
+    const checkIn = new Date(booking.checkInTime);
+    const now = new Date();
+    const checkInDate = new Date(checkIn.getFullYear(), checkIn.getMonth(), checkIn.getDate());
+    const todayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    return checkInDate > todayDate;
+  };
+
+  const calculateInvoiceBill = (booking: any) => {
+    if (!booking) return { roomBase: 0, extraBedding: 0, roomSubtotal: 0, gst: 0, foodOrdersTotal: 0, totalInvoice: 0, netOutstanding: 0 };
+    const extraBedding = booking.hasExtraBedding ? Number(booking.extraBeddingCount || 0) * Number(extraBeddingCost) : 0;
+    const roomSubtotal = Number(booking.totalAmount || 0);
+    const roomBase = Math.max(0, roomSubtotal - extraBedding); // room stay charge including GST
+    const gst = booking.isGstApplicable ? (roomBase * 18) / 118 : 0;
+    const roomBaseExclGst = roomBase - gst;
+    const foodOrdersTotal = booking.foodOrders
+      ? booking.foodOrders.reduce((sum: number, order: any) => sum + Number(order.total), 0)
+      : 0;
+    const totalInvoice = roomSubtotal + foodOrdersTotal;
+    const netOutstanding = Math.max(0, totalInvoice - Number(booking.advanceAmount || 0));
+    return {
+      roomBase: roomBaseExclGst,
+      extraBedding,
+      roomSubtotal,
+      gst,
+      foodOrdersTotal,
+      totalInvoice,
+      netOutstanding,
+    };
+  };
+
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [roomsData, roomTypesData, pricingData, bookingsData] = await Promise.all([
+      const [roomsData, roomTypesData, pricingData, bookingsData, checklistData] = await Promise.all([
         roomsApi.getRooms(),
         roomsApi.getRoomTypes(),
         roomsApi.getRoomPricing(),
         roomsApi.getRoomBookings(),
+        roomsApi.getChecklistItems(),
       ]);
-      
+
       setRooms(roomsData);
       setRoomTypes(roomTypesData);
       setRoomPricing(pricingData);
       setBookings(bookingsData);
+      setChecklistItems(checklistData || []);
 
       try {
         const costSetting = await settingsApi.getSetting('extraBeddingCost');
@@ -175,6 +274,15 @@ export default function RoomBookingPage() {
         }
       } catch (e) {
         console.error('Failed to fetch extraBeddingCost setting', e);
+      }
+
+      try {
+        const prefixSetting = await settingsApi.getSetting('roomBookingPrefix');
+        if (prefixSetting && prefixSetting.value) {
+          setBookingPrefix(prefixSetting.value.prefix || "DN-");
+        }
+      } catch {
+        console.log("No custom room booking prefix found, using default");
       }
     } catch (error) {
       console.error('Error fetching data:', error);
@@ -186,17 +294,61 @@ export default function RoomBookingPage() {
 
   const handleCreateBooking = async () => {
     try {
-      if (roomSelections.some(rs => !rs.roomId)) {
-        toast.error('Please select a room for all entries');
+      // Validate customer information based on booking type
+      if (bookingForm.bookingType === 'INDIVIDUAL') {
+        if (!bookingForm.customerName.trim()) {
+          toast.error('Customer Name is required');
+          return;
+        }
+        if (!bookingForm.customerPhone.trim()) {
+          toast.error('Phone Number is required');
+          return;
+        }
+      } else {
+        if (!bookingForm.companyName.trim()) {
+          toast.error('Company Name is required');
+          return;
+        }
+        if (!bookingForm.companyGST.trim()) {
+          toast.error('Company GST is required');
+          return;
+        }
+        if (!bookingForm.companyNumber.trim()) {
+          toast.error('Company Number is required');
+          return;
+        }
+        if (!bookingForm.customerName.trim()) {
+          toast.error('Contact Person Name is required');
+          return;
+        }
+        if (!bookingForm.customerPhone.trim()) {
+          toast.error('Phone Number is required');
+          return;
+        }
+      }
+
+      // Validate check-in / check-out times
+      if (!bookingForm.checkInTime) {
+        toast.error('Check-in Date & Time is required');
+        return;
+      }
+      if (!bookingForm.checkOutTime) {
+        toast.error('Check-out Date & Time is required');
+        return;
+      }
+
+      // Validate room selections
+      if (roomSelections.some(rs => !rs.roomTypeId || !rs.roomId || rs.roomId === 'none')) {
+        toast.error('Please select Room Type and Room for all entries');
         return;
       }
 
       for (const selection of roomSelections) {
         const bookingData = {
+          ...bookingForm,
           roomId: parseInt(selection.roomId),
           checkInTime: new Date(bookingForm.checkInTime).toISOString(),
           checkOutTime: bookingForm.checkOutTime ? new Date(bookingForm.checkOutTime).toISOString() : undefined,
-          ...bookingForm,
           occupancy: selection.occupancy,
           guestDetails: selection.guestDetails,
           hasExtraBedding: selection.hasExtraBedding,
@@ -209,7 +361,9 @@ export default function RoomBookingPage() {
           paymentMethod: bookingForm.paymentMethod,
           isGstApplicable: bookingForm.isGstApplicable,
         };
-        await roomsApi.createRoomBooking(bookingData);
+        const createdBooking = await roomsApi.createRoomBooking(bookingData);
+        // Automatically print booking confirmation / receipt
+        generateRoomBookingReceipt(createdBooking);
       }
 
       toast.success('Rooms booked successfully!');
@@ -275,30 +429,179 @@ export default function RoomBookingPage() {
   const handleConfirmCheckout = async () => {
     if (!checkoutBooking) return;
     try {
-      await roomsApi.checkoutRoomBooking(checkoutBooking.id, {
+      const invoice = calculateInvoiceBill(checkoutBooking);
+      const updatedBookingRes = await roomsApi.checkoutRoomBooking(checkoutBooking.id, {
         checkOutTime: new Date().toISOString(),
+        finalAmount: invoice.totalInvoice,
         paymentMethod: checkoutPaymentMethod,
         notes: checkoutNotes || undefined,
       });
+
+      const bookingToPrint = {
+        ...updatedBookingRes,
+        foodOrders: checkoutBooking.foodOrders || []
+      };
+
       toast.success('Room checked out successfully!');
       setCheckoutConfirmOpen(false);
       setCheckoutBooking(null);
       fetchData();
+
+      // Trigger print receipt automatically
+      generateRoomBookingReceipt(bookingToPrint);
     } catch (error) {
       console.error('Error checking out room:', error);
       toast.error('Failed to checkout room');
     }
   };
 
-  const handleCancelBooking = async (bookingId: number) => {
+  // Filter and sort bookings in memory
+  const getFilteredAndSortedBookings = (rawBookings: RoomBooking[]) => {
+    let result = [...rawBookings];
+
+    // Search query filter
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      result = result.filter(b => 
+        b.customerName.toLowerCase().includes(q) ||
+        b.customerPhone.includes(q) ||
+        (b.room?.roomNumber && b.room.roomNumber.toLowerCase().includes(q)) ||
+        (b.companyName && b.companyName.toLowerCase().includes(q))
+      );
+    }
+
+    // Sort order logic
+    result.sort((a, b) => {
+      if (sortBy === 'checkInTimeDesc') {
+        return new Date(b.checkInTime).getTime() - new Date(a.checkInTime).getTime();
+      }
+      if (sortBy === 'checkInTimeAsc') {
+        return new Date(a.checkInTime).getTime() - new Date(b.checkInTime).getTime();
+      }
+      if (sortBy === 'roomNumber') {
+        return (a.room?.roomNumber || '').localeCompare(b.room?.roomNumber || '');
+      }
+      if (sortBy === 'customerName') {
+        return a.customerName.localeCompare(b.customerName);
+      }
+      return 0;
+    });
+
+    return result;
+  };
+
+  // Checklist helper methods
+  const getChecklistItemState = (room: Room | any, label: string) => {
+    const rawVal = room.checklist?.[label];
+    if (typeof rawVal === 'boolean') {
+      return { checked: rawVal, doubleChecked: false, photos: [] };
+    }
+    if (rawVal && typeof rawVal === 'object') {
+      return {
+        checked: !!rawVal.checked,
+        doubleChecked: !!rawVal.doubleChecked,
+        photos: Array.isArray(rawVal.photos) ? rawVal.photos : []
+      };
+    }
+    return { checked: false, doubleChecked: false, photos: [] };
+  };
+
+  const updateChecklistItem = async (room: Room, label: string, updates: { checked?: boolean; doubleChecked?: boolean; photos?: string[] }) => {
     try {
-      await roomsApi.cancelRoomBooking(bookingId, { notes: 'Cancelled by admin' });
-      toast.success('Booking cancelled successfully!');
+      const currentState = getChecklistItemState(room, label);
+      const newState = {
+        ...currentState,
+        ...updates
+      };
+      
+      const newChecklist = {
+        ...(room.checklist || {}),
+        [label]: newState
+      };
+      
+      await roomsApi.updateRoomChecklist(room.id, newChecklist);
+      
+      // Update local state immediately
+      setRooms(prevRooms => prevRooms.map(r => r.id === room.id ? { ...r, checklist: newChecklist } : r));
+      toast.success(`Checklist "${label}" updated!`);
+    } catch (err) {
+      console.error(err);
+      toast.error('Failed to update room checklist state');
+    }
+  };
+
+  const handleChecklistPhotoUpload = async (room: Room, itemLabel: string, file: File) => {
+    try {
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        const base64 = e.target?.result as string;
+        toast.info("Uploading checklist photo...");
+        const res = await roomsApi.uploadRoomImage(base64);
+        if (res && res.url) {
+          const currentState = getChecklistItemState(room, itemLabel);
+          const updatedPhotos = [...currentState.photos, res.url];
+          await updateChecklistItem(room, itemLabel, { photos: updatedPhotos });
+          toast.success("Photo uploaded successfully!");
+        }
+      };
+      reader.readAsDataURL(file);
+    } catch (err) {
+      console.error(err);
+      toast.error("Failed to upload photo");
+    }
+  };
+
+  // Decode receptionist details from current active token
+  const getReceptionistDetails = () => {
+    try {
+      const token = localStorage.getItem('auth-token');
+      if (!token) return { name: 'Rachit Sharma', role: 'Senior Receptionist' };
+      
+      const payload = token.split('.')[1];
+      if (!payload) return { name: 'Rachit Sharma', role: 'Senior Receptionist' };
+      
+      const decoded = JSON.parse(atob(payload));
+      let roleName = 'Receptionist';
+      if (decoded.role === 0) roleName = 'Administrator';
+      else if (decoded.role === 3) roleName = 'POS Admin';
+      else if (decoded.role === 5) roleName = 'Cashier';
+      else if (decoded.role === 6) roleName = 'Supervisor';
+      else if (decoded.role === 7) roleName = 'Manager';
+
+      const emailName = decoded.email ? decoded.email.split('@')[0] : '';
+      const name = emailName ? emailName.charAt(0).toUpperCase() + emailName.slice(1) : (decoded.phone || 'Receptionist');
+      return { 
+        name: name === 'Rachit' || name === 'Rachit_sharma' ? 'Rachit Sharma' : name, 
+        role: roleName 
+      };
+    } catch (e) {
+      return { name: 'Rachit Sharma', role: 'Senior Receptionist' };
+    }
+  };
+
+  // Handle upcoming booking cancellation
+  const handleConfirmCancel = async () => {
+    if (!bookingToCancel) return;
+    try {
+      await roomsApi.cancelRoomBooking(bookingToCancel.id, { notes: cancelNotes || undefined });
+      toast.success('Room booking cancelled successfully!');
+      setCancelDialogOpen(false);
+      setBookingToCancel(null);
+      setCancelNotes('');
       fetchData();
-    } catch (error) {
-      console.error('Error cancelling booking:', error);
+    } catch (err) {
+      console.error('Failed to cancel booking:', err);
       toast.error('Failed to cancel booking');
     }
+  };
+
+  const handleAttendanceChange = (status: string) => {
+    setAttendanceStatus(status);
+    const timeStr = new Date().toLocaleTimeString('en-IN');
+    setLastAttendanceTime(timeStr);
+    localStorage.setItem('receptionist-attendance', status);
+    localStorage.setItem('receptionist-attendance-time', timeStr);
+    toast.info(`Attendance logged: ${status}`);
   };
 
   const resetBookingForm = () => {
@@ -317,12 +620,11 @@ export default function RoomBookingPage() {
       authorizedBy: '',
       advanceAmount: '',
       paymentMethod: 'CASH',
-      isGstApplicable: false,
+      isGstApplicable: true,
     });
     setRoomSelections([
       { id: Date.now().toString(), roomTypeId: '', roomId: '', occupancy: 1, guestDetails: [], hasExtraBedding: false, extraBeddingCount: 0, mealsIncluded: false, includedMeals: [] }
     ]);
-    setFingerprintSuccess(false);
   };
 
   const resetPricingForm = () => {
@@ -334,25 +636,36 @@ export default function RoomBookingPage() {
     });
   };
 
-  const openEditPricing = (pricing: RoomPricing) => {
-    setCurrentPricing(pricing);
-    setPricingForm({
-      roomTypeId: pricing.roomType.id.toString(),
-      basePrice: pricing.basePrice.toString(),
-      pricePerHour: pricing.pricePerHour.toString(),
-      pricePerDay: pricing.pricePerDay.toString(),
-    });
-    setEditPricingDialogOpen(true);
-  };
-
   const openViewBooking = (booking: RoomBooking) => {
     setSelectedBooking(booking);
     setViewBookingDialogOpen(true);
   };
 
-  const openEditBooking = (booking: RoomBooking) => {
-    setSelectedBooking(booking);
-    setEditBookingDialogOpen(true);
+  const handleRoomCardClick = (room: Room) => {
+    if (room.status === 'AVAILABLE') {
+      resetBookingForm();
+      setRoomSelections([
+        {
+          id: Date.now().toString(),
+          roomTypeId: room.type?.id?.toString() || '',
+          roomId: room.id.toString(),
+          occupancy: 1,
+          guestDetails: [],
+          hasExtraBedding: false,
+          extraBeddingCount: 0,
+          mealsIncluded: false,
+          includedMeals: []
+        }
+      ]);
+      setBookingDialogOpen(true);
+    } else {
+      const activeBooking = bookings.find(b => b.roomId === room.id && b.status === 'ACTIVE');
+      if (activeBooking) {
+        openViewBooking(activeBooking);
+      } else {
+        toast.info(`Room is ${room.status.toLowerCase()}, but no active booking details found.`);
+      }
+    }
   };
 
   const getFilteredRooms = (roomTypeId: string, currentSelectionId: string) => rooms.filter(room => {
@@ -397,17 +710,6 @@ export default function RoomBookingPage() {
     }));
   };
 
-  const updateGuestDetail = (selectionId: string, guestIndex: number, field: string, value: string) => {
-    setRoomSelections(roomSelections.map(rs => {
-      if (rs.id === selectionId) {
-        const newGuestDetails = [...rs.guestDetails];
-        newGuestDetails[guestIndex] = { ...newGuestDetails[guestIndex], [field]: value };
-        return { ...rs, guestDetails: newGuestDetails };
-      }
-      return rs;
-    }));
-  };
-
   const formatPrice = (price: number) => {
     return new Intl.NumberFormat('en-IN', {
       style: 'currency',
@@ -416,7 +718,18 @@ export default function RoomBookingPage() {
   };
 
   const formatDateTime = (dateString: string) => {
-    return new Date(dateString).toLocaleString('en-IN');
+    if (!dateString) return '';
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) return dateString;
+    const dd = String(date.getDate()).padStart(2, '0');
+    const mm = String(date.getMonth() + 1).padStart(2, '0');
+    const yyyy = date.getFullYear();
+    let hours = date.getHours();
+    const minutes = String(date.getMinutes()).padStart(2, '0');
+    const ampm = hours >= 12 ? 'PM' : 'AM';
+    hours = hours % 12;
+    hours = hours ? hours : 12;
+    return `${dd}/${mm}/${yyyy} ${hours}:${minutes} ${ampm}`;
   };
 
   const getSelectedRoomPricing = (roomTypeId: string) => {
@@ -456,11 +769,17 @@ export default function RoomBookingPage() {
             </p>
           </div>
           <div className="flex gap-2">
-            <Button onClick={() => setPricingDialogOpen(true)}>
-              <Plus className="h-4 w-4 mr-2" />
-              Add Pricing
+            <Button
+              variant="outline"
+              onClick={() => navigate("/admin/day-closing")}
+            >
+              <Receipt className="mr-2 h-4 w-4" />
+              Day Closing
             </Button>
-            <Button onClick={() => setBookingDialogOpen(true)}>
+            <Button onClick={() => {
+              resetBookingForm();
+              setBookingDialogOpen(true);
+            }}>
               <Plus className="h-4 w-4 mr-2" />
               New Booking
             </Button>
@@ -469,157 +788,50 @@ export default function RoomBookingPage() {
 
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList>
-            <TabsTrigger value="bookings">Active Bookings</TabsTrigger>
-            <TabsTrigger value="pricing">Room Pricing</TabsTrigger>
-            <TabsTrigger value="rooms">Room Status</TabsTrigger>
+            <TabsTrigger value="rooms">Room status</TabsTrigger>
+            <TabsTrigger value="active-bookings">Active bookings</TabsTrigger>
+            <TabsTrigger value="upcoming-bookings">Upcoming bookings</TabsTrigger>
+            <TabsTrigger value="food-ordering">Food ordering</TabsTrigger>
+            <TabsTrigger value="checklist">Room Checklist</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="bookings" className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {bookings.filter(b => b.status === 'ACTIVE').map((booking) => (
-                <Card key={booking.id}>
-                  <CardHeader>
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <CardTitle className="text-lg">
-                          Room {booking.room.roomNumber}
-                        </CardTitle>
-                        <CardDescription>
-                          {booking.room.type?.name || 'Unknown Type'} • {booking.bookingType}
-                        </CardDescription>
-                      </div>
-                      <Badge variant={booking.status === 'ACTIVE' ? 'default' : 'secondary'}>
-                        {booking.status}
-                      </Badge>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2">
-                        <User className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-sm">{booking.customerName}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Phone className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-sm">{booking.customerPhone}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Users className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-sm">{booking.occupancy} people</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Calendar className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-sm">
-                          Check-in: {formatDateTime(booking.checkInTime)}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <CreditCard className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-sm font-medium">
-                          {formatPrice(booking.totalAmount)}
-                        </span>
-                      </div>
-                    </div>
-                  </CardContent>
-                  <CardContent className="pt-0">
-                    <div className="flex gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => openViewBooking(booking)}
-                      >
-                        <Eye className="h-4 w-4 mr-1" />
-                        View
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => openEditBooking(booking)}
-                      >
-                        <Edit3 className="h-4 w-4 mr-1" />
-                        Edit
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => openCheckoutConfirm(booking)}
-                      >
-                        <CheckCircle className="h-4 w-4 mr-1" />
-                        Checkout
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleCancelBooking(booking.id)}
-                      >
-                        <XCircle className="h-4 w-4 mr-1" />
-                        Cancel
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
+          {/* Search and Sort Filter Bar */}
+          {(activeTab === 'active-bookings' || activeTab === 'upcoming-bookings') && (
+            <div className="flex flex-col sm:flex-row gap-4 justify-between items-center bg-white p-4 rounded-lg border shadow-sm my-4">
+              <div className="relative flex-1 w-full max-w-md">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
+                <Input
+                  placeholder="Search by room, guest name, phone or company..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-10 text-sm"
+                />
+              </div>
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <label className="text-xs font-semibold text-gray-500 whitespace-nowrap">Sort By:</label>
+                <Select value={sortBy} onValueChange={setSortBy}>
+                  <SelectTrigger className="w-[180px] text-xs h-9">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="checkInTimeDesc">Check-in (Newest)</SelectItem>
+                    <SelectItem value="checkInTimeAsc">Check-in (Oldest)</SelectItem>
+                    <SelectItem value="roomNumber">Room Number</SelectItem>
+                    <SelectItem value="customerName">Guest Name</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
-          </TabsContent>
-
-          <TabsContent value="pricing" className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {roomPricing.map((pricing) => (
-                <Card key={pricing.id}>
-                  <CardHeader>
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <CardTitle className="text-lg">
-                          {pricing.roomType.name}
-                        </CardTitle>
-                        <CardDescription>
-                          {pricing.category} Pricing
-                        </CardDescription>
-                      </div>
-                      <Badge variant={pricing.isActive ? 'default' : 'secondary'}>
-                        {pricing.isActive ? 'Active' : 'Inactive'}
-                      </Badge>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    <div className="space-y-2">
-                      <div className="flex justify-between">
-                        <span className="text-sm text-muted-foreground">Base Price:</span>
-                        <span className="text-sm font-medium">{formatPrice(pricing.basePrice)}</span>
-                      </div>
-                    </div>
-                  </CardContent>
-                  <CardContent className="pt-0">
-                    <div className="flex gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => openEditPricing(pricing)}
-                      >
-                        <Edit className="h-4 w-4 mr-1" />
-                        Edit
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          roomsApi.updateRoomPricing(pricing.id, { isActive: !pricing.isActive });
-                          fetchData();
-                        }}
-                      >
-                        {pricing.isActive ? 'Deactivate' : 'Activate'}
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </TabsContent>
+          )}
 
           <TabsContent value="rooms" className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {rooms.map((room) => (
-                <Card key={room.id}>
+                <Card 
+                  key={room.id}
+                  className="cursor-pointer hover:shadow-md transition-all duration-250 border hover:border-indigo-200 active:scale-[0.98]"
+                  onClick={() => handleRoomCardClick(room)}
+                >
                   <CardHeader>
                     <div className="flex justify-between items-start">
                       <div>
@@ -630,18 +842,414 @@ export default function RoomBookingPage() {
                           {room.type?.name || 'Unknown Type'}
                         </CardDescription>
                       </div>
-                      <Badge 
+                      <Badge
                         variant={room.status === 'AVAILABLE' ? 'default' : 'secondary'}
                       >
                         {room.status}
                       </Badge>
                     </div>
                   </CardHeader>
-                  <CardContent>
+                  <CardContent className="space-y-3">
                     <div className="flex items-center gap-2">
                       <BedDouble className="h-4 w-4 text-muted-foreground" />
                       <span className="text-sm">{room.type?.name || 'Unknown Type'}</span>
                     </div>
+
+                    {/* Room Checklist Progress */}
+                    <div className="mt-3 pt-3 border-t border-dashed space-y-1">
+                      <div className="flex justify-between items-center text-xs text-muted-foreground">
+                        <span>Checklist:</span>
+                        <span className="font-semibold text-gray-750 text-[11px]">
+                          {(() => {
+                            const total = checklistItems.length;
+                            const checkedCount = checklistItems.filter(item => getChecklistItemState(room, item.label).checked).length;
+                            const doubleCheckedCount = checklistItems.filter(item => getChecklistItemState(room, item.label).doubleChecked).length;
+                            return `${checkedCount}/${total} checked (${doubleCheckedCount} verified)`;
+                          })()}
+                        </span>
+                      </div>
+                      <div className="w-full bg-gray-200 rounded-full h-1.5 overflow-hidden">
+                        <div 
+                          className="bg-indigo-600 h-1.5 rounded-full transition-all duration-300"
+                          style={{
+                            width: `${
+                              checklistItems.length > 0 
+                                ? (checklistItems.filter(item => getChecklistItemState(room, item.label).checked).length / checklistItems.length) * 100 
+                                : 0
+                            }%`
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Order Food quick button for occupied rooms */}
+                    {room.status === 'OCCUPIED' && (
+                      <div className="mt-3 pt-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="w-full border-indigo-200 text-indigo-700 hover:bg-indigo-50 flex items-center justify-center gap-1.5 h-8 text-xs font-medium"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedRoomForOrder(room);
+                            setOrderMenuOpen(true);
+                          }}
+                        >
+                          <Coffee className="h-3.5 w-3.5 text-indigo-600" />
+                          Order Food
+                        </Button>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </TabsContent>
+
+          <TabsContent value="active-bookings" className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {getFilteredAndSortedBookings(bookings.filter(isActiveToday)).length === 0 ? (
+                <div className="col-span-full text-center py-12 text-muted-foreground bg-gray-50 rounded-lg border border-dashed">
+                  No active bookings found matching search criteria.
+                </div>
+              ) : (
+                getFilteredAndSortedBookings(bookings.filter(isActiveToday)).map((booking) => (
+                  <Card key={booking.id}>
+                    <CardHeader>
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <CardTitle className="text-lg">
+                            Room {booking.room.roomNumber}
+                          </CardTitle>
+                          <CardDescription>
+                            <span className="font-semibold text-indigo-600 block mb-0.5">
+                              Booking #: {formatBookingNumber(booking.id)}
+                            </span>
+                            {booking.room.type?.name || 'Unknown Type'} • {booking.bookingType}
+                          </CardDescription>
+                        </div>
+                        <Badge variant="default">
+                          {booking.status}
+                        </Badge>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2">
+                          <User className="h-4 w-4 text-muted-foreground" />
+                          <span className="text-sm">{booking.customerName}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Phone className="h-4 w-4 text-muted-foreground" />
+                          <span className="text-sm">{booking.customerPhone}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Users className="h-4 w-4 text-muted-foreground" />
+                          <span className="text-sm">{booking.occupancy} people</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Calendar className="h-4 w-4 text-muted-foreground" />
+                          <span className="text-sm">
+                            Check-in: {formatDateTime(booking.checkInTime)}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <CreditCard className="h-4 w-4 text-muted-foreground" />
+                          <span className="text-sm font-medium">
+                            {formatPrice(booking.totalAmount)}
+                          </span>
+                        </div>
+                      </div>
+                    </CardContent>
+                    <CardContent className="pt-0">
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => openViewBooking(booking)}
+                        >
+                          <Eye className="h-4 w-4 mr-1" />
+                          View
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => openCheckoutConfirm(booking)}
+                        >
+                          <CheckCircle className="h-4 w-4 mr-1" />
+                          Checkout
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                          onClick={() => {
+                            setSelectedRoomForOrder(booking.room);
+                            setOrderMenuOpen(true);
+                          }}
+                        >
+                          <Coffee className="h-4 w-4 mr-1" />
+                          Order Food
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))
+              )}
+            </div>
+          </TabsContent>
+
+          <TabsContent value="upcoming-bookings" className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {getFilteredAndSortedBookings(bookings.filter(isUpcoming)).length === 0 ? (
+                <div className="col-span-full text-center py-12 text-muted-foreground bg-gray-50 rounded-lg border border-dashed">
+                  No upcoming bookings found matching search criteria.
+                </div>
+              ) : (
+                getFilteredAndSortedBookings(bookings.filter(isUpcoming)).map((booking) => (
+                  <Card key={booking.id}>
+                    <CardHeader>
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <CardTitle className="text-lg">
+                            Room {booking.room.roomNumber}
+                          </CardTitle>
+                          <CardDescription>
+                            <span className="font-semibold text-indigo-600 block mb-0.5">
+                              Booking #: {formatBookingNumber(booking.id)}
+                            </span>
+                            {booking.room.type?.name || 'Unknown Type'} • {booking.bookingType}
+                          </CardDescription>
+                        </div>
+                        <Badge variant="secondary">
+                          UPCOMING
+                        </Badge>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2">
+                          <User className="h-4 w-4 text-muted-foreground" />
+                          <span className="text-sm">{booking.customerName}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Phone className="h-4 w-4 text-muted-foreground" />
+                          <span className="text-sm">{booking.customerPhone}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Users className="h-4 w-4 text-muted-foreground" />
+                          <span className="text-sm">{booking.occupancy} people</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Calendar className="h-4 w-4 text-muted-foreground" />
+                          <span className="text-sm">
+                            Check-in: {formatDateTime(booking.checkInTime)}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <CreditCard className="h-4 w-4 text-muted-foreground" />
+                          <span className="text-sm font-medium">
+                            {formatPrice(booking.totalAmount)}
+                          </span>
+                        </div>
+                      </div>
+                    </CardContent>
+                    <CardContent className="pt-0">
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => openViewBooking(booking)}
+                        >
+                          <Eye className="h-4 w-4 mr-1" />
+                          View
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="border-red-200 text-red-700 hover:bg-red-50 hover:text-red-800"
+                          onClick={() => {
+                            setBookingToCancel(booking);
+                            setCancelNotes('');
+                            setCancelDialogOpen(true);
+                          }}
+                        >
+                          <Trash2 className="h-4 w-4 mr-1" />
+                          Cancel
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))
+              )}
+            </div>
+          </TabsContent>
+
+          <TabsContent value="food-ordering" className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {bookings.filter(isActiveToday).filter(b => b.foodOrders && b.foodOrders.length > 0).length === 0 ? (
+                <div className="col-span-full text-center py-12 text-muted-foreground bg-gray-50 rounded-lg border border-dashed">
+                  No food orders placed for currently booked rooms.
+                </div>
+              ) : (
+                bookings.filter(isActiveToday).filter(b => b.foodOrders && b.foodOrders.length > 0).map((booking) => {
+                  const foodTotal = booking.foodOrders?.reduce((sum, order) => sum + Number(order.total), 0) || 0;
+                  return (
+                    <Card key={booking.id} className="border-indigo-100 bg-indigo-50/10">
+                      <CardHeader className="pb-3">
+                        <div className="flex justify-between items-start">
+                          <div>
+                            <CardTitle className="text-lg text-indigo-900">
+                              Room {booking.room.roomNumber}
+                            </CardTitle>
+                            <CardDescription className="text-xs">
+                              Guest: {booking.customerName}
+                            </CardDescription>
+                          </div>
+                          <Badge variant="outline" className="bg-indigo-50 text-indigo-700 border-indigo-200">
+                            {booking.foodOrders?.length} Orders
+                          </Badge>
+                        </div>
+                      </CardHeader>
+                      <CardContent className="space-y-4">
+                        <div className="space-y-2.5 max-h-[220px] overflow-y-auto pr-1">
+                          {booking.foodOrders?.map((order) => (
+                            <div key={order.id} className="text-xs border-b pb-2 last:border-0 last:pb-0">
+                              <div className="flex justify-between font-semibold text-gray-700 mb-1">
+                                <span>Order #{order.id} {order.billNumber ? `(${order.billNumber})` : ''}</span>
+                                <span className="text-indigo-600">{formatPrice(order.total)}</span>
+                              </div>
+                              <div className="flex justify-between text-gray-500 text-[10px] mb-1.5">
+                                <span>{formatDateTime(order.orderTime)}</span>
+                                <span className="font-semibold uppercase">{order.status}</span>
+                              </div>
+                              <div className="pl-2 border-l border-indigo-100 text-[11px] text-gray-600 space-y-0.5">
+                                {order.orderItems.map((item) => (
+                                  <div key={item.id} className="flex justify-between">
+                                    <span>{item.quantity}x {item.item?.name}</span>
+                                    <span>{formatPrice(Number(item.price) * item.quantity)}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="flex justify-between font-bold text-sm border-t pt-2.5 text-indigo-900">
+                          <span>Total Food Bills:</span>
+                          <span>{formatPrice(foodTotal)}</span>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })
+              )}
+            </div>
+          </TabsContent>
+
+          {/* Room Checklist Tab */}
+          <TabsContent value="checklist" className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {rooms.map((room) => (
+                <Card key={room.id} className="border-indigo-100 bg-indigo-50/5">
+                  <CardHeader className="pb-2">
+                    <div className="flex justify-between items-start">
+                      <div>
+                        <CardTitle className="text-lg text-indigo-900">
+                          Room {room.roomNumber}
+                        </CardTitle>
+                        <CardDescription className="text-xs">
+                          {room.type?.name || 'Unknown Type'} • Status: <span className="font-semibold text-indigo-700">{room.status}</span>
+                        </CardDescription>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {checklistItems.length === 0 ? (
+                      <div className="text-xs text-muted-foreground py-2 text-center">
+                        No checklist items configured. Configure them in Room Management page.
+                      </div>
+                    ) : (
+                      <div className="space-y-3.5">
+                        {checklistItems.map((item) => {
+                          const state = getChecklistItemState(room, item.label);
+                          return (
+                            <div key={item.id} className="border-b pb-3 last:border-0 last:pb-0 space-y-2">
+                              <div className="flex justify-between items-start">
+                                <div>
+                                  <div className="text-xs font-semibold text-gray-700">{item.label}</div>
+                                  {item.description && <div className="text-[10px] text-gray-400">{item.description}</div>}
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                  <label 
+                                    htmlFor={`file-${room.id}-${item.id}`} 
+                                    className="cursor-pointer p-1 text-gray-400 hover:text-indigo-600 rounded hover:bg-indigo-50 transition-colors"
+                                    title="Upload Photo Verification"
+                                  >
+                                    <Camera className="h-4.5 w-4.5" />
+                                    <input
+                                      id={`file-${room.id}-${item.id}`}
+                                      type="file"
+                                      accept="image/*"
+                                      className="hidden"
+                                      onChange={(e) => {
+                                        const file = e.target.files?.[0];
+                                        if (file) handleChecklistPhotoUpload(room, item.label, file);
+                                      }}
+                                    />
+                                  </label>
+                                </div>
+                              </div>
+                              
+                              <div className="flex items-center gap-4 text-xs">
+                                <label className="flex items-center gap-1.5 cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-600 h-4 w-4"
+                                    checked={state.checked}
+                                    onChange={(e) => 
+                                      updateChecklistItem(room, item.label, { checked: e.target.checked })
+                                    }
+                                  />
+                                  <span className="text-[11px] text-gray-600 ml-1">Housekeeping Checked</span>
+                                </label>
+                                <label className="flex items-center gap-1.5 cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-600 h-4 w-4 disabled:opacity-50"
+                                    checked={state.doubleChecked}
+                                    disabled={!state.checked}
+                                    onChange={(e) => 
+                                      updateChecklistItem(room, item.label, { doubleChecked: e.target.checked })
+                                    }
+                                  />
+                                  <span className={`text-[11px] font-semibold ml-1 ${state.checked ? 'text-indigo-750' : 'text-gray-400'}`}>
+                                    Double-Check Verification
+                                  </span>
+                                </label>
+                              </div>
+
+                              {state.photos.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5 pt-1">
+                                  {state.photos.map((photoUrl, pIdx) => (
+                                    <div key={pIdx} className="relative w-12 h-12 rounded border overflow-hidden group">
+                                      <img src={photoUrl} alt="Checklist" className="w-full h-full object-cover" />
+                                      <a
+                                        href={photoUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-[9px] text-white font-medium transition-opacity"
+                                      >
+                                        View
+                                      </a>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </CardContent>
                 </Card>
               ))}
@@ -651,11 +1259,17 @@ export default function RoomBookingPage() {
 
         {/* New Booking Dialog */}
         <Dialog open={bookingDialogOpen} onOpenChange={setBookingDialogOpen}>
-          <DialogContent className="max-w-2xl">
+          <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle>New Room Booking</DialogTitle>
+              <DialogTitle className="text-xl font-bold flex items-center gap-2">
+                <Plus className="h-5 w-5 text-indigo-600" />
+                Create New Room Booking
+              </DialogTitle>
+              <DialogDescription>
+                Enter details to book rooms and log advance payments.
+              </DialogDescription>
             </DialogHeader>
-            <div className="space-y-6 max-h-[70vh] overflow-y-auto pr-2">
+            <div className="space-y-6 pr-2">
               {/* Customer Details */}
               <div className="space-y-4">
                 <Tabs value={bookingForm.bookingType} onValueChange={(value) => setBookingForm({ ...bookingForm, bookingType: value as 'INDIVIDUAL' | 'CORPORATE' })}>
@@ -750,23 +1364,23 @@ export default function RoomBookingPage() {
               </div>
 
               {/* Room Selections */}
-              <div className="space-y-4">
+              <div className="space-y-4 border-t pt-4">
                 <div className="flex justify-between items-center">
                   <h3 className="font-semibold text-lg">Rooms</h3>
                   <Button type="button" variant="outline" size="sm" onClick={addRoomSelection}>
                     <Plus className="h-4 w-4 mr-2" /> Add Room
                   </Button>
                 </div>
-                
-                {roomSelections.map((selection, index) => {
+
+                {roomSelections.map((selection) => {
                   const filteredRoomsForType = getFilteredRooms(selection.roomTypeId, selection.id);
                   return (
-                    <Card key={selection.id} className="p-4 relative">
+                    <Card key={selection.id} className="p-4 relative border border-gray-100 bg-gray-50/50">
                       {roomSelections.length > 1 && (
-                        <Button 
-                          type="button" 
-                          variant="ghost" 
-                          size="icon" 
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
                           className="absolute top-2 right-2 text-red-500 hover:text-red-700 hover:bg-red-50"
                           onClick={() => removeRoomSelection(selection.id)}
                         >
@@ -798,13 +1412,11 @@ export default function RoomBookingPage() {
                               </SelectTrigger>
                               <SelectContent>
                                 {filteredRoomsForType.length === 0 ? (
-                                  <SelectItem value="no-rooms" disabled>
-                                    No available rooms found
-                                  </SelectItem>
+                                  <SelectItem value="none" disabled>No rooms available</SelectItem>
                                 ) : (
                                   filteredRoomsForType.map((room) => (
                                     <SelectItem key={room.id} value={room.id.toString()}>
-                                      Room {room.roomNumber}
+                                      Room {room.roomNumber} ({room.status})
                                     </SelectItem>
                                   ))
                                 )}
@@ -812,120 +1424,14 @@ export default function RoomBookingPage() {
                             </Select>
                           </div>
                           <div className="space-y-2">
-                            <Label>Occupancy</Label>
+                            <Label>Occupancy (People)</Label>
                             <Input
                               type="number"
                               min="1"
                               value={selection.occupancy}
-                              onChange={(e) => updateRoomSelection(selection.id, 'occupancy', e.target.value)}
+                              onChange={(e) => updateRoomSelection(selection.id, 'occupancy', parseInt(e.target.value) || 1)}
                             />
                           </div>
-                        </div>
-
-                        {/* Additional Guests */}
-                        {selection.guestDetails.length > 0 && (
-                          <div className="space-y-3 mt-4 border-t pt-4">
-                            <Label className="text-sm font-medium text-muted-foreground">Additional Guest Details</Label>
-                            {selection.guestDetails.map((guest, gIndex) => (
-                              <div key={gIndex} className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div className="space-y-1">
-                                  <Label className="text-xs">Guest {gIndex + 2} Name</Label>
-                                  <Input
-                                    value={guest.name}
-                                    onChange={(e) => updateGuestDetail(selection.id, gIndex, 'name', e.target.value)}
-                                    placeholder="Name"
-                                  />
-                                </div>
-                                <div className="space-y-1">
-                                  <Label className="text-xs">Guest {gIndex + 2} Phone</Label>
-                                  <Input
-                                    value={guest.phone}
-                                    onChange={(e) => updateGuestDetail(selection.id, gIndex, 'phone', e.target.value)}
-                                    placeholder="Phone"
-                                  />
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-
-                        {/* Extra Bedding */}
-                        <div className="space-y-3 mt-4 border-t pt-4">
-                          <div className="flex items-center space-x-2">
-                            <Checkbox 
-                              id={`extra-bedding-${selection.id}`}
-                              checked={selection.hasExtraBedding}
-                              onCheckedChange={(checked) => {
-                                updateRoomSelection(selection.id, 'hasExtraBedding', !!checked);
-                                if (checked && selection.extraBeddingCount === 0) {
-                                  updateRoomSelection(selection.id, 'extraBeddingCount', 1);
-                                }
-                              }}
-                            />
-                            <Label htmlFor={`extra-bedding-${selection.id}`} className="text-sm font-medium">
-                              Need Extra Bedding? (₹{extraBeddingCost} per bedding)
-                            </Label>
-                          </div>
-                          
-                          {selection.hasExtraBedding && (
-                            <div className="space-y-1 w-1/3">
-                              <Label className="text-xs">Number of Beddings</Label>
-                              <Input
-                                type="number"
-                                min="1"
-                                value={selection.extraBeddingCount}
-                                onChange={(e) => updateRoomSelection(selection.id, 'extraBeddingCount', parseInt(e.target.value) || 1)}
-                              />
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Meals Included */}
-                        <div className="space-y-3 mt-4 border-t pt-4">
-                          <div className="flex items-center space-x-2">
-                            <Checkbox 
-                              id={`meals-included-${selection.id}`}
-                              checked={selection.mealsIncluded}
-                              onCheckedChange={(checked) => {
-                                updateRoomSelection(selection.id, 'mealsIncluded', !!checked);
-                                if (!checked) {
-                                  updateRoomSelection(selection.id, 'includedMeals', []);
-                                }
-                              }}
-                            />
-                            <Label htmlFor={`meals-included-${selection.id}`} className="text-sm font-medium">
-                              Meals Included?
-                            </Label>
-                          </div>
-                          
-                          {selection.mealsIncluded && (
-                            <div className="flex flex-col space-y-2 mt-2">
-                              <Label className="text-xs mb-1">Select Meals</Label>
-                              <div className="flex space-x-4">
-                                {['Breakfast', 'Lunch', 'Dinner'].map((meal) => (
-                                  <div key={meal} className="flex items-center space-x-2">
-                                    <Checkbox 
-                                      id={`meal-${meal}-${selection.id}`}
-                                      checked={selection.includedMeals.includes(meal)}
-                                      onCheckedChange={(checked) => {
-                                        const currentMeals = [...selection.includedMeals];
-                                        if (checked) {
-                                          if (!currentMeals.includes(meal)) currentMeals.push(meal);
-                                        } else {
-                                          const index = currentMeals.indexOf(meal);
-                                          if (index > -1) currentMeals.splice(index, 1);
-                                        }
-                                        updateRoomSelection(selection.id, 'includedMeals', currentMeals);
-                                      }}
-                                    />
-                                    <Label htmlFor={`meal-${meal}-${selection.id}`} className="text-sm">
-                                      {meal}
-                                    </Label>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          )}
                         </div>
                       </div>
                     </Card>
@@ -933,7 +1439,7 @@ export default function RoomBookingPage() {
                 })}
               </div>
 
-              {/* Future Booking Date Selection */}
+              {/* Booking Dates */}
               <div className="space-y-4 border-t pt-4">
                 <h3 className="font-semibold text-lg flex items-center gap-2">
                   <Calendar className="h-5 w-5 text-indigo-600" />
@@ -965,10 +1471,9 @@ export default function RoomBookingPage() {
                   <CreditCard className="h-5 w-5 text-indigo-600" />
                   Pricing & GST Configuration
                 </h3>
-                
+
                 <div className="bg-gray-50 p-4 rounded-lg space-y-4 border border-gray-100">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {/* Base Pricing Display */}
                     <div className="space-y-1">
                       <Label className="text-xs text-muted-foreground">Standard Base Price</Label>
                       <div className="text-lg font-bold text-gray-800">
@@ -980,7 +1485,6 @@ export default function RoomBookingPage() {
                       </div>
                     </div>
 
-                    {/* Custom / Modified Price Input */}
                     <div className="space-y-2">
                       <Label>Custom Price (Optional)</Label>
                       <Input
@@ -989,10 +1493,10 @@ export default function RoomBookingPage() {
                         value={bookingForm.customPrice}
                         onChange={(e) => {
                           const val = e.target.value;
-                          setBookingForm({ 
-                            ...bookingForm, 
+                          setBookingForm({
+                            ...bookingForm,
                             customPrice: val,
-                            authorizedBy: '' 
+                            authorizedBy: ''
                           });
                           setFingerprintSuccess(false);
                         }}
@@ -1000,43 +1504,41 @@ export default function RoomBookingPage() {
                     </div>
                   </div>
 
-                  {/* Fingerprint Authentication Requirement */}
-                  {bookingForm.customPrice && 
-                   parseFloat(bookingForm.customPrice) !== getSelectedRoomPricing(roomSelections[0]?.roomTypeId) && (
-                    <div className="p-3 bg-amber-50 rounded-md border border-amber-200 flex flex-col md:flex-row md:items-center justify-between gap-3 animate-pulse">
-                      <div className="flex items-center gap-2 text-amber-800 text-sm">
-                        <AlertCircle className="h-5 w-5 shrink-0" />
-                        <div>
-                          <p className="font-semibold">Price Modification Detected</p>
-                          <p className="text-xs">Fingerprint authorization required to track responsible employee.</p>
+                  {bookingForm.customPrice &&
+                    parseFloat(bookingForm.customPrice) !== getSelectedRoomPricing(roomSelections[0]?.roomTypeId) && (
+                      <div className="p-3 bg-amber-50 rounded-md border border-amber-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                        <div className="flex items-center gap-2 text-amber-800 text-sm">
+                          <AlertCircle className="h-5 w-5 shrink-0" />
+                          <div>
+                            <p className="font-semibold">Price Modification Detected</p>
+                            <p className="text-xs">Fingerprint authorization required to track responsible employee.</p>
+                          </div>
                         </div>
-                      </div>
-                      
-                      {!bookingForm.authorizedBy ? (
-                        <Button 
-                          type="button" 
-                          variant="outline"
-                          size="sm"
-                          onClick={handleScanFingerprint}
-                          className="border-amber-500 text-amber-700 hover:bg-amber-100 flex items-center gap-2"
-                        >
-                          <Fingerprint className="h-4 w-4" />
-                          Scan Fingerprint
-                        </Button>
-                      ) : (
-                        <div className="flex items-center gap-1.5 text-green-700 text-sm font-semibold bg-green-50 px-3 py-1.5 rounded-md border border-green-200">
-                          <Check className="h-4 w-4" />
-                          Authorized: {bookingForm.authorizedBy}
-                        </div>
-                      )}
-                    </div>
-                  )}
 
-                  {/* GST Configuration Toggle */}
+                        {!bookingForm.authorizedBy ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={handleScanFingerprint}
+                            className="border-amber-500 text-amber-700 hover:bg-amber-100 flex items-center gap-2"
+                          >
+                            <Fingerprint className="h-4 w-4" />
+                            Scan Fingerprint
+                          </Button>
+                        ) : (
+                          <div className="flex items-center gap-1.5 text-green-700 text-sm font-semibold bg-green-50 px-3 py-1.5 rounded-md border border-green-200">
+                            <Check className="h-4 w-4" />
+                            Authorized: {bookingForm.authorizedBy}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                   <div className="flex items-center justify-between border-t pt-3">
                     <div>
-                      <Label className="font-medium text-sm">Include GST (18%)</Label>
-                      <p className="text-xs text-muted-foreground">Toggle to apply CGST (9%) and SGST (9%) to the room bill</p>
+                      <Label className="font-medium text-sm">Including GST</Label>
+                      <p className="text-xs text-muted-foreground">The price already includes GST and it will not add anything more</p>
                     </div>
                     <Checkbox
                       checked={bookingForm.isGstApplicable}
@@ -1080,13 +1582,12 @@ export default function RoomBookingPage() {
                   </div>
                 </div>
               </div>
-
             </div>
-            <DialogFooter>
+            <DialogFooter className="mt-6 border-t pt-4 flex justify-end gap-2">
               <Button variant="outline" onClick={() => setBookingDialogOpen(false)}>
                 Cancel
               </Button>
-              <Button 
+              <Button
                 onClick={handleCreateBooking}
                 disabled={!!(bookingForm.customPrice && parseFloat(bookingForm.customPrice) !== getSelectedRoomPricing(roomSelections[0]?.roomTypeId) && !bookingForm.authorizedBy)}
               >
@@ -1103,21 +1604,21 @@ export default function RoomBookingPage() {
               <DialogTitle>Add Room Pricing</DialogTitle>
             </DialogHeader>
             <div className="space-y-4">
-                             <div className="space-y-2">
-                 <Label>Room Type</Label>
-                 <Select value={pricingForm.roomTypeId} onValueChange={(value) => setPricingForm({ ...pricingForm, roomTypeId: value })}>
-                   <SelectTrigger>
-                     <SelectValue placeholder="Select room type" />
-                   </SelectTrigger>
-                   <SelectContent>
-                     {roomTypes.map((type) => (
-                       <SelectItem key={type.id} value={type.id.toString()}>
-                         {type.name}
-                       </SelectItem>
-                     ))}
-                   </SelectContent>
-                 </Select>
-               </div>
+              <div className="space-y-2">
+                <Label>Room Type</Label>
+                <Select value={pricingForm.roomTypeId} onValueChange={(value) => setPricingForm({ ...pricingForm, roomTypeId: value })}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select room type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {roomTypes.map((type) => (
+                      <SelectItem key={type.id} value={type.id.toString()}>
+                        {type.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-2">
                   <Label>Base Price</Label>
@@ -1180,75 +1681,217 @@ export default function RoomBookingPage() {
               <DialogTitle>Booking Details</DialogTitle>
             </DialogHeader>
             {selectedBooking && (
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <Label className="text-sm font-medium">Room</Label>
-                    <p className="text-sm text-muted-foreground">
-                      Room {selectedBooking.room.roomNumber} - {selectedBooking.room.type?.name || 'Unknown Type'}
-                    </p>
+              <div className="space-y-6">
+                {/* Hero / Quick Status Banner */}
+                <div className="flex items-center justify-between p-4 bg-indigo-50 border border-indigo-100 rounded-xl">
+                  <div className="flex items-center gap-3">
+                    <div className="p-3 bg-indigo-600 text-white rounded-lg">
+                      <BedDouble className="h-6 w-6" />
+                    </div>
+                    <div>
+                      <h4 className="font-bold text-lg text-indigo-950">
+                        Room {selectedBooking.room.roomNumber}
+                      </h4>
+                      <div className="flex flex-col gap-0.5">
+                        <span className="text-xs font-semibold text-indigo-650">
+                          Booking #: {formatBookingNumber(selectedBooking.id)}
+                        </span>
+                        <p className="text-sm text-indigo-700 font-medium">
+                          {selectedBooking.room.type?.name || 'Unknown Type'}
+                        </p>
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <Label className="text-sm font-medium">Status</Label>
-                    <Badge variant={selectedBooking.status === 'ACTIVE' ? 'default' : 'secondary'}>
+                  <div className="flex flex-col items-end gap-1.5">
+                    <Badge
+                      className={`px-3 py-1 font-semibold text-xs rounded-full ${selectedBooking.status === 'ACTIVE'
+                          ? 'bg-emerald-100 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+                          : 'bg-gray-100 text-gray-800 border-gray-200 hover:bg-gray-100'
+                        }`}
+                    >
                       {selectedBooking.status}
+                    </Badge>
+                    <Badge variant="outline" className="capitalize text-gray-600">
+                      {selectedBooking.bookingType.toLowerCase()}
                     </Badge>
                   </div>
                 </div>
+
+                {/* Main Details Grid */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <Label className="text-sm font-medium">Customer Name</Label>
-                    <p className="text-sm text-muted-foreground">{selectedBooking.customerName}</p>
+                  {/* Customer Information Card */}
+                  <div className="p-4 border rounded-xl bg-white shadow-sm space-y-3">
+                    <div className="flex items-center gap-2 border-b pb-2 text-indigo-900 font-semibold">
+                      <User className="h-4 w-4" />
+                      <span>Guest Profile</span>
+                    </div>
+                    <div className="space-y-2 text-sm">
+                      <div className="flex justify-between">
+                        <span className="text-gray-500">Name</span>
+                        <span className="font-medium text-gray-900">{selectedBooking.customerName}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-500">Phone</span>
+                        <span className="font-medium text-gray-900 flex items-center gap-1">
+                          <Phone className="h-3 w-3 text-gray-400" />
+                          {selectedBooking.customerPhone}
+                        </span>
+                      </div>
+                      {selectedBooking.customerEmail && (
+                        <div className="flex justify-between">
+                          <span className="text-gray-500">Email</span>
+                          <span className="font-medium text-gray-900">{selectedBooking.customerEmail}</span>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  <div>
-                    <Label className="text-sm font-medium">Phone</Label>
-                    <p className="text-sm text-muted-foreground">{selectedBooking.customerPhone}</p>
+
+                  {/* Corporate Information Card (conditional) */}
+                  {selectedBooking.bookingType === 'CORPORATE' ? (
+                    <div className="p-4 border rounded-xl bg-white shadow-sm space-y-3">
+                      <div className="flex items-center gap-2 border-b pb-2 text-indigo-900 font-semibold">
+                        <Briefcase className="h-4 w-4" />
+                        <span>Corporate Details</span>
+                      </div>
+                      <div className="space-y-2 text-sm">
+                        <div className="flex justify-between">
+                          <span className="text-gray-500">Company</span>
+                          <span className="font-medium text-gray-900">{selectedBooking.companyName || 'N/A'}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-gray-500">GSTIN</span>
+                          <span className="font-medium text-gray-900">{selectedBooking.companyGST || 'N/A'}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-gray-500">Reg. Number</span>
+                          <span className="font-medium text-gray-900">{selectedBooking.companyNumber || 'N/A'}</span>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    // Default fallback / General Info Card
+                    <div className="p-4 border rounded-xl bg-white shadow-sm space-y-3">
+                      <div className="flex items-center gap-2 border-b pb-2 text-indigo-900 font-semibold">
+                        <Users className="h-4 w-4" />
+                        <span>Stay Info</span>
+                      </div>
+                      <div className="space-y-2 text-sm">
+                        <div className="flex justify-between">
+                          <span className="text-gray-500">Occupancy</span>
+                          <span className="font-medium text-gray-900">{selectedBooking.occupancy} guest{selectedBooking.occupancy > 1 ? 's' : ''}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-gray-500">GST Status</span>
+                          <span className="font-medium text-gray-900">{selectedBooking.isGstApplicable ? 'GST Included (18%)' : 'GST Exempt'}</span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Stay Duration Calendar Card */}
+                <div className="p-4 border rounded-xl bg-white shadow-sm space-y-3">
+                  <div className="flex items-center gap-2 border-b pb-2 text-indigo-900 font-semibold">
+                    <Calendar className="h-4 w-4" />
+                    <span>Duration & Schedule</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4 text-sm divide-x">
+                    <div className="space-y-1">
+                      <span className="text-xs text-gray-400 font-medium uppercase tracking-wider block font-bold">Check-in</span>
+                      <span className="font-semibold text-gray-905">{formatDateTime(selectedBooking.checkInTime)}</span>
+                    </div>
+                    <div className="pl-4 space-y-1">
+                      <span className="text-xs text-gray-400 font-medium uppercase tracking-wider block font-bold">Check-out</span>
+                      <span className="font-semibold text-gray-905">
+                        {selectedBooking.checkOutTime ? formatDateTime(selectedBooking.checkOutTime) : 'Not Checked Out'}
+                      </span>
+                    </div>
                   </div>
                 </div>
-                {selectedBooking.bookingType === 'CORPORATE' && (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <Label className="text-sm font-medium">Company Name</Label>
-                      <p className="text-sm text-muted-foreground">{selectedBooking.companyName}</p>
+
+                {/* Services & Extras Details */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="p-4 border rounded-xl bg-white shadow-sm space-y-3">
+                    <div className="flex items-center gap-2 border-b pb-2 text-indigo-900 font-semibold">
+                      <BedDouble className="h-4 w-4" />
+                      <span>Extra Bedding</span>
                     </div>
-                    <div>
-                      <Label className="text-sm font-medium">Company GST</Label>
-                      <p className="text-sm text-muted-foreground">{selectedBooking.companyGST}</p>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-gray-650">Requested Bedding</span>
+                      {selectedBooking.hasExtraBedding ? (
+                        <Badge className="bg-amber-100 text-amber-855 border-amber-200 hover:bg-amber-100">
+                          {selectedBooking.extraBeddingCount ?? 0} Extra Bed{(selectedBooking.extraBeddingCount ?? 0) > 1 ? 's' : ''}
+                        </Badge>
+                      ) : (
+                        <span className="text-sm text-muted-foreground">None</span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="p-4 border rounded-xl bg-white shadow-sm space-y-3">
+                    <div className="flex items-center gap-2 border-b pb-2 text-indigo-900 font-semibold">
+                      <Coffee className="h-4 w-4" />
+                      <span>Meals Plan</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-gray-650">Included Meals</span>
+                      {selectedBooking.mealsIncluded ? (
+                        <Badge className="bg-emerald-100 text-emerald-850 border-emerald-200 hover:bg-emerald-100 uppercase tracking-wide text-[10px]">
+                          {selectedBooking.includedMeals?.join(', ') || 'Yes'}
+                        </Badge>
+                      ) : (
+                        <span className="text-sm text-muted-foreground">None</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Additional Guests List (if any) */}
+                {selectedBooking.guestDetails && Array.isArray(selectedBooking.guestDetails) && selectedBooking.guestDetails.length > 0 && (
+                  <div className="p-4 border rounded-xl bg-white shadow-sm space-y-3">
+                    <div className="flex items-center gap-2 border-b pb-2 text-indigo-900 font-semibold">
+                      <Users className="h-4 w-4" />
+                      <span>Additional Companions</span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {selectedBooking.guestDetails.map((guest: any, idx: number) => (
+                        <div key={idx} className="flex items-center justify-between p-2.5 bg-gray-50 rounded-lg border text-sm">
+                          <span className="font-medium text-gray-800">{guest.name || `Guest ${idx + 1}`}</span>
+                          <span className="text-xs text-muted-foreground">{guest.phone || 'No phone'}</span>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 )}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <Label className="text-sm font-medium">Check-in Time</Label>
-                    <p className="text-sm text-muted-foreground">
-                      {formatDateTime(selectedBooking.checkInTime)}
-                    </p>
+
+                {/* Pricing / Payment Box */}
+                <div className="p-5 bg-gradient-to-r from-indigo-950 to-indigo-900 text-white rounded-xl shadow-md space-y-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-indigo-200">Advance Deposit Paid</span>
+                    <span className="text-sm font-semibold">
+                      {Number(selectedBooking.advanceAmount) > 0
+                        ? `${formatPrice(selectedBooking.advanceAmount)} [${selectedBooking.paymentMethod || 'CASH'}]`
+                        : '₹0.00'}
+                    </span>
                   </div>
-                  <div>
-                    <Label className="text-sm font-medium">Occupancy</Label>
-                    <p className="text-sm text-muted-foreground">{selectedBooking.occupancy} people</p>
+                  <div className="border-t border-indigo-800/60 pt-3 flex items-center justify-between">
+                    <span className="text-base text-indigo-100 font-semibold">Grand Total Stay Charge</span>
+                    <span className="text-2xl font-extrabold text-white">
+                      {formatPrice(selectedBooking.totalAmount)}
+                    </span>
                   </div>
                 </div>
-                <div>
-                  <Label className="text-sm font-medium">Total Amount</Label>
-                  <p className="text-lg font-bold">{formatPrice(selectedBooking.totalAmount)}</p>
-                </div>
+
+                {/* Notes */}
                 {selectedBooking.notes && (
-                  <div>
-                    <Label className="text-sm font-medium">Notes</Label>
-                    <p className="text-sm text-muted-foreground">{selectedBooking.notes}</p>
+                  <div className="p-4 bg-amber-50/60 border border-amber-100 rounded-xl space-y-1">
+                    <Label className="text-xs font-semibold uppercase tracking-wider text-amber-800">Booking Notes / Logs</Label>
+                    <p className="text-sm text-amber-900 whitespace-pre-line leading-relaxed">{selectedBooking.notes}</p>
                   </div>
                 )}
               </div>
             )}
             <DialogFooter>
-              <Button 
-                variant="outline" 
-                onClick={() => generateRoomBookingReceipt(selectedBooking)}
-              >
-                <Receipt className="h-4 w-4 mr-2" />
-                Print Receipt
-              </Button>
               <Button variant="outline" onClick={() => setViewBookingDialogOpen(false)}>
                 Close
               </Button>
@@ -1364,63 +2007,75 @@ export default function RoomBookingPage() {
 
                 <div className="space-y-2">
                   <h4 className="font-semibold text-sm text-gray-800 border-b pb-1">Bill Breakdown</h4>
-                  
+
                   <div className="space-y-1.5 text-sm">
                     {/* Room charge */}
                     <div className="flex justify-between text-gray-600">
                       <span>Room Base Charge:</span>
-                      <span>{formatPrice(checkoutBooking.totalAmount || 0)}</span>
+                      <span>{formatPrice(calculateInvoiceBill(checkoutBooking).roomBase)}</span>
                     </div>
 
                     {/* Extra Bedding charge */}
                     {checkoutBooking.hasExtraBedding && (
                       <div className="flex justify-between text-gray-600">
                         <span>Extra Bedding ({checkoutBooking.extraBeddingCount}x):</span>
-                        <span>{formatPrice((checkoutBooking.extraBeddingCount || 0) * extraBeddingCost)}</span>
+                        <span>{formatPrice(calculateInvoiceBill(checkoutBooking).extraBedding)}</span>
                       </div>
                     )}
 
                     {/* Taxes */}
                     {checkoutBooking.isGstApplicable && (
                       <div className="flex justify-between text-amber-700 font-medium">
-                        <span>GST (18%):</span>
-                        <span>{formatPrice((checkoutBooking.totalAmount || 0) * 0.18)}</span>
+                        <span>GST (18% included):</span>
+                        <span>{formatPrice(calculateInvoiceBill(checkoutBooking).gst)}</span>
+                      </div>
+                    )}
+
+                    {/* Food orders list if any */}
+                    {checkoutBooking.foodOrders && checkoutBooking.foodOrders.length > 0 && (
+                      <div className="space-y-1 border-t border-dashed pt-1.5 mt-1.5">
+                        <span className="text-xs font-semibold text-gray-500 block font-bold">Food & Beverages:</span>
+                        {checkoutBooking.foodOrders.map((order: any) => (
+                          <div key={order.id} className="text-xs text-gray-650 pl-2">
+                            <div className="flex justify-between font-medium">
+                              <span>Order #{order.id} {order.billNumber ? `(${order.billNumber})` : ''}:</span>
+                              <span>{formatPrice(order.total)}</span>
+                            </div>
+                            <div className="pl-2 text-[11px] text-gray-500">
+                              {order.orderItems.map((item: any) => (
+                                <div key={item.id} className="flex justify-between">
+                                  <span>{item.quantity}x {item.item?.name}</span>
+                                  <span>{formatPrice(Number(item.price) * item.quantity)}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                        <div className="flex justify-between text-indigo-700 font-medium text-xs pt-1 border-t border-indigo-50 border-dotted pl-2">
+                          <span>Food Subtotal:</span>
+                          <span>{formatPrice(calculateInvoiceBill(checkoutBooking).foodOrdersTotal)}</span>
+                        </div>
                       </div>
                     )}
 
                     {/* Total Bill */}
-                    <div className="flex justify-between font-bold text-gray-800 border-t pt-1 text-base">
+                    <div className="flex justify-between font-bold text-gray-800 border-t pt-1.5 text-base">
                       <span>Total Invoice Amount:</span>
-                      <span>
-                        {formatPrice(
-                          (checkoutBooking.totalAmount || 0) + 
-                          (checkoutBooking.hasExtraBedding ? (checkoutBooking.extraBeddingCount || 0) * extraBeddingCost : 0) +
-                          (checkoutBooking.isGstApplicable ? (checkoutBooking.totalAmount || 0) * 0.18 : 0)
-                        )}
-                      </span>
+                      <span>{formatPrice(calculateInvoiceBill(checkoutBooking).totalInvoice)}</span>
                     </div>
 
                     {/* Advance Deducted */}
                     {checkoutBooking.advanceAmount > 0 && (
                       <div className="flex justify-between text-green-700 font-semibold bg-green-50 px-2 py-1 rounded">
                         <span>Advance Paid ({checkoutBooking.paymentMethod}):</span>
-                        <span>-{formatPrice(checkoutBooking.advanceAmount)}</span>
+                        <span>-{formatPrice(Number(checkoutBooking.advanceAmount))}</span>
                       </div>
                     )}
 
                     {/* Net Outstanding Balance */}
                     <div className="flex justify-between font-extrabold text-indigo-900 border-t-2 border-double pt-1.5 text-lg">
                       <span>Net Outstanding:</span>
-                      <span>
-                        {formatPrice(
-                          Math.max(0, 
-                            ((checkoutBooking.totalAmount || 0) + 
-                            (checkoutBooking.hasExtraBedding ? (checkoutBooking.extraBeddingCount || 0) * extraBeddingCost : 0) +
-                            (checkoutBooking.isGstApplicable ? (checkoutBooking.totalAmount || 0) * 0.18 : 0)) - 
-                            (checkoutBooking.advanceAmount || 0)
-                          )
-                        )}
-                      </span>
+                      <span>{formatPrice(calculateInvoiceBill(checkoutBooking).netOutstanding)}</span>
                     </div>
                   </div>
                 </div>
@@ -1443,7 +2098,7 @@ export default function RoomBookingPage() {
                       ))}
                     </div>
                   </div>
-                  
+
                   <div className="space-y-2">
                     <Label className="text-sm font-semibold">Checkout Notes (Optional)</Label>
                     <Input
@@ -1489,6 +2144,102 @@ export default function RoomBookingPage() {
             </div>
           </DialogContent>
         </Dialog>
+        {/* Cancel Booking Dialog */}
+        <Dialog open={cancelDialogOpen} onOpenChange={setCancelDialogOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="text-xl font-bold flex items-center gap-2 text-red-600">
+                <Trash2 className="h-5 w-5 text-red-600" />
+                Cancel Room Booking
+              </DialogTitle>
+              <DialogDescription>
+                Are you sure you want to cancel this booking? This action cannot be undone.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3 py-2">
+              <Label htmlFor="cancel-notes" className="text-sm font-semibold">Cancellation Reason / Notes</Label>
+              <Textarea
+                id="cancel-notes"
+                placeholder="e.g. guest requested, plan change..."
+                value={cancelNotes}
+                onChange={(e) => setCancelNotes(e.target.value)}
+                rows={3}
+              />
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => {
+                setCancelDialogOpen(false);
+                setBookingToCancel(null);
+                setCancelNotes('');
+              }}>
+                Keep Booking
+              </Button>
+              <Button onClick={handleConfirmCancel} className="bg-red-600 hover:bg-red-750 text-white">
+                Confirm Cancellation
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Food ordering modal from active bookings */}
+        {selectedRoomForOrder && (
+          <OrderMenuModal
+            open={orderMenuOpen}
+            onOpenChange={setOrderMenuOpen}
+            roomId={selectedRoomForOrder.id}
+            onOrderPlaced={() => {
+              toast.success(`Food ordered successfully for Room ${selectedRoomForOrder.roomNumber}!`);
+              fetchData();
+            }}
+          />
+        )}
+
+        {/* Bottom Operational Tracking Panel */}
+        <div className="mt-8 pt-6 border-t border-gray-200 flex flex-col md:flex-row justify-end items-stretch md:items-center gap-4">
+          <div className="flex flex-col sm:flex-row gap-4 bg-white p-4 rounded-xl border shadow-sm w-full max-w-2xl">
+            {/* Receptionist Profile Column */}
+            <div className="flex items-center gap-3 pr-6 sm:border-r border-gray-200 shrink-0">
+              <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-700 font-bold text-sm">
+                {getReceptionistDetails().name.slice(0, 2).toUpperCase()}
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Active Agent</p>
+                <p className="text-sm font-bold text-gray-800">{getReceptionistDetails().name}</p>
+                <p className="text-[10px] text-gray-500 font-medium">{getReceptionistDetails().role}</p>
+              </div>
+            </div>
+
+            {/* Attendance Status Column */}
+            <div className="flex-1 space-y-1.5 min-w-[300px]">
+              <div className="flex justify-between items-center">
+                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Duty Tracker</span>
+                <span className="text-[10px] text-gray-500 font-medium">Logged: {lastAttendanceTime}</span>
+              </div>
+              <div className="flex gap-1.5">
+                {[
+                  { value: 'IN', label: 'In-Duty', color: 'bg-green-500' },
+                  { value: 'OUT', label: 'Off-Duty', color: 'bg-red-500' },
+                  { value: 'BREAK', label: 'On Break', color: 'bg-amber-500' }
+                ].map((status) => (
+                  <Button
+                    key={status.value}
+                    size="sm"
+                    variant={attendanceStatus === status.value ? 'default' : 'outline'}
+                    className={`flex-1 text-[10px] px-1 h-7 font-bold ${
+                      attendanceStatus === status.value 
+                        ? 'bg-indigo-600 text-white' 
+                        : 'text-gray-600 hover:bg-gray-50'
+                    }`}
+                    onClick={() => handleAttendanceChange(status.value)}
+                  >
+                    <span className={`w-1.5 h-1.5 rounded-full mr-1 ${status.color}`}></span>
+                    {status.label}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </AdminLayout>
   );

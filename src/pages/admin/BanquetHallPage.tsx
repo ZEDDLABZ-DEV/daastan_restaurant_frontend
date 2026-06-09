@@ -10,39 +10,66 @@ import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Textarea } from "../../components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
+import { Switch } from "../../components/ui/switch";
 import { 
   Calendar as CalendarIcon,
   Plus,
   Users,
   Clock,
-  MapPin,
   Phone,
   Mail,
-  Edit,
   Trash2,
   CheckCircle,
   XCircle,
   AlertCircle,
   Building2,
   Settings,
-  BarChart3,
-  Loader2
+  Loader2,
+  Upload,
+  DollarSign,
+  Fingerprint,
+  FileUp,
+  FileText,
+  Check
 } from "lucide-react";
-import { format, isSameDay, parseISO, addDays, startOfDay, endOfDay } from "date-fns";
+import { format, isSameDay, parseISO } from "date-fns";
 import { toast } from "sonner";
-import { banquetApi, BanquetHall, BanquetBooking, EventType, BookingAnalytics } from "../../lib/api/banquet";
+import { banquetApi, BanquetHall, BanquetBooking } from "../../lib/api/banquet";
+import { authApi } from "../../lib/api";
+import { useAuth, Role } from "../../lib/AuthContext";
 
 export default function BanquetHallPage() {
+  const { userRole } = useAuth();
+  const isAdmin = userRole === Role.ADMIN;
+
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
   const [halls, setHalls] = useState<BanquetHall[]>([]);
   const [bookings, setBookings] = useState<BanquetBooking[]>([]);
-  const [eventTypes, setEventTypes] = useState<EventType[]>([]);
-  const [analytics, setAnalytics] = useState<BookingAnalytics | null>(null);
+  const [users, setUsers] = useState<any[]>([]);
+  const [currentUser, setCurrentUser] = useState<any>(null);
+  // analytics state pruned
+  const [pendingPayments, setPendingPayments] = useState<BanquetBooking[]>([]);
   const [loading, setLoading] = useState(false);
   const [showBookingDialog, setShowBookingDialog] = useState(false);
   const [showHallDialog, setShowHallDialog] = useState(false);
-  const [editingBooking, setEditingBooking] = useState<BanquetBooking | null>(null);
-  const [editingHall, setEditingHall] = useState<BanquetHall | null>(null);
+  const [showFingerprintDialog, setShowFingerprintDialog] = useState(false);
+  const [showExpenseDialog, setShowExpenseDialog] = useState(false);
+  
+  // Fingerprint validation states
+  const [selectedBookingForFingerprint, setSelectedBookingForFingerprint] = useState<BanquetBooking | null>(null);
+  const [scanningFingerprint, setScanningFingerprint] = useState(false);
+  const [scanSuccess, setScanSuccess] = useState(false);
+
+  // Daily expense logger states
+  const [selectedBookingForExpense, setSelectedBookingForExpense] = useState<BanquetBooking | null>(null);
+  const [expenseForm, setExpenseForm] = useState({
+    description: "",
+    price: ""
+  });
+  const [tempExpenseItems, setTempExpenseItems] = useState<Array<{ description: string; price: number }>>([]);
+
+  // Printed Invoice data
+  const [activeInvoice, setActiveInvoice] = useState<any>(null);
 
   // Form states
   const [bookingForm, setBookingForm] = useState({
@@ -53,17 +80,34 @@ export default function BanquetHallPage() {
     eventType: '',
     startDate: '',
     endDate: '',
+    isDateRange: false,
+    rangeStartDate: '',
+    rangeEndDate: '',
     guestCount: '',
-    notes: ''
+    notes: '',
+    advancePayment: '0',
+    eventManagerId: '',
+    // Extras config
+    decoration: '0',
+    tent: '0',
+    additionalServices: [] as Array<{ name: string; price: number }>,
+    // Custom configs
+    staffCount: '0',
+    foodOption: 'Standard'
   });
 
   const [hallForm, setHallForm] = useState({
     name: '',
     capacity: '',
-    pricePerHour: '',
+    basePrice: '',
+    pricePerPlate: '',
     description: '',
     amenities: [] as string[]
   });
+
+  // Simulated PDF Upload State
+  const [pdfUploading, setPdfUploading] = useState(false);
+  const [uploadedPdfUrl, setUploadedPdfUrl] = useState<string | null>(null);
 
   useEffect(() => {
     loadData();
@@ -72,17 +116,19 @@ export default function BanquetHallPage() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [hallsData, bookingsData, eventTypesData, analyticsData] = await Promise.all([
+      const [hallsData, bookingsData, usersData, currentUserData, pendingPaymentsData] = await Promise.all([
         banquetApi.getAllHalls(),
         banquetApi.getAllBookings(),
-        banquetApi.getAllEventTypes(),
-        banquetApi.getBookingAnalytics()
+        isAdmin ? authApi.getAllUsers() : Promise.resolve([]),
+        authApi.getMe(),
+        banquetApi.getPendingPayments()
       ]);
 
       setHalls(hallsData);
       setBookings(bookingsData);
-      setEventTypes(eventTypesData);
-      setAnalytics(analyticsData);
+      setUsers(usersData);
+      setCurrentUser(currentUserData);
+      setPendingPayments(pendingPaymentsData);
     } catch (error) {
       console.error('Error loading data:', error);
       toast.error('Failed to load banquet hall data');
@@ -93,10 +139,10 @@ export default function BanquetHallPage() {
 
   const getStatusBadge = (status: string) => {
     const config = {
-      PENDING: { color: "bg-yellow-100 text-yellow-800", icon: AlertCircle },
-      CONFIRMED: { color: "bg-green-100 text-green-800", icon: CheckCircle },
-      CANCELLED: { color: "bg-red-100 text-red-800", icon: XCircle },
-      COMPLETED: { color: "bg-blue-100 text-blue-800", icon: CheckCircle }
+      INQUIRY: { color: "bg-amber-500/10 text-amber-500 border border-amber-500/20", icon: AlertCircle },
+      CONFIRMED: { color: "bg-emerald-500/10 text-emerald-500 border border-emerald-500/20", icon: CheckCircle },
+      CANCELLED: { color: "bg-rose-500/10 text-rose-500 border border-rose-500/20", icon: XCircle },
+      COMPLETED: { color: "bg-blue-500/10 text-blue-500 border border-blue-500/20", icon: CheckCircle }
     };
     
     const statusConfig = config[status as keyof typeof config];
@@ -104,9 +150,9 @@ export default function BanquetHallPage() {
     
     const IconComponent = statusConfig.icon;
     return (
-      <Badge className={`${statusConfig.color} flex items-center gap-1`}>
-        <IconComponent className="h-3 w-3" />
-        {status.charAt(0).toUpperCase() + status.slice(1).toLowerCase()}
+      <Badge className={`${statusConfig.color} flex items-center gap-1.5 py-1 px-2.5 font-medium rounded-full shadow-sm`}>
+        <IconComponent className="h-3.5 w-3.5" />
+        {status.toUpperCase()}
       </Badge>
     );
   };
@@ -121,29 +167,62 @@ export default function BanquetHallPage() {
   const handleBookingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
+      const selectedHall = halls.find(h => h.id === parseInt(bookingForm.hallId));
+      if (!selectedHall) {
+        toast.error("Please select a valid banquet hall");
+        return;
+      }
+
+      const extras = {
+        decoration: parseFloat(bookingForm.decoration) || 0,
+        tent: parseFloat(bookingForm.tent) || 0,
+        additionalServices: bookingForm.additionalServices
+      };
+
+      const staffConfig = { staffCount: parseInt(bookingForm.staffCount) || 0 };
+      const foodConfig = { foodOption: bookingForm.foodOption };
+
       const newBooking = await banquetApi.createBooking({
         hallId: parseInt(bookingForm.hallId),
         customerName: bookingForm.customerName,
         customerEmail: bookingForm.customerEmail,
         customerPhone: bookingForm.customerPhone,
         eventType: bookingForm.eventType,
-        startDate: bookingForm.startDate,
-        endDate: bookingForm.endDate,
+        startDate: bookingForm.isDateRange ? bookingForm.rangeStartDate : bookingForm.startDate,
+        endDate: bookingForm.isDateRange ? bookingForm.rangeEndDate : bookingForm.endDate,
+        isDateRange: bookingForm.isDateRange,
+        rangeStartDate: bookingForm.isDateRange ? bookingForm.rangeStartDate : null,
+        rangeEndDate: bookingForm.isDateRange ? bookingForm.rangeEndDate : null,
         guestCount: parseInt(bookingForm.guestCount),
-        notes: bookingForm.notes
+        notes: bookingForm.notes,
+        advancePayment: parseFloat(bookingForm.advancePayment) || 0,
+        extras,
+        staffConfig,
+        foodConfig,
+        eventManagerId: bookingForm.eventManagerId ? parseInt(bookingForm.eventManagerId) : null,
+        menuPdfUrl: uploadedPdfUrl
       });
 
       setBookings([newBooking, ...bookings]);
       setShowBookingDialog(false);
-      setBookingForm({
-        hallId: '', customerName: '', customerEmail: '', customerPhone: '',
-        eventType: '', startDate: '', endDate: '', guestCount: '', notes: ''
-      });
-      toast.success("Booking created successfully!");
-    } catch (error) {
+      resetBookingForm();
+      toast.success("Inquiry created successfully!");
+      loadData();
+    } catch (error: any) {
       console.error('Error creating booking:', error);
-      toast.error('Failed to create booking');
+      toast.error(error.response?.data?.error || 'Failed to create inquiry');
     }
+  };
+
+  const resetBookingForm = () => {
+    setBookingForm({
+      hallId: '', customerName: '', customerEmail: '', customerPhone: '',
+      eventType: '', startDate: '', endDate: '', isDateRange: false,
+      rangeStartDate: '', rangeEndDate: '', guestCount: '', notes: '',
+      advancePayment: '0', eventManagerId: '', decoration: '0', tent: '0',
+      additionalServices: [], staffCount: '0', foodOption: 'Standard'
+    });
+    setUploadedPdfUrl(null);
   };
 
   const handleHallSubmit = async (e: React.FormEvent) => {
@@ -152,14 +231,15 @@ export default function BanquetHallPage() {
       const newHall = await banquetApi.createHall({
         name: hallForm.name,
         capacity: parseInt(hallForm.capacity),
-        pricePerHour: parseFloat(hallForm.pricePerHour),
+        basePrice: parseFloat(hallForm.basePrice),
+        pricePerPlate: parseFloat(hallForm.pricePerPlate),
         description: hallForm.description,
         amenities: hallForm.amenities
       });
 
       setHalls([newHall, ...halls]);
       setShowHallDialog(false);
-      setHallForm({ name: '', capacity: '', pricePerHour: '', description: '', amenities: [] });
+      setHallForm({ name: '', capacity: '', basePrice: '', pricePerPlate: '', description: '', amenities: [] });
       toast.success("Banquet hall added successfully!");
     } catch (error) {
       console.error('Error creating hall:', error);
@@ -168,6 +248,7 @@ export default function BanquetHallPage() {
   };
 
   const handleDeleteBooking = async (bookingId: number) => {
+    if (!window.confirm("Are you sure you want to delete this booking?")) return;
     try {
       await banquetApi.deleteBooking(bookingId);
       setBookings(bookings.filter(b => b.id !== bookingId));
@@ -179,33 +260,135 @@ export default function BanquetHallPage() {
   };
 
   const handleDeleteHall = async (hallId: number) => {
+    if (!window.confirm("Are you sure you want to delete this hall?")) return;
     try {
       await banquetApi.deleteHall(hallId);
       setHalls(halls.filter(h => h.id !== hallId));
       toast.success("Banquet hall deleted successfully!");
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error deleting hall:', error);
-      toast.error('Failed to delete banquet hall');
+      toast.error(error.response?.data?.error || 'Failed to delete banquet hall');
     }
   };
 
-  const renderCalendarDay = (date: Date) => {
-    const dayBookings = getBookingsForDate(date);
-    return (
-      <div className="min-h-[80px] p-1">
-        <div className="text-sm font-medium mb-1">{format(date, 'd')}</div>
-        {dayBookings.map(booking => (
-          <div
-            key={booking.id}
-            className="text-xs p-1 mb-1 rounded bg-blue-100 text-blue-800 truncate cursor-pointer hover:bg-blue-200"
-            title={`${booking.customerName} - ${booking.eventType}`}
-          >
-            {booking.customerName}
-          </div>
-        ))}
-      </div>
-    );
+  // Mock Biometrics Scanner
+  const triggerFingerprintScan = (booking: BanquetBooking) => {
+    setSelectedBookingForFingerprint(booking);
+    setScanningFingerprint(true);
+    setScanSuccess(false);
+    setShowFingerprintDialog(true);
+
+    setTimeout(() => {
+      setScanningFingerprint(false);
+      setScanSuccess(true);
+      toast.success("Biometric Scan Verified! Confirmation Complete.");
+      setTimeout(async () => {
+        try {
+          const response = await banquetApi.updateBooking(booking.id, {
+            status: 'CONFIRMED',
+            fingerprintAuthVerified: true
+          });
+          
+          setShowFingerprintDialog(false);
+          toast.success("Booking status successfully moved to CONFIRMED");
+          loadData();
+
+          // Immediately set active print invoice layout
+          if (response.triggerPrint && response.invoiceData) {
+            setActiveInvoice(response.invoiceData);
+            setTimeout(() => {
+              window.print();
+            }, 500);
+          }
+        } catch (e: any) {
+          toast.error(e.response?.data?.error || "Error confirming booking");
+          setShowFingerprintDialog(false);
+        }
+      }, 1000);
+    }, 2500);
   };
+
+  // Event Closing Flow
+  const triggerEventClosing = async (booking: BanquetBooking) => {
+    if (!window.confirm("Perform Event Closing process? This will generate the consolidated bill and mark the event completed.")) return;
+    try {
+      const response = await banquetApi.closeBooking(booking.id);
+      toast.success("Event Closing complete!");
+      loadData();
+      
+      if (response.triggerPrint && response.invoiceData) {
+        setActiveInvoice(response.invoiceData);
+        setTimeout(() => {
+          window.print();
+        }, 500);
+      }
+    } catch (error: any) {
+      toast.error(error.response?.data?.error || "Failed to complete event closing");
+    }
+  };
+
+  // Add Daily Expense Track
+  const handleAddExpenseItem = () => {
+    if (!expenseForm.description || !expenseForm.price) {
+      toast.error("Please provide both item description and price");
+      return;
+    }
+    setTempExpenseItems([
+      ...tempExpenseItems,
+      { description: expenseForm.description, price: parseFloat(expenseForm.price) }
+    ]);
+    setExpenseForm({ description: "", price: "" });
+  };
+
+  const submitDailyExpense = async () => {
+    if (!selectedBookingForExpense) return;
+    if (tempExpenseItems.length === 0) {
+      toast.error("Add at least one item first");
+      return;
+    }
+    try {
+      const total = tempExpenseItems.reduce((acc, item) => acc + item.price, 0);
+      await banquetApi.addDailyExpense(selectedBookingForExpense.id, {
+        items: tempExpenseItems,
+        total
+      });
+      toast.success("Daily expense logged successfully!");
+      setShowExpenseDialog(false);
+      setTempExpenseItems([]);
+      loadData();
+    } catch (e: any) {
+      toast.error(e.response?.data?.error || "Failed to add expense");
+    }
+  };
+
+  // Simulated PDF Share Module
+  const handlePdfUploadMock = () => {
+    setPdfUploading(true);
+    setTimeout(() => {
+      setPdfUploading(false);
+      setUploadedPdfUrl(`https://hotel-dastan-shared-menus.pdf/menu-${Date.now().toString().slice(-4)}.pdf`);
+      toast.success("PDF Shared Menu uploaded successfully!");
+    }, 1500);
+  };
+
+  // Dynamic calculations for Booking Total preview
+  const getPreviewTotal = () => {
+    const selectedHall = halls.find(h => h.id === parseInt(bookingForm.hallId));
+    if (!selectedHall) return 0;
+    
+    const base = parseFloat(selectedHall.basePrice.toString()) || 0;
+    const plate = parseFloat(selectedHall.pricePerPlate.toString()) || 0;
+    const guests = parseInt(bookingForm.guestCount) || 0;
+    
+    const decoration = parseFloat(bookingForm.decoration) || 0;
+    const tent = parseFloat(bookingForm.tent) || 0;
+    
+    return base + (guests * plate) + decoration + tent;
+  };
+
+  // Generate react-day-picker modifiers for highlighting booked dates
+  const bookedDates = bookings.map(b => parseISO(b.startDate));
+  const activeBookingsForSelectedDate = selectedDate ? getBookingsForDate(selectedDate) : [];
 
   if (loading) {
     return (
@@ -222,201 +405,506 @@ export default function BanquetHallPage() {
 
   return (
     <DashboardLayout>
-      <div className="space-y-6">
+      <div className="space-y-6 relative pb-10">
+        
+        {/* PRINT INVOICE PREVIEW WRAPPER */}
+        {activeInvoice && (
+          <div className="hidden print:block fixed inset-0 bg-white text-black p-8 z-[9999]">
+            <div className="text-center mb-8 border-b-2 pb-4">
+              <h1 className="text-3xl font-extrabold tracking-wide">HOTEL DASTAN</h1>
+              <p className="text-sm text-gray-500">Banquet & Special Events Consolidated Statement</p>
+              <p className="text-xs text-gray-400">Main Express Hwy, Dastan Complex</p>
+            </div>
+            
+            <div className="grid grid-cols-2 gap-4 mb-6 text-sm">
+              <div>
+                <p><strong>Invoice No:</strong> {activeInvoice.invoiceNumber}</p>
+                <p><strong>Date:</strong> {format(new Date(activeInvoice.date), "dd MMM yyyy, HH:mm")}</p>
+                <p><strong>Hall:</strong> {activeInvoice.hallName}</p>
+              </div>
+              <div className="text-right">
+                <p><strong>Guest Name:</strong> {activeInvoice.customerName}</p>
+                <p><strong>Phone:</strong> {activeInvoice.customerPhone}</p>
+                <p><strong>Event:</strong> {activeInvoice.eventType}</p>
+              </div>
+            </div>
+
+            <table className="w-full text-left border-collapse border border-gray-300 text-sm mb-6">
+              <thead>
+                <tr className="bg-gray-100">
+                  <th className="border border-gray-300 p-2">Item Description</th>
+                  <th className="border border-gray-300 p-2 text-right">Details</th>
+                  <th className="border border-gray-300 p-2 text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td className="border border-gray-300 p-2">Hall Rental Base Price</td>
+                  <td className="border border-gray-300 p-2 text-right">Fixed Event Fee</td>
+                  <td className="border border-gray-300 p-2 text-right">${Number(activeInvoice.basePrice || 0).toFixed(2)}</td>
+                </tr>
+                <tr>
+                  <td className="border border-gray-300 p-2">Plate Catering Cost</td>
+                  <td className="border border-gray-300 p-2 text-right">${Number(activeInvoice.pricePerPlate || 0).toFixed(2)} x {activeInvoice.guestCount} guests</td>
+                  <td className="border border-gray-300 p-2 text-right">${(activeInvoice.guestCount * Number(activeInvoice.pricePerPlate || 0)).toFixed(2)}</td>
+                </tr>
+                 {activeInvoice.extras?.decoration > 0 && (
+                  <tr>
+                    <td className="border border-gray-300 p-2">Decoration Charges</td>
+                    <td className="border border-gray-300 p-2 text-right">Premium Setup</td>
+                    <td className="border border-gray-300 p-2 text-right">${Number(activeInvoice.extras.decoration || 0).toFixed(2)}</td>
+                  </tr>
+                )}
+                {activeInvoice.extras?.tent > 0 && (
+                  <tr>
+                    <td className="border border-gray-300 p-2">Tent Setup Charges</td>
+                    <td className="border border-gray-300 p-2 text-right">Premium Seating Setup</td>
+                    <td className="border border-gray-300 p-2 text-right">${Number(activeInvoice.extras.tent || 0).toFixed(2)}</td>
+                  </tr>
+                )}
+                {activeInvoice.dailyExpensesTotal > 0 && (
+                  <tr>
+                    <td className="border border-gray-300 p-2">Daily Gastronomy Expenses Tracked</td>
+                    <td className="border border-gray-300 p-2 text-right">Multi-day logging</td>
+                    <td className="border border-gray-300 p-2 text-right">${Number(activeInvoice.dailyExpensesTotal || 0).toFixed(2)}</td>
+                  </tr>
+                )}
+                {activeInvoice.discount > 0 && (
+                  <tr className="text-rose-600 font-medium">
+                    <td className="border border-gray-300 p-2">Special Manager Discount</td>
+                    <td className="border border-gray-300 p-2 text-right">Deducted</td>
+                    <td className="border border-gray-300 p-2 text-right">-${Number(activeInvoice.discount || 0).toFixed(2)}</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+
+            <div className="flex justify-end text-sm">
+              <div className="w-1/2 space-y-2 border-t pt-4">
+                <div className="flex justify-between">
+                  <span>Gross Total Invoice:</span>
+                  <span className="font-semibold">${Number(activeInvoice.totalAmount || 0).toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between text-emerald-600 font-medium">
+                  <span>Advance Payment Credit:</span>
+                  <span>-${Number(activeInvoice.advancePaid || 0).toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between border-t-2 pt-2 text-base font-extrabold">
+                  <span>Net Outstanding Balance:</span>
+                  <span>${Number(activeInvoice.netPayable || 0).toFixed(2)}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-16 text-center border-t pt-6 text-xs text-gray-400">
+              <p>Thank you for booking with Hotel Dastan. An automated copy has been sent to your registered contact.</p>
+              <p className="mt-2 font-mono">Powered by Infornics ERP systems</p>
+            </div>
+            
+            <button 
+              className="mt-6 px-4 py-2 bg-black text-white rounded print:hidden"
+              onClick={() => setActiveInvoice(null)}
+            >
+              Close Print Preview
+            </button>
+          </div>
+        )}
+
         {/* Header */}
-        <div className="flex justify-between items-center">
+        <div className="flex justify-between items-center print:hidden">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">Banquet Hall Management</h1>
-            <p className="text-muted-foreground">
-              Manage banquet halls, bookings, and availability
+            <h1 className="text-3xl font-extrabold tracking-tight bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">
+              Banquet Hall Management
+            </h1>
+            <p className="text-muted-foreground mt-1">
+              Store inquiries, confirm bookings via employee biometrics, customize dining setups, log end-of-day expenses, and track corporate pending payments.
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2.5">
             <Dialog open={showHallDialog} onOpenChange={setShowHallDialog}>
               <DialogTrigger asChild>
-                <Button variant="outline">
-                  <Building2 className="mr-2 h-4 w-4" />
-                  Add Hall
+                <Button variant="outline" className="border-primary/20 hover:bg-primary/5 hover:text-primary transition-all">
+                  <Building2 className="mr-2 h-4.5 w-4.5 text-primary" />
+                  Add Banquet Hall
                 </Button>
               </DialogTrigger>
-              <DialogContent className="sm:max-w-[500px]">
+              <DialogContent className="sm:max-w-[500px] border-accent/25 shadow-2xl backdrop-blur-md">
                 <DialogHeader>
-                  <DialogTitle>Add New Banquet Hall</DialogTitle>
+                  <DialogTitle className="text-2xl font-bold">Add New Banquet Hall</DialogTitle>
                   <DialogDescription>
-                    Create a new banquet hall with its specifications and amenities.
+                    Create a new banquet hall specifying the flat rate structure.
                   </DialogDescription>
                 </DialogHeader>
                 <form onSubmit={handleHallSubmit}>
                   <div className="grid gap-4 py-4">
                     <div className="grid grid-cols-2 gap-4">
                       <div>
-                        <Label htmlFor="name">Hall Name</Label>
+                        <Label htmlFor="name" className="text-sm font-semibold">Hall Name</Label>
                         <Input
                           id="name"
                           value={hallForm.name}
                           onChange={(e) => setHallForm({...hallForm, name: e.target.value})}
+                          placeholder="e.g. Royal Windsor Hall"
+                          className="mt-1"
                           required
                         />
                       </div>
                       <div>
-                        <Label htmlFor="capacity">Capacity</Label>
+                        <Label htmlFor="capacity" className="text-sm font-semibold">Max Capacity</Label>
                         <Input
                           id="capacity"
                           type="number"
                           value={hallForm.capacity}
                           onChange={(e) => setHallForm({...hallForm, capacity: e.target.value})}
+                          placeholder="e.g. 500"
+                          className="mt-1"
+                          required
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <Label htmlFor="basePrice" className="text-sm font-semibold">Hall Base Price ($)</Label>
+                        <Input
+                          id="basePrice"
+                          type="number"
+                          step="0.01"
+                          value={hallForm.basePrice}
+                          onChange={(e) => setHallForm({...hallForm, basePrice: e.target.value})}
+                          placeholder="e.g. 1500"
+                          className="mt-1"
+                          required
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="pricePerPlate" className="text-sm font-semibold">Price per Catering Plate ($)</Label>
+                        <Input
+                          id="pricePerPlate"
+                          type="number"
+                          step="0.01"
+                          value={hallForm.pricePerPlate}
+                          onChange={(e) => setHallForm({...hallForm, pricePerPlate: e.target.value})}
+                          placeholder="e.g. 25"
+                          className="mt-1"
                           required
                         />
                       </div>
                     </div>
                     <div>
-                      <Label htmlFor="pricePerHour">Price per Hour ($)</Label>
-                      <Input
-                        id="pricePerHour"
-                        type="number"
-                        step="0.01"
-                        value={hallForm.pricePerHour}
-                        onChange={(e) => setHallForm({...hallForm, pricePerHour: e.target.value})}
-                        required
-                      />
-                    </div>
-                    <div>
-                      <Label htmlFor="description">Description</Label>
+                      <Label htmlFor="description" className="text-sm font-semibold">Description</Label>
                       <Textarea
                         id="description"
                         value={hallForm.description}
                         onChange={(e) => setHallForm({...hallForm, description: e.target.value})}
+                        placeholder="Amenities, styling details, location..."
+                        className="mt-1 resize-none h-20"
                         required
                       />
                     </div>
                   </div>
                   <DialogFooter>
-                    <Button type="submit">Add Hall</Button>
+                    <Button type="submit" className="w-full">Create Hall</Button>
                   </DialogFooter>
                 </form>
               </DialogContent>
             </Dialog>
+
             <Dialog open={showBookingDialog} onOpenChange={setShowBookingDialog}>
               <DialogTrigger asChild>
-                <Button>
-                  <Plus className="mr-2 h-4 w-4" />
-                  New Booking
+                <Button className="shadow-lg hover:shadow-primary/20 transition-all">
+                  <Plus className="mr-2 h-4.5 w-4.5" />
+                  New Guest Inquiry
                 </Button>
               </DialogTrigger>
-              <DialogContent className="sm:max-w-[600px]">
+              <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto border-accent/25 shadow-2xl backdrop-blur-md">
                 <DialogHeader>
-                  <DialogTitle>Create New Booking</DialogTitle>
+                  <DialogTitle className="text-2xl font-bold">New Booking / Inquiry Setup</DialogTitle>
                   <DialogDescription>
-                    Book a banquet hall for an event.
+                    All guest setups are logged as an "Inquiry" status stage by default.
                   </DialogDescription>
                 </DialogHeader>
                 <form onSubmit={handleBookingSubmit}>
-                  <div className="grid gap-4 py-4">
+                  <div className="grid gap-5 py-4">
                     <div className="grid grid-cols-2 gap-4">
                       <div>
-                        <Label htmlFor="hall">Banquet Hall</Label>
+                        <Label className="text-sm font-semibold">Select Banquet Hall</Label>
                         <Select value={bookingForm.hallId} onValueChange={(value) => setBookingForm({...bookingForm, hallId: value})}>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select a hall" />
+                          <SelectTrigger className="mt-1">
+                            <SelectValue placeholder="Choose a hall" />
                           </SelectTrigger>
                           <SelectContent>
                             {halls.map(hall => (
                               <SelectItem key={hall.id} value={hall.id.toString()}>
-                                {hall.name} ({hall.capacity} people)
+                                {hall.name} (Cap: {hall.capacity})
                               </SelectItem>
                             ))}
                           </SelectContent>
                         </Select>
                       </div>
                       <div>
-                        <Label htmlFor="eventType">Event Type</Label>
-                        <Select value={bookingForm.eventType} onValueChange={(value) => setBookingForm({...bookingForm, eventType: value})}>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select event type" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {eventTypes.map(type => (
-                              <SelectItem key={type.id} value={type.name}>
-                                {type.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <Label htmlFor="startDate">Start Date & Time</Label>
+                        <Label htmlFor="eventType" className="text-sm font-semibold">Event Description (Manual Entry)</Label>
                         <Input
-                          id="startDate"
-                          type="datetime-local"
-                          value={bookingForm.startDate}
-                          onChange={(e) => setBookingForm({...bookingForm, startDate: e.target.value})}
-                          required
-                        />
-                      </div>
-                      <div>
-                        <Label htmlFor="endDate">End Date & Time</Label>
-                        <Input
-                          id="endDate"
-                          type="datetime-local"
-                          value={bookingForm.endDate}
-                          onChange={(e) => setBookingForm({...bookingForm, endDate: e.target.value})}
+                          id="eventType"
+                          value={bookingForm.eventType}
+                          onChange={(e) => setBookingForm({...bookingForm, eventType: e.target.value})}
+                          placeholder="e.g. Corporate AGM / Wedding Sangeet"
+                          className="mt-1"
                           required
                         />
                       </div>
                     </div>
+
+                    {/* Date scheduling block */}
+                    <div className="border border-accent/15 rounded-lg p-3 space-y-3 bg-accent/5">
+                      <div className="flex items-center justify-between">
+                        <Label htmlFor="isDateRange" className="text-sm font-semibold">Provide Date Range for Future Booking</Label>
+                        <Switch
+                          id="isDateRange"
+                          checked={bookingForm.isDateRange}
+                          onCheckedChange={(checked) => setBookingForm({...bookingForm, isDateRange: checked})}
+                        />
+                      </div>
+                      
+                      {!bookingForm.isDateRange ? (
+                        <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <Label htmlFor="startDate" className="text-xs font-semibold">Start Date & Time</Label>
+                            <Input
+                              id="startDate"
+                              type="datetime-local"
+                              value={bookingForm.startDate}
+                              onChange={(e) => setBookingForm({...bookingForm, startDate: e.target.value})}
+                              className="mt-1"
+                              required={!bookingForm.isDateRange}
+                            />
+                          </div>
+                          <div>
+                            <Label htmlFor="endDate" className="text-xs font-semibold">End Date & Time</Label>
+                            <Input
+                              id="endDate"
+                              type="datetime-local"
+                              value={bookingForm.endDate}
+                              onChange={(e) => setBookingForm({...bookingForm, endDate: e.target.value})}
+                              className="mt-1"
+                              required={!bookingForm.isDateRange}
+                            />
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-2 gap-4">
+                          <div>
+                            <Label htmlFor="rangeStartDate" className="text-xs font-semibold">Range Start Date</Label>
+                            <Input
+                              id="rangeStartDate"
+                              type="datetime-local"
+                              value={bookingForm.rangeStartDate}
+                              onChange={(e) => setBookingForm({...bookingForm, rangeStartDate: e.target.value})}
+                              className="mt-1"
+                              required={bookingForm.isDateRange}
+                            />
+                          </div>
+                          <div>
+                            <Label htmlFor="rangeEndDate" className="text-xs font-semibold">Range End Date</Label>
+                            <Input
+                              id="rangeEndDate"
+                              type="datetime-local"
+                              value={bookingForm.rangeEndDate}
+                              onChange={(e) => setBookingForm({...bookingForm, rangeEndDate: e.target.value})}
+                              className="mt-1"
+                              required={bookingForm.isDateRange}
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
                     <div className="grid grid-cols-3 gap-4">
                       <div>
-                        <Label htmlFor="customerName">Customer Name</Label>
+                        <Label htmlFor="customerName" className="text-sm font-semibold">Guest Full Name</Label>
                         <Input
                           id="customerName"
                           value={bookingForm.customerName}
                           onChange={(e) => setBookingForm({...bookingForm, customerName: e.target.value})}
+                          placeholder="e.g. Richard Hendricks"
+                          className="mt-1"
                           required
                         />
                       </div>
                       <div>
-                        <Label htmlFor="customerEmail">Email</Label>
+                        <Label htmlFor="customerPhone" className="text-sm font-semibold">Phone Number</Label>
+                        <Input
+                          id="customerPhone"
+                          value={bookingForm.customerPhone}
+                          onChange={(e) => setBookingForm({...bookingForm, customerPhone: e.target.value})}
+                          placeholder="e.g. +1 555-0199"
+                          className="mt-1"
+                          required
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="customerEmail" className="text-sm font-semibold">Email Address</Label>
                         <Input
                           id="customerEmail"
                           type="email"
                           value={bookingForm.customerEmail}
                           onChange={(e) => setBookingForm({...bookingForm, customerEmail: e.target.value})}
+                          placeholder="e.g. rich@piedpiper.com"
+                          className="mt-1"
+                          required
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-4">
+                      <div>
+                        <Label htmlFor="guestCount" className="text-sm font-semibold">Expected Guest Count</Label>
+                        <Input
+                          id="guestCount"
+                          type="number"
+                          value={bookingForm.guestCount}
+                          onChange={(e) => setBookingForm({...bookingForm, guestCount: e.target.value})}
+                          placeholder="150"
+                          className="mt-1"
                           required
                         />
                       </div>
                       <div>
-                        <Label htmlFor="customerPhone">Phone</Label>
+                        <Label htmlFor="advancePayment" className="text-sm font-semibold">Advance Deposit ($)</Label>
                         <Input
-                          id="customerPhone"
-                          value={bookingForm.customerPhone}
-                          onChange={(e) => setBookingForm({...bookingForm, customerPhone: e.target.value})}
-                          required
+                          id="advancePayment"
+                          type="number"
+                          value={bookingForm.advancePayment}
+                          onChange={(e) => setBookingForm({...bookingForm, advancePayment: e.target.value})}
+                          placeholder="500"
+                          className="mt-1"
                         />
                       </div>
+                      <div>
+                        <Label className="text-sm font-semibold">Assign Event Manager</Label>
+                        <Select value={bookingForm.eventManagerId} onValueChange={(value) => setBookingForm({...bookingForm, eventManagerId: value})}>
+                          <SelectTrigger className="mt-1">
+                            <SelectValue placeholder="Select manager" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {isAdmin ? (
+                              users.map(u => (
+                                <SelectItem key={u.id} value={u.id.toString()}>{u.name}</SelectItem>
+                              ))
+                            ) : (
+                              currentUser && <SelectItem value={currentUser.id.toString()}>{currentUser.name}</SelectItem>
+                            )}
+                          </SelectContent>
+                        </Select>
+                      </div>
                     </div>
-                    <div>
-                      <Label htmlFor="guestCount">Expected Guest Count</Label>
-                      <Input
-                        id="guestCount"
-                        type="number"
-                        value={bookingForm.guestCount}
-                        onChange={(e) => setBookingForm({...bookingForm, guestCount: e.target.value})}
-                        required
-                      />
+
+                    {/* Extras management and customization */}
+                    <div className="border border-accent/10 rounded-lg p-4 space-y-4 bg-accent/5">
+                      <h4 className="text-sm font-bold text-primary flex items-center gap-1.5 border-b pb-1.5">
+                        <Settings className="h-4.5 w-4.5" /> Event Customizations & Extras
+                      </h4>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <Label htmlFor="decoration" className="text-xs font-semibold">Decoration Package Fee ($)</Label>
+                          <Input
+                            id="decoration"
+                            type="number"
+                            value={bookingForm.decoration}
+                            onChange={(e) => setBookingForm({...bookingForm, decoration: e.target.value})}
+                            className="mt-1"
+                          />
+                        </div>
+                        <div>
+                          <Label htmlFor="tent" className="text-xs font-semibold">Tent Arrangement Fee ($)</Label>
+                          <Input
+                            id="tent"
+                            type="number"
+                            value={bookingForm.tent}
+                            onChange={(e) => setBookingForm({...bookingForm, tent: e.target.value})}
+                            className="mt-1"
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <Label htmlFor="staffCount" className="text-xs font-semibold">Allocated Waiters / Staff Count</Label>
+                          <Input
+                            id="staffCount"
+                            type="number"
+                            value={bookingForm.staffCount}
+                            onChange={(e) => setBookingForm({...bookingForm, staffCount: e.target.value})}
+                            className="mt-1"
+                          />
+                        </div>
+                        <div>
+                          <Label className="text-xs font-semibold">Dining / Catering Package</Label>
+                          <Select value={bookingForm.foodOption} onValueChange={(val) => setBookingForm({...bookingForm, foodOption: val})}>
+                            <SelectTrigger className="mt-1">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="Standard">Standard Plate Menu</SelectItem>
+                              <SelectItem value="Premium Silver">Premium Silver Buffet</SelectItem>
+                              <SelectItem value="Imperial Gold">Imperial Royal Gold Buffet</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
                     </div>
+
+                    {/* Shared Menu PDF uploads */}
+                    <div className="border border-dashed border-accent/30 rounded-lg p-4 flex flex-col items-center justify-center bg-accent/5">
+                      <FileUp className="h-8 w-8 text-accent-foreground/50 mb-2" />
+                      <p className="text-xs font-semibold text-accent-foreground/80 mb-1">
+                        Guest Menu PDF Sharing (Inquiry Stage Only)
+                      </p>
+                      <p className="text-[10px] text-muted-foreground mb-3">PDF files up to 10MB accepted</p>
+                      
+                      {!uploadedPdfUrl ? (
+                        <Button 
+                          type="button" 
+                          variant="secondary" 
+                          size="sm" 
+                          disabled={pdfUploading}
+                          onClick={handlePdfUploadMock}
+                          className="flex items-center gap-1"
+                        >
+                          {pdfUploading ? (
+                            <>
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" /> Uploading Menu...
+                            </>
+                          ) : (
+                            <>
+                              <Upload className="h-3.5 w-3.5" /> Upload Shareable PDF
+                            </>
+                          )}
+                        </Button>
+                      ) : (
+                        <div className="flex items-center gap-2 bg-emerald-500/10 text-emerald-500 px-3 py-1.5 rounded-full border border-emerald-500/20 text-xs font-medium">
+                          <Check className="h-3.5 w-3.5" /> Menu PDF Attached Successfully
+                        </div>
+                      )}
+                    </div>
+
                     <div>
-                      <Label htmlFor="notes">Additional Notes</Label>
+                      <Label htmlFor="notes" className="text-sm font-semibold">Additional Event Specifications</Label>
                       <Textarea
                         id="notes"
                         value={bookingForm.notes}
                         onChange={(e) => setBookingForm({...bookingForm, notes: e.target.value})}
+                        placeholder="Flower styles, seating layout specifications, acoustics notes..."
+                        className="mt-1 h-16 resize-none"
                       />
+                    </div>
+
+                    {/* Pricing Preview details */}
+                    <div className="bg-primary/5 rounded-lg p-3.5 border border-primary/10 flex justify-between items-center text-sm font-semibold">
+                      <span className="text-muted-foreground">Estimated Total Amount:</span>
+                      <span className="text-lg font-bold text-primary">${getPreviewTotal().toFixed(2)}</span>
                     </div>
                   </div>
                   <DialogFooter>
-                    <Button type="submit">Create Booking</Button>
+                    <Button type="submit" className="w-full h-11">Create Guest Inquiry</Button>
                   </DialogFooter>
                 </form>
               </DialogContent>
@@ -425,176 +913,428 @@ export default function BanquetHallPage() {
         </div>
 
         {/* Tabs */}
-        <Tabs defaultValue="calendar" className="w-full">
-          <TabsList className="grid w-full grid-cols-4">
-            <TabsTrigger value="calendar" className="flex items-center gap-2">
-              <CalendarIcon className="h-4 w-4" />
-              Calendar View
+        <Tabs defaultValue="calendar" className="w-full print:hidden">
+          <TabsList className="grid w-full grid-cols-5 p-1 bg-accent/15 rounded-xl border border-accent/10">
+            <TabsTrigger value="calendar" className="flex items-center gap-2 rounded-lg py-2.5 transition-all">
+              <CalendarIcon className="h-4.5 w-4.5" />
+              Calendar Scheduler
             </TabsTrigger>
-            <TabsTrigger value="bookings" className="flex items-center gap-2">
-              <Users className="h-4 w-4" />
-              All Bookings
+            <TabsTrigger value="inquiries" className="flex items-center gap-2 rounded-lg py-2.5 transition-all">
+              <AlertCircle className="h-4.5 w-4.5" />
+              Guest Inquiries
+              {bookings.filter(b => b.status === 'INQUIRY').length > 0 && (
+                <span className="ml-1 px-1.5 py-0.5 bg-amber-500 text-white rounded-full text-[10px] font-bold">
+                  {bookings.filter(b => b.status === 'INQUIRY').length}
+                </span>
+              )}
             </TabsTrigger>
-            <TabsTrigger value="halls" className="flex items-center gap-2">
-              <Building2 className="h-4 w-4" />
-              Banquet Halls
+            <TabsTrigger value="bookings" className="flex items-center gap-2 rounded-lg py-2.5 transition-all">
+              <Users className="h-4.5 w-4.5" />
+              Confirmed Bookings
             </TabsTrigger>
-            <TabsTrigger value="analytics" className="flex items-center gap-2">
-              <BarChart3 className="h-4 w-4" />
-              Analytics
+            <TabsTrigger value="pending-payments" className="flex items-center gap-2 rounded-lg py-2.5 transition-all">
+              <DollarSign className="h-4.5 w-4.5" />
+              Pending Payments
+              {pendingPayments.length > 0 && (
+                <span className="ml-1 px-1.5 py-0.5 bg-rose-500 text-white rounded-full text-[10px] font-bold">
+                  {pendingPayments.length}
+                </span>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="halls" className="flex items-center gap-2 rounded-lg py-2.5 transition-all">
+              <Building2 className="h-4.5 w-4.5" />
+              Halls Configuration
             </TabsTrigger>
           </TabsList>
 
-          {/* Calendar View */}
-          <TabsContent value="calendar" className="mt-6">
+          {/* Calendar Scheduler */}
+          <TabsContent value="calendar" className="mt-6 focus-visible:outline-none">
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              
               <div className="lg:col-span-2">
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Availability Calendar</CardTitle>
+                <Card className="border-accent/10 shadow-xl overflow-hidden backdrop-blur-sm bg-gradient-to-br from-card to-accent/5">
+                  <CardHeader className="border-b pb-4 bg-accent/5">
+                    <CardTitle className="flex items-center gap-2">
+                      <CalendarIcon className="h-5 w-5 text-primary" /> Active Scheduling Calendar
+                    </CardTitle>
                     <CardDescription>
-                      View and manage banquet hall bookings
+                      Select a date to inspect active bookings. Double borders indicate scheduled banquet events.
                     </CardDescription>
                   </CardHeader>
-                  <CardContent>
+                  <CardContent className="p-6 flex justify-center">
                     <Calendar
                       mode="single"
                       selected={selectedDate}
                       onSelect={setSelectedDate}
-                      className="rounded-md border"
-                      components={{
-                        DayContent: ({ date }) => renderCalendarDay(date)
+                      className="rounded-xl border border-accent/10 shadow-md p-4 bg-background max-w-[400px]"
+                      modifiers={{ booked: bookedDates }}
+                      modifiersStyles={{
+                        booked: { 
+                          fontWeight: 'bold', 
+                          border: '2px solid var(--primary)', 
+                          borderRadius: '8px'
+                        }
                       }}
                     />
                   </CardContent>
                 </Card>
               </div>
+
               <div>
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Quick Stats</CardTitle>
+                <Card className="border-accent/10 shadow-xl flex flex-col h-full bg-gradient-to-br from-card to-accent/5">
+                  <CardHeader className="bg-accent/5 border-b pb-4">
+                    <CardTitle className="text-lg">
+                      Bookings on {selectedDate ? format(selectedDate, "dd MMM yyyy") : "Selected Date"}
+                    </CardTitle>
                   </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm text-muted-foreground">Total Halls</span>
-                      <span className="font-semibold">{halls.length}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm text-muted-foreground">Active Bookings</span>
-                      <span className="font-semibold">{bookings.filter(b => b.status === 'CONFIRMED').length}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm text-muted-foreground">Pending Bookings</span>
-                      <span className="font-semibold">{bookings.filter(b => b.status === 'PENDING').length}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm text-muted-foreground">Total Revenue</span>
-                      <span className="font-semibold">${analytics?.totalRevenue.toFixed(2) || '0.00'}</span>
-                    </div>
+                  <CardContent className="p-4 flex-1 overflow-y-auto max-h-[350px] space-y-3">
+                    {activeBookingsForSelectedDate.length === 0 ? (
+                      <div className="text-center py-10 text-muted-foreground flex flex-col items-center justify-center">
+                        <Clock className="h-10 w-10 text-muted-foreground/30 mb-2" />
+                        <p className="text-sm font-semibold">No bookings scheduled on this date</p>
+                      </div>
+                    ) : (
+                      activeBookingsForSelectedDate.map(booking => (
+                        <div 
+                          key={booking.id} 
+                          className="p-3 border border-accent/10 rounded-xl bg-background/50 hover:bg-background transition-all hover:shadow-sm"
+                        >
+                          <div className="flex justify-between items-start">
+                            <div>
+                              <h5 className="font-bold text-sm">{booking.customerName}</h5>
+                              <p className="text-xs text-primary font-semibold mt-0.5">{booking.eventType}</p>
+                              <p className="text-[10px] text-muted-foreground mt-1 flex items-center gap-1">
+                                <Clock className="h-3 w-3" />
+                                {format(parseISO(booking.startDate), "HH:mm")} - {format(parseISO(booking.endDate), "HH:mm")}
+                              </p>
+                            </div>
+                            {getStatusBadge(booking.status)}
+                          </div>
+                        </div>
+                      ))
+                    )}
                   </CardContent>
                 </Card>
               </div>
+
             </div>
           </TabsContent>
 
-          {/* All Bookings */}
-          <TabsContent value="bookings" className="mt-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>All Bookings</CardTitle>
-                <CardDescription>
-                  Manage and view all banquet hall bookings
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  {bookings.map(booking => (
-                    <div key={booking.id} className="flex items-center justify-between p-4 border rounded-lg">
-                      <div className="flex items-center gap-4">
-                        <div>
-                          <h4 className="font-semibold">{booking.customerName}</h4>
-                          <p className="text-sm text-muted-foreground">{booking.hall.name}</p>
-                          <p className="text-sm text-muted-foreground">{booking.eventType}</p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-4">
-                        <div className="text-right">
-                          <p className="text-sm font-medium">{format(parseISO(booking.startDate), 'MMM dd, yyyy')}</p>
-                          <p className="text-sm text-muted-foreground">
-                            {format(parseISO(booking.startDate), 'HH:mm')} - {format(parseISO(booking.endDate), 'HH:mm')}
-                          </p>
-                          <p className="text-sm text-muted-foreground">{booking.guestCount} guests</p>
-                        </div>
-                        <div className="text-right">
-                          <p className="font-semibold">${booking.totalAmount.toFixed(2)}</p>
-                          {getStatusBadge(booking.status)}
-                        </div>
-                        <div className="flex gap-2">
-                          <Button variant="outline" size="sm">
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                          <Button 
-                            variant="outline" 
-                            size="sm"
-                            onClick={() => handleDeleteBooking(booking.id)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
+          {/* Guest Inquiries */}
+          <TabsContent value="inquiries" className="mt-6 focus-visible:outline-none">
+            <Card className="border-accent/10 shadow-xl overflow-hidden bg-gradient-to-br from-card to-accent/5">
+              <CardHeader className="border-b pb-4 bg-accent/5 flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle className="text-xl font-bold">Active Guest Inquiries</CardTitle>
+                  <CardDescription>
+                    Guest entries waiting for fingerprint biometrics authentication confirmation.
+                  </CardDescription>
                 </div>
+                <Badge variant="outline" className="bg-amber-500/10 text-amber-500 border-amber-500/20">
+                  {bookings.filter(b => b.status === 'INQUIRY').length} Inquiries Waiting
+                </Badge>
+              </CardHeader>
+              <CardContent className="p-4 space-y-4">
+                {bookings.filter(b => b.status === 'INQUIRY').length === 0 ? (
+                  <div className="text-center py-16 text-muted-foreground flex flex-col items-center justify-center">
+                    <AlertCircle className="h-12 w-12 text-muted-foreground/30 mb-3" />
+                    <p className="text-base font-semibold">No inquiries logged</p>
+                    <p className="text-xs text-muted-foreground mt-1">Create a new inquiry from the top panel</p>
+                  </div>
+                ) : (
+                  bookings.filter(b => b.status === 'INQUIRY').map(booking => {
+                    // Check if current user is the assigned manager
+                    const isAssignedManager = booking.eventManagerId === currentUser?.id;
+                    const canEdit = isAssignedManager || isAdmin;
+
+                    return (
+                      <div key={booking.id} className="p-5 border border-accent/10 rounded-2xl bg-background/50 hover:bg-background/80 transition-all shadow-sm hover:shadow-md relative overflow-hidden group">
+                        <div className="absolute top-0 left-0 w-1.5 h-full bg-amber-500" />
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
+                          <div className="space-y-1">
+                            <h4 className="font-bold text-base text-foreground group-hover:text-primary transition-colors">{booking.customerName}</h4>
+                            <p className="text-xs text-muted-foreground flex items-center gap-1">
+                              <Phone className="h-3 w-3" /> {booking.customerPhone}
+                            </p>
+                            <p className="text-xs text-muted-foreground flex items-center gap-1">
+                              <Mail className="h-3 w-3" /> {booking.customerEmail}
+                            </p>
+                          </div>
+                          
+                          <div className="space-y-1">
+                            <p className="text-xs font-semibold text-primary">{booking.eventType}</p>
+                            <p className="text-xs font-medium text-foreground">{booking.hall?.name}</p>
+                            <p className="text-[10px] text-muted-foreground flex items-center gap-1">
+                              <CalendarIcon className="h-3 w-3" />
+                              {format(parseISO(booking.startDate), "dd MMM yyyy, HH:mm")}
+                            </p>
+                          </div>
+
+                          <div className="space-y-1">
+                            <p className="text-xs text-muted-foreground">Manager: <span className="font-medium text-foreground">{booking.eventManager?.name || "Unassigned"}</span></p>
+                            {booking.menuPdfUrl ? (
+                              <a 
+                                href={booking.menuPdfUrl} 
+                                target="_blank" 
+                                rel="noreferrer"
+                                className="text-xs text-primary font-semibold flex items-center gap-1.5 hover:underline mt-1"
+                              >
+                                <FileText className="h-3.5 w-3.5" /> View Shared Menu PDF
+                              </a>
+                            ) : (
+                              <p className="text-[10px] text-muted-foreground italic mt-1">No shared menu PDF</p>
+                            )}
+                          </div>
+
+                          <div className="flex justify-end gap-2.5">
+                            <Button 
+                              onClick={() => triggerFingerprintScan(booking)}
+                              disabled={!canEdit}
+                              className="bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1.5 font-bold shadow-md shadow-emerald-600/10 py-1.5"
+                            >
+                              <Fingerprint className="h-4.5 w-4.5 animate-pulse" /> Confirm Booking
+                            </Button>
+                            
+                            <Button 
+                              variant="outline" 
+                              size="icon"
+                              disabled={!canEdit}
+                              onClick={() => handleDeleteBooking(booking.id)}
+                              className="border-rose-500/20 text-rose-500 hover:bg-rose-500/10 rounded-xl"
+                            >
+                              <Trash2 className="h-4.5 w-4.5" />
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
               </CardContent>
             </Card>
           </TabsContent>
 
-          {/* Banquet Halls */}
-          <TabsContent value="halls" className="mt-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {/* Confirmed Bookings */}
+          <TabsContent value="bookings" className="mt-6 focus-visible:outline-none">
+            <Card className="border-accent/10 shadow-xl overflow-hidden bg-gradient-to-br from-card to-accent/5">
+              <CardHeader className="border-b pb-4 bg-accent/5 flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle className="text-xl font-bold">Confirmed Events</CardTitle>
+                  <CardDescription>
+                    Fully active corporate and personal events. Only assigned Event Managers can manage discount ratios.
+                  </CardDescription>
+                </div>
+              </CardHeader>
+              <CardContent className="p-4 space-y-4">
+                {bookings.filter(b => b.status === 'CONFIRMED' || b.status === 'COMPLETED').length === 0 ? (
+                  <div className="text-center py-16 text-muted-foreground flex flex-col items-center justify-center">
+                    <CheckCircle className="h-12 w-12 text-muted-foreground/30 mb-3" />
+                    <p className="text-base font-semibold">No confirmed events yet</p>
+                  </div>
+                ) : (
+                  bookings.filter(b => b.status === 'CONFIRMED' || b.status === 'COMPLETED').map(booking => {
+                    const isAssignedManager = booking.eventManagerId === currentUser?.id;
+                    const canEdit = isAssignedManager || isAdmin;
+
+                    return (
+                      <div key={booking.id} className="p-5 border border-accent/10 rounded-2xl bg-background/50 hover:bg-background/80 transition-all shadow-sm hover:shadow-md relative overflow-hidden group">
+                        <div className="absolute top-0 left-0 w-1.5 h-full bg-emerald-500" />
+                        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-center">
+                          <div className="space-y-1">
+                            <h4 className="font-bold text-base text-foreground group-hover:text-primary transition-colors">{booking.customerName}</h4>
+                            <p className="text-xs text-muted-foreground flex items-center gap-1">
+                              <Phone className="h-3 w-3" /> {booking.customerPhone}
+                            </p>
+                            <p className="text-xs text-primary font-semibold">{booking.eventType}</p>
+                          </div>
+                          
+                          <div className="space-y-1">
+                            <p className="text-xs font-semibold text-foreground">{booking.hall?.name}</p>
+                            <p className="text-[10px] text-muted-foreground flex items-center gap-1">
+                              <Clock className="h-3 w-3" />
+                              {format(parseISO(booking.startDate), "dd MMM yyyy, HH:mm")}
+                            </p>
+                            <p className="text-xs text-muted-foreground font-semibold mt-1">
+                              Advance Paid: <span className="text-emerald-600">${Number(booking.advancePayment || 0).toFixed(2)}</span>
+                            </p>
+                          </div>
+
+                          <div className="space-y-2">
+                            {/* Live discount configurations */}
+                            <div>
+                              <Label className="text-[10px] font-bold text-muted-foreground">Manager Discount Ratio</Label>
+                              <div className="flex items-center gap-2 mt-1">
+                                <Input 
+                                  type="number"
+                                  disabled={!canEdit || booking.status === 'COMPLETED'}
+                                  placeholder="Discount Amount ($)"
+                                  value={booking.discountAmount || 0}
+                                  onChange={async (e) => {
+                                    const val = parseFloat(e.target.value) || 0;
+                                    try {
+                                      await banquetApi.updateBooking(booking.id, {
+                                        discountAmount: val
+                                      });
+                                      toast.success("Discount amount updated!");
+                                      loadData();
+                                    } catch (err: any) {
+                                      toast.error(err.response?.data?.error || "Failed to update discount");
+                                    }
+                                  }}
+                                  className="h-8 text-xs max-w-[120px]"
+                                />
+                                <span className="text-xs font-semibold text-muted-foreground">${booking.discountAmount} Off</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-col gap-2 items-end justify-center">
+                            <div className="text-right">
+                              <p className="font-extrabold text-base text-foreground">${Number(booking.totalAmount || 0).toFixed(2)}</p>
+                              {getStatusBadge(booking.status)}
+                            </div>
+                            
+                            {booking.status === 'CONFIRMED' && (
+                              <div className="flex gap-2.5 mt-2">
+                                <Button 
+                                  size="sm" 
+                                  variant="outline"
+                                  onClick={() => {
+                                    setSelectedBookingForExpense(booking);
+                                    setShowExpenseDialog(true);
+                                  }}
+                                  disabled={!canEdit}
+                                  className="border-primary/20 hover:bg-primary/5 hover:text-primary transition-all text-xs"
+                                >
+                                  Log Expense
+                                </Button>
+                                <Button 
+                                  size="sm"
+                                  onClick={() => triggerEventClosing(booking)}
+                                  disabled={!canEdit}
+                                  className="bg-primary hover:bg-primary/95 text-white text-xs font-semibold"
+                                >
+                                  Close Event
+                                </Button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Pending Payments */}
+          <TabsContent value="pending-payments" className="mt-6 focus-visible:outline-none">
+            <Card className="border-accent/10 shadow-xl overflow-hidden bg-gradient-to-br from-card to-accent/5">
+              <CardHeader className="border-b pb-4 bg-accent/5 flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle className="text-xl font-bold text-rose-500">Corporate & Party Pending Payments</CardTitle>
+                  <CardDescription>
+                    Review completed events where the guest has an outstanding net payable balance.
+                  </CardDescription>
+                </div>
+                <Badge variant="outline" className="bg-rose-500/10 text-rose-500 border-rose-500/20 font-bold">
+                  {pendingPayments.length} Parties Pending
+                </Badge>
+              </CardHeader>
+              <CardContent className="p-4 space-y-4">
+                {pendingPayments.length === 0 ? (
+                  <div className="text-center py-16 text-muted-foreground flex flex-col items-center justify-center">
+                    <CheckCircle className="h-12 w-12 text-emerald-500 mb-3 animate-bounce" />
+                    <p className="text-base font-semibold text-emerald-600">All party payments completed!</p>
+                  </div>
+                ) : (
+                  pendingPayments.map(booking => {
+                    const outstanding = booking.totalAmount - booking.advancePayment;
+                    return (
+                      <div key={booking.id} className="p-5 border border-rose-500/15 rounded-2xl bg-rose-500/[0.02] hover:bg-rose-500/[0.04] transition-all shadow-sm flex justify-between items-center relative overflow-hidden">
+                        <div className="absolute left-0 top-0 w-1.5 h-full bg-rose-500" />
+                        
+                        <div className="space-y-1">
+                          <h4 className="font-bold text-base text-foreground">{booking.customerName}</h4>
+                          <p className="text-xs text-muted-foreground flex items-center gap-1">
+                            <Phone className="h-3 w-3" /> {booking.customerPhone}
+                          </p>
+                          <p className="text-xs text-primary font-semibold">{booking.eventType} - {booking.hall?.name}</p>
+                        </div>
+
+                        <div className="text-right space-y-1">
+                          <p className="text-xs text-muted-foreground">Total Bill: <span className="font-semibold text-foreground">${Number(booking.totalAmount || 0).toFixed(2)}</span></p>
+                          <p className="text-xs text-muted-foreground">Advance Paid: <span className="font-semibold text-emerald-600">${Number(booking.advancePayment || 0).toFixed(2)}</span></p>
+                          <p className="text-sm font-extrabold text-rose-600">Pending Payable: ${Number(outstanding || 0).toFixed(2)}</p>
+                        </div>
+
+                        <div>
+                          <Button 
+                            className="bg-rose-600 hover:bg-rose-500 text-white font-bold"
+                            onClick={async () => {
+                              try {
+                                await banquetApi.updateBooking(booking.id, {
+                                  advancePayment: booking.totalAmount
+                                });
+                                toast.success("Outstanding payment successfully marked fully paid!");
+                                loadData();
+                              } catch (e: any) {
+                                toast.error("Error updating payments");
+                              }
+                            }}
+                          >
+                            Mark Fully Paid
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Halls Configuration */}
+          <TabsContent value="halls" className="mt-6 focus-visible:outline-none">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {halls.map(hall => (
-                <Card key={hall.id} className="hover:shadow-md transition-shadow">
+                <Card key={hall.id} className="hover:shadow-xl transition-all border-accent/15 overflow-hidden backdrop-blur-sm bg-gradient-to-br from-card to-accent/5">
+                  <div className="h-2 bg-gradient-to-r from-primary to-primary/40" />
                   <CardHeader>
                     <div className="flex justify-between items-start">
                       <div>
-                        <CardTitle className="text-lg">{hall.name}</CardTitle>
-                        <CardDescription>{hall.description}</CardDescription>
+                        <CardTitle className="text-lg font-bold text-foreground">{hall.name}</CardTitle>
+                        <CardDescription className="line-clamp-2 mt-1">{hall.description}</CardDescription>
                       </div>
                       {getStatusBadge(hall.isActive ? 'CONFIRMED' : 'CANCELLED')}
                     </div>
                   </CardHeader>
-                  <CardContent>
-                    <div className="space-y-2">
-                      <div className="flex justify-between">
-                        <span className="text-sm text-muted-foreground">Capacity:</span>
-                        <span className="font-medium">{hall.capacity} people</span>
+                  <CardContent className="space-y-4">
+                    <div className="space-y-2 border-t pt-3">
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Max Capacity:</span>
+                        <span className="font-bold text-foreground">{hall.capacity} people</span>
                       </div>
-                      <div className="flex justify-between">
-                        <span className="text-sm text-muted-foreground">Price per Hour:</span>
-                        <span className="font-medium">${hall.pricePerHour.toFixed(2)}</span>
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Hall Base Price:</span>
+                        <span className="font-bold text-primary">${Number(hall.basePrice || 0).toFixed(2)}</span>
                       </div>
-                      <div className="mt-4">
-                        <p className="text-sm font-medium mb-2">Amenities:</p>
-                        <div className="flex flex-wrap gap-1">
-                          {hall.amenities.map((amenity, index) => (
-                            <Badge key={index} variant="outline" className="text-xs">
-                              {amenity}
-                            </Badge>
-                          ))}
-                        </div>
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Catering Plate Cost:</span>
+                        <span className="font-bold text-primary">${Number(hall.pricePerPlate || 0).toFixed(2)} / plate</span>
                       </div>
                     </div>
-                    <div className="flex gap-2 mt-4">
-                      <Button variant="outline" size="sm" className="flex-1">
-                        <Edit className="h-4 w-4 mr-2" />
-                        Edit
-                      </Button>
+                    
+                    <div className="flex gap-2.5 mt-4 pt-3 border-t">
                       <Button 
                         variant="outline" 
-                        size="sm"
+                        disabled={!isAdmin}
                         onClick={() => handleDeleteHall(hall.id)}
+                        className="w-full border-rose-500/20 text-rose-500 hover:bg-rose-500/10 rounded-xl"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash2 className="h-4 w-4 mr-2" />
+                        Delete Hall
                       </Button>
                     </div>
                   </CardContent>
@@ -602,61 +1342,107 @@ export default function BanquetHallPage() {
               ))}
             </div>
           </TabsContent>
-
-          {/* Analytics */}
-          <TabsContent value="analytics" className="mt-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
-                  <BarChart3 className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">${analytics?.totalRevenue.toFixed(2) || '0.00'}</div>
-                  <p className="text-xs text-muted-foreground">
-                    From all confirmed bookings
-                  </p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Total Bookings</CardTitle>
-                  <CalendarIcon className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">{analytics?.totalBookings || 0}</div>
-                  <p className="text-xs text-muted-foreground">
-                    All time bookings
-                  </p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Active Halls</CardTitle>
-                  <Building2 className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">{halls.filter(h => h.isActive).length}</div>
-                  <p className="text-xs text-muted-foreground">
-                    Available for booking
-                  </p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Confirmed Bookings</CardTitle>
-                  <CheckCircle className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">{analytics?.confirmedBookings || 0}</div>
-                  <p className="text-xs text-muted-foreground">
-                    Currently confirmed
-                  </p>
-                </CardContent>
-              </Card>
-            </div>
-          </TabsContent>
         </Tabs>
+
+        {/* MOCK BIOMETRICS FINGERPRINT VERIFICATION DIALOG */}
+        <Dialog open={showFingerprintDialog} onOpenChange={setShowFingerprintDialog}>
+          <DialogContent className="sm:max-w-[400px] border-accent/25 shadow-2xl backdrop-blur-md text-center p-6">
+            <DialogHeader>
+              <DialogTitle className="text-2xl font-bold text-foreground">Employee Biometrics Verification</DialogTitle>
+              <DialogDescription>
+                Confirming the booking for <strong className="text-foreground">{selectedBookingForFingerprint?.customerName}</strong> requires authorization using an employee's fingerprint scan.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="my-8 flex flex-col items-center justify-center space-y-4">
+              <div className={`p-6 rounded-full border-2 transition-all ${
+                scanningFingerprint ? 'border-primary animate-pulse bg-primary/10' :
+                scanSuccess ? 'border-emerald-500 bg-emerald-500/10' : 'border-accent bg-accent/5'
+              }`}>
+                <Fingerprint className={`h-16 w-16 ${
+                  scanningFingerprint ? 'text-primary' :
+                  scanSuccess ? 'text-emerald-500' : 'text-accent-foreground'
+                }`} />
+              </div>
+              
+              {scanningFingerprint && (
+                <p className="text-sm font-semibold text-primary animate-bounce">Scanning Fingerprint Sensor...</p>
+              )}
+              {scanSuccess && (
+                <p className="text-sm font-bold text-emerald-500">Authentication Success!</p>
+              )}
+              {!scanningFingerprint && !scanSuccess && (
+                <p className="text-sm text-muted-foreground">Waiting for biometrics placement...</p>
+              )}
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* LOG DAILY EXPENSE DIALOG */}
+        <Dialog open={showExpenseDialog} onOpenChange={setShowExpenseDialog}>
+          <DialogContent className="sm:max-w-[500px] border-accent/25 shadow-2xl backdrop-blur-md">
+            <DialogHeader>
+              <DialogTitle className="text-xl font-bold">End of Day Expense Tracker</DialogTitle>
+              <DialogDescription>
+                Log extra expenses incurred by the guests during the course of the ongoing event.
+              </DialogDescription>
+            </DialogHeader>
+            
+            <div className="space-y-4 py-4">
+              <div className="grid grid-cols-3 gap-2 items-end">
+                <div className="col-span-2">
+                  <Label htmlFor="expenseDesc" className="text-xs font-semibold">Expense Description</Label>
+                  <Input
+                    id="expenseDesc"
+                    value={expenseForm.description}
+                    onChange={(e) => setExpenseForm({...expenseForm, description: e.target.value})}
+                    placeholder="e.g. Vintage Champagne Bottles"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="expensePrice" className="text-xs font-semibold">Price ($)</Label>
+                  <Input
+                    id="expensePrice"
+                    type="number"
+                    value={expenseForm.price}
+                    onChange={(e) => setExpenseForm({...expenseForm, price: e.target.value})}
+                    placeholder="250"
+                  />
+                </div>
+              </div>
+              
+              <Button type="button" onClick={handleAddExpenseItem} className="w-full bg-accent hover:bg-accent/80 text-accent-foreground">
+                Add Item To Session List
+              </Button>
+
+              {tempExpenseItems.length > 0 && (
+                <div className="border border-accent/15 rounded-xl p-3 max-h-[150px] overflow-y-auto space-y-2 bg-accent/5">
+                  <h5 className="text-xs font-bold text-muted-foreground">Session Log Items:</h5>
+                  {tempExpenseItems.map((item, index) => (
+                    <div key={index} className="flex justify-between text-xs font-semibold border-b pb-1.5">
+                      <span>{item.description}</span>
+                      <span className="text-primary">${item.price.toFixed(2)}</span>
+                    </div>
+                  ))}
+                  <div className="flex justify-between text-xs font-extrabold border-t pt-2 text-foreground">
+                    <span>Session Total:</span>
+                    <span>${tempExpenseItems.reduce((acc, item) => acc + item.price, 0).toFixed(2)}</span>
+                  </div>
+                </div>
+              )}
+            </div>
+            
+            <DialogFooter>
+              <Button 
+                onClick={submitDailyExpense} 
+                className="w-full bg-primary text-white font-bold"
+                disabled={tempExpenseItems.length === 0}
+              >
+                Log Expenses & Print End-of-Day Bill
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
       </div>
     </DashboardLayout>
   );

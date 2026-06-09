@@ -18,6 +18,9 @@ export interface OrderItem {
     name: string;
     description?: string;
     imageUrl?: string;
+    isGstApplicable?: boolean;
+    cgst?: number | string;
+    sgst?: number | string;
     itemInventories?: Array<{
       id: number;
       quantity: number | string;
@@ -78,6 +81,8 @@ export interface PaymentDetails {
   notes?: string;
   taxPercentage?: number;
   taxAmount?: number;
+  cgstAmount?: number;
+  sgstAmount?: number;
   subtotal?: number;
   // For complimentary orders
   complimentaryCustomerName?: string;

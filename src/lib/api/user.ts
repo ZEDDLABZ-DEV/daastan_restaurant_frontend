@@ -64,6 +64,32 @@ export const authApi = {
       recipientName
     });
     return response.data;
+  },
+
+  // Staff management & biometric tracking
+  createStaff: async (data: any) => {
+    const response = await apiClient.post("/users/create-staff", data);
+    return response.data;
+  },
+
+  updateStaff: async (data: any) => {
+    const response = await apiClient.put("/users/update-staff", data);
+    return response.data;
+  },
+
+  fingerprintClock: async (fingerprintId: string) => {
+    const response = await apiClient.post("/users/fingerprint-clock", { fingerprintId });
+    return response.data;
+  },
+
+  sendSMS: async (phone: string, declarationText: string) => {
+    const response = await apiClient.post("/users/send-sms", { phone, declarationText });
+    return response.data;
+  },
+
+  getAttendanceLogs: async () => {
+    const response = await apiClient.get("/users/attendance-logs");
+    return response.data;
   }
 };
 

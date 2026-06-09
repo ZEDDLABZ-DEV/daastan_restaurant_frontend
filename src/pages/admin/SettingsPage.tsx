@@ -13,32 +13,47 @@ import { toast } from "sonner";
 
 export default function SettingsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  
+
   // Get current tab from URL params, default to "general"
   const currentTab = searchParams.get("tab") || "general";
-  
+
   // GST Settings state
   const [gstSettings, setGstSettings] = useState<GstSettings>({
     isGstApplicable: false,
     gstPercentage: 0
   });
+  const [gstPercentageInput, setGstPercentageInput] = useState<string>("");
   const [loadingGst, setLoadingGst] = useState(false);
   const [savingGst, setSavingGst] = useState(false);
-  
+
+  // Booking Prefix state
+  const [bookingPrefix, setBookingPrefix] = useState<string>("DN-");
+  const [savingPrefix, setSavingPrefix] = useState(false);
+
   // Handle tab change and update URL
   const handleTabChange = (value: string) => {
     const newSearchParams = new URLSearchParams(searchParams);
     newSearchParams.set("tab", value);
     setSearchParams(newSearchParams);
   };
-  
-  // Load GST settings
+
+  // Load GST and Prefix settings
   useEffect(() => {
-    const loadGstSettings = async () => {
+    const loadSettings = async () => {
       try {
         setLoadingGst(true);
         const settings = await settingsApi.getGstSettings();
         setGstSettings(settings);
+        setGstPercentageInput(settings.gstPercentage.toString());
+
+        try {
+          const prefixSetting = await settingsApi.getSetting("roomBookingPrefix");
+          if (prefixSetting && prefixSetting.value) {
+            setBookingPrefix(prefixSetting.value.prefix || "DN-");
+          }
+        } catch {
+          console.log("No custom room booking prefix found, using default");
+        }
       } catch (error) {
         console.error('Error loading GST settings:', error);
         toast.error('Failed to load GST settings');
@@ -46,12 +61,12 @@ export default function SettingsPage() {
         setLoadingGst(false);
       }
     };
-    
+
     if (currentTab === 'pos') {
-      loadGstSettings();
+      loadSettings();
     }
   }, [currentTab]);
-  
+
   // Handle GST settings update
   const handleGstUpdate = async () => {
     try {
@@ -65,23 +80,49 @@ export default function SettingsPage() {
       setSavingGst(false);
     }
   };
-  
+
+  // Handle prefix update
+  const handlePrefixUpdate = async () => {
+    try {
+      setSavingPrefix(true);
+      await settingsApi.updateSetting("roomBookingPrefix", { prefix: bookingPrefix }, "Prefix format for room booking serial numbers");
+      toast.success('Room Booking Prefix updated successfully');
+    } catch (error) {
+      console.error('Error updating booking prefix:', error);
+      toast.error('Failed to update booking prefix settings');
+    } finally {
+      setSavingPrefix(false);
+    }
+  };
+
   // Handle GST toggle
   const handleGstToggle = (checked: boolean) => {
+    const defaultPercentage = checked ? (parseFloat(gstPercentageInput) || 18) : 0;
     setGstSettings({
       isGstApplicable: checked,
-      gstPercentage: checked ? gstSettings.gstPercentage : 0
+      gstPercentage: defaultPercentage
     });
+    if (checked) {
+      setGstPercentageInput(defaultPercentage.toString());
+    }
   };
-  
+
   // Handle GST percentage change
   const handleGstPercentageChange = (value: string) => {
+    setGstPercentageInput(value);
+    if (value === "") {
+      setGstSettings(prev => ({
+        ...prev,
+        gstPercentage: 0
+      }));
+      return;
+    }
     const numValue = parseFloat(value);
     if (!isNaN(numValue) && numValue >= 0 && numValue <= 100) {
-      setGstSettings({
-        ...gstSettings,
+      setGstSettings(prev => ({
+        ...prev,
         gstPercentage: numValue
-      });
+      }));
     }
   };
 
@@ -92,17 +133,17 @@ export default function SettingsPage() {
           <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
           <p className="text-muted-foreground">Manage your application settings and preferences.</p>
         </div>
-        
+
         <Tabs value={currentTab} onValueChange={handleTabChange} className="w-full">
           <TabsList className="mb-4">
             <TabsTrigger value="general">General Settings</TabsTrigger>
-            <TabsTrigger value="pos">POS Settings</TabsTrigger>
+            <TabsTrigger value="pos">GST & POS Settings</TabsTrigger>
             <TabsTrigger value="notifications">Notifications</TabsTrigger>
             <TabsTrigger value="security">Security</TabsTrigger>
             <TabsTrigger value="appearance">Appearance</TabsTrigger>
             <TabsTrigger value="system">System</TabsTrigger>
           </TabsList>
-          
+
           <TabsContent value="general" className="space-y-4">
             <Card>
               <CardHeader>
@@ -133,12 +174,12 @@ export default function SettingsPage() {
                     <Input id="language" placeholder="Select language" />
                   </div>
                 </div>
-                
+
                 <div className="flex items-center space-x-2">
                   <Switch id="maintenance-mode" />
                   <Label htmlFor="maintenance-mode">Maintenance Mode</Label>
                 </div>
-                
+
                 <div className="flex items-center space-x-2">
                   <Switch id="auto-backup" />
                   <Label htmlFor="auto-backup">Automatic Backups</Label>
@@ -146,16 +187,16 @@ export default function SettingsPage() {
               </CardContent>
             </Card>
           </TabsContent>
-          
+
           <TabsContent value="pos" className="space-y-4">
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Receipt className="h-5 w-5" />
-                  POS Settings
+                  GST & POS Settings
                 </CardTitle>
                 <CardDescription>
-                  Configure Point of Sale system settings including GST.
+                  Configure global GST configuration and Point of Sale settings.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -170,7 +211,7 @@ export default function SettingsPage() {
                         <div className="space-y-0.5">
                           <Label htmlFor="gst-applicable">GST Applicable</Label>
                           <p className="text-sm text-muted-foreground">
-                            Enable or disable GST for all POS transactions
+                            Enable or disable GST globally (applies to Room Bookings and Restaurant POS)
                           </p>
                         </div>
                         <Switch
@@ -179,31 +220,44 @@ export default function SettingsPage() {
                           onCheckedChange={handleGstToggle}
                         />
                       </div>
-                      
+
                       {gstSettings.isGstApplicable && (
-                        <div className="space-y-2">
-                          <Label htmlFor="gst-percentage">GST Percentage (%)</Label>
-                          <Input
-                            id="gst-percentage"
-                            type="number"
-                            min="0"
-                            max="100"
-                            step="0.01"
-                            value={gstSettings.gstPercentage}
-                            onChange={(e) => handleGstPercentageChange(e.target.value)}
-                            placeholder="Enter GST percentage"
-                          />
-                          <p className="text-xs text-muted-foreground">
-                            Enter the GST percentage (0-100) that will be applied to all orders
-                          </p>
+                        <div className="space-y-4">
+                          <div className="space-y-2">
+                            <Label htmlFor="gst-percentage">Total GST Percentage (%)</Label>
+                            <Input
+                              id="gst-percentage"
+                              type="number"
+                              min="0"
+                              max="100"
+                              step="0.01"
+                              value={gstPercentageInput}
+                              onChange={(e) => handleGstPercentageChange(e.target.value)}
+                              placeholder="Enter GST percentage"
+                            />
+                            <p className="text-xs text-muted-foreground">
+                              Enter the total GST percentage (0-100) that will be configured globally
+                            </p>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-indigo-50 border border-indigo-100 rounded-xl">
+                            <div>
+                              <span className="text-xs text-indigo-750 uppercase tracking-wider block font-bold">CGST (9% split)</span>
+                              <span className="text-lg font-bold text-indigo-950">{(gstSettings.gstPercentage / 2).toFixed(2)}%</span>
+                            </div>
+                            <div>
+                              <span className="text-xs text-indigo-750 uppercase tracking-wider block font-bold">SGST (9% split)</span>
+                              <span className="text-lg font-bold text-indigo-950">{(gstSettings.gstPercentage / 2).toFixed(2)}%</span>
+                            </div>
+                          </div>
                         </div>
                       )}
                     </div>
-                    
+
                     <div className="pt-4 border-t">
-                      <Button 
+                      <Button
                         onClick={handleGstUpdate}
-                        disabled={savingGst || (gstSettings.isGstApplicable && gstSettings.gstPercentage <= 0)}
+                        disabled={savingGst}
                       >
                         {savingGst ? 'Saving...' : 'Save GST Settings'}
                       </Button>
@@ -212,8 +266,58 @@ export default function SettingsPage() {
                 )}
               </CardContent>
             </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Receipt className="h-5 w-5" />
+                  Room Booking Prefix Format
+                </CardTitle>
+                <CardDescription>
+                  Configure the serial number format and prefix for room bookings.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {loadingGst ? (
+                  <div className="text-center py-4">
+                    <p className="text-muted-foreground">Loading settings...</p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="space-y-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="booking-prefix">Room Booking Prefix</Label>
+                        <Input
+                          id="booking-prefix"
+                          value={bookingPrefix}
+                          onChange={(e) => setBookingPrefix(e.target.value)}
+                          placeholder="e.g. DN-"
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          This prefix will be prepended to room booking ID numbers (e.g. "{bookingPrefix}00001")
+                        </p>
+                      </div>
+
+                      <div className="p-4 bg-gray-50 border border-gray-100 rounded-xl space-y-1">
+                        <span className="text-xs text-muted-foreground uppercase tracking-wider block font-bold">Example Serial Number</span>
+                        <span className="text-lg font-bold text-indigo-900">{bookingPrefix || 'DN-'}00042</span>
+                      </div>
+                    </div>
+
+                    <div className="pt-4 border-t">
+                      <Button
+                        onClick={handlePrefixUpdate}
+                        disabled={savingPrefix}
+                      >
+                        {savingPrefix ? 'Saving...' : 'Save Prefix Settings'}
+                      </Button>
+                    </div>
+                  </>
+                )}
+              </CardContent>
+            </Card>
           </TabsContent>
-          
+
           <TabsContent value="notifications" className="space-y-4">
             <Card>
               <CardHeader>
@@ -234,7 +338,7 @@ export default function SettingsPage() {
                     </div>
                     <Switch />
                   </div>
-                  
+
                   <div className="flex items-center justify-between">
                     <div>
                       <Label>Low Stock Alerts</Label>
@@ -242,7 +346,7 @@ export default function SettingsPage() {
                     </div>
                     <Switch />
                   </div>
-                  
+
                   <div className="flex items-center justify-between">
                     <div>
                       <Label>System Updates</Label>
@@ -250,7 +354,7 @@ export default function SettingsPage() {
                     </div>
                     <Switch />
                   </div>
-                  
+
                   <div className="flex items-center justify-between">
                     <div>
                       <Label>Email Notifications</Label>
@@ -262,7 +366,7 @@ export default function SettingsPage() {
               </CardContent>
             </Card>
           </TabsContent>
-          
+
           <TabsContent value="security" className="space-y-4">
             <Card>
               <CardHeader>
@@ -283,7 +387,7 @@ export default function SettingsPage() {
                     </div>
                     <Switch />
                   </div>
-                  
+
                   <div className="flex items-center justify-between">
                     <div>
                       <Label>Session Timeout</Label>
@@ -291,12 +395,12 @@ export default function SettingsPage() {
                     </div>
                     <Switch />
                   </div>
-                  
+
                   <div className="space-y-2">
                     <Label htmlFor="session-timeout">Session Timeout (minutes)</Label>
                     <Input id="session-timeout" type="number" placeholder="30" />
                   </div>
-                  
+
                   <div className="flex items-center justify-between">
                     <div>
                       <Label>Audit Logging</Label>
@@ -308,7 +412,7 @@ export default function SettingsPage() {
               </CardContent>
             </Card>
           </TabsContent>
-          
+
           <TabsContent value="appearance" className="space-y-4">
             <Card>
               <CardHeader>
@@ -330,7 +434,7 @@ export default function SettingsPage() {
                       <Button variant="outline" size="sm">System</Button>
                     </div>
                   </div>
-                  
+
                   <div className="space-y-2">
                     <Label>Color Scheme</Label>
                     <div className="flex gap-2">
@@ -340,7 +444,7 @@ export default function SettingsPage() {
                       <Button variant="outline" size="sm">Purple</Button>
                     </div>
                   </div>
-                  
+
                   <div className="flex items-center justify-between">
                     <div>
                       <Label>Compact Mode</Label>
@@ -352,7 +456,7 @@ export default function SettingsPage() {
               </CardContent>
             </Card>
           </TabsContent>
-          
+
           <TabsContent value="system" className="space-y-4">
             <Card>
               <CardHeader>
@@ -371,13 +475,13 @@ export default function SettingsPage() {
                     <p className="text-sm text-muted-foreground">Create a backup of your database</p>
                     <Button variant="outline" size="sm">Create Backup</Button>
                   </div>
-                  
+
                   <div className="space-y-2">
                     <Label>Cache Management</Label>
                     <p className="text-sm text-muted-foreground">Clear application cache</p>
                     <Button variant="outline" size="sm">Clear Cache</Button>
                   </div>
-                  
+
                   <div className="space-y-2">
                     <Label>System Information</Label>
                     <div className="text-sm space-y-1">

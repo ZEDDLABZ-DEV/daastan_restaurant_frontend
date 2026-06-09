@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { roomsApi } from '../../lib/api/rooms';
 import { AdminLayout } from '../../components/layout/AdminLayout';
 import { Button } from '../../components/ui/button';
@@ -14,9 +14,7 @@ import {
   Plus, 
   Edit, 
   Trash, 
-  Image as ImageIcon, 
   CheckCircle, 
-  XCircle, 
   Loader2, 
   Search, 
   Filter, 
@@ -24,7 +22,6 @@ import {
   List, 
   Table as TableIcon,
   BedDouble,
-  Settings,
   ClipboardList,
   RefreshCw,
   Home,
@@ -40,7 +37,13 @@ import {
   Receipt
 } from 'lucide-react';
 
-function RoomImageGallery({ images, onDelete, compact = false }) {
+interface RoomImageGalleryProps {
+  images: string[];
+  onDelete?: (url: string) => void;
+  compact?: boolean;
+}
+
+function RoomImageGallery({ images, onDelete, compact = false }: RoomImageGalleryProps) {
   if (!images || images.length === 0) {
     return (
       <div className="flex items-center justify-center h-20 bg-gray-50 rounded-lg border-2 border-dashed border-gray-200">
@@ -82,26 +85,33 @@ function RoomImageGallery({ images, onDelete, compact = false }) {
 }
 
 export default function RoomPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [rooms, setRooms] = useState([]);
-  const [roomTypes, setRoomTypes] = useState([]);
+  const [searchParams, searchParamsSetter] = useSearchParams();
+  const navigate = useNavigate();
+  const [rooms, setRooms] = useState<any[]>([]);
+  const [roomTypes, setRoomTypes] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [addEditDialogOpen, setAddEditDialogOpen] = useState(false);
   const [addEditTypeDialogOpen, setAddEditTypeDialogOpen] = useState(false);
-  const [currentRoom, setCurrentRoom] = useState(null);
-  const [currentType, setCurrentType] = useState(null);
-  const [form, setForm] = useState({ roomNumber: '', typeId: '', status: 'AVAILABLE', images: [], checklist: {} });
+  const [currentRoom, setCurrentRoom] = useState<any | null>(null);
+  const [currentType, setCurrentType] = useState<any | null>(null);
+  const [form, setForm] = useState<{
+    roomNumber: string;
+    typeId: string | number;
+    status: string;
+    images: string[];
+    checklist: Record<string, boolean>;
+  }>({ roomNumber: '', typeId: '', status: 'AVAILABLE', images: [], checklist: {} });
   const [typeForm, setTypeForm] = useState({ name: '', description: '', basePrice: '' });
   const [detailsDialogOpen, setDetailsDialogOpen] = useState(false);
-  const [selectedRoom, setSelectedRoom] = useState(null);
-  const [checklistItems, setChecklistItems] = useState([]);
+  const [selectedRoom, setSelectedRoom] = useState<any | null>(null);
+  const [checklistItems, setChecklistItems] = useState<any[]>([]);
   const [checklistDialogOpen, setChecklistDialogOpen] = useState(false);
   const [newChecklistLabel, setNewChecklistLabel] = useState('');
   const [newChecklistDesc, setNewChecklistDesc] = useState('');
   const [uploading, setUploading] = useState(false);
   const [checkinDialogOpen, setCheckinDialogOpen] = useState(false);
   const [checkoutDialogOpen, setCheckoutDialogOpen] = useState(false);
-  const [selectedRoomForAction, setSelectedRoomForAction] = useState(null);
+  const [selectedRoomForAction, setSelectedRoomForAction] = useState<any | null>(null);
   const [checkinForm, setCheckinForm] = useState({ guestName: '', guestPhone: '', checkinDate: '', checkinTime: '', expectedCheckout: '', notes: '' });
   const [checkoutForm, setCheckoutForm] = useState({ checkoutDate: '', checkoutTime: '', finalNotes: '', roomCondition: 'GOOD' });
 
@@ -122,7 +132,7 @@ export default function RoomPage() {
         newSearchParams.delete(key);
       }
     });
-    setSearchParams(newSearchParams);
+    searchParamsSetter(newSearchParams);
   };
 
   // Handle tab change
@@ -203,11 +213,15 @@ export default function RoomPage() {
   // Room CRUD (add images and checklist)
   const handleAddEditRoom = async () => {
     try {
+      const roomData = {
+        ...form,
+        typeId: Number(form.typeId)
+      };
       if (currentRoom) {
-        await roomsApi.updateRoom(currentRoom.id, form);
+        await roomsApi.updateRoom(currentRoom.id, roomData);
         toast.success('Room updated');
       } else {
-        await roomsApi.createRoom(form);
+        await roomsApi.createRoom(roomData);
         toast.success('Room created');
       }
       setAddEditDialogOpen(false);
@@ -229,17 +243,21 @@ export default function RoomPage() {
   };
 
   // Room image upload
-  const handleImageUpload = async (e) => {
-    const files = Array.from(e.target.files);
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files ? Array.from(e.target.files) : [];
     setUploading(true);
     try {
-      const uploaded = [];
+      const uploaded: string[] = [];
       for (const file of files) {
         const reader = new FileReader();
-        await new Promise((resolve, reject) => {
+        await new Promise<void>((resolve, reject) => {
           reader.onload = async (ev) => {
             try {
-              const base64 = ev.target.result;
+              const base64 = ev.target?.result as string;
+              if (!base64) {
+                reject(new Error('Failed to read file'));
+                return;
+              }
               console.log('Uploading image event:', file, base64);
               const response = await roomsApi.uploadRoomImage(base64);
               console.log('Image upload response:', response);
@@ -267,8 +285,8 @@ export default function RoomPage() {
       setUploading(false);
     }
   };
-  const handleDeleteImage = (url) => {
-    setForm(f => ({ ...f, images: (f.images || []).filter(img => img !== url) }));
+  const handleDeleteImage = (url: string) => {
+    setForm(f => ({ ...f, images: (f.images || []).filter((img: string) => img !== url) }));
   };
 
   // Checklist item CRUD
@@ -284,7 +302,7 @@ export default function RoomPage() {
       toast.error('Failed to add checklist item');
     }
   };
-  const handleDeleteChecklistItem = async (id) => {
+  const handleDeleteChecklistItem = async (id: number) => {
     try {
       await roomsApi.deleteChecklistItem(id);
       fetchData();
@@ -295,27 +313,28 @@ export default function RoomPage() {
   };
 
   // Room checklist toggle
-  const handleToggleChecklist = async (room, key) => {
+  const handleToggleChecklist = async (room: any, key: string) => {
     const updated = { ...room.checklist, [key]: !room.checklist?.[key] };
     await roomsApi.updateRoomChecklist(room.id, updated);
     fetchData();
   };
 
   // Room details modal open
-  const openRoomDetails = (room) => {
+  const openRoomDetails = (room: any) => {
     setSelectedRoom(room);
     setDetailsDialogOpen(true);
   };
 
   // Room details modal image delete
-  const handleDeleteRoomImage = async (room, url) => {
-    const updatedImages = (room.images || []).filter(img => img !== url);
+  const handleDeleteRoomImage = async (room: any, url: string) => {
+    const updatedImages = (room.images || []).filter((img: string) => img !== url);
     await roomsApi.updateRoomImages(room.id, updatedImages);
     fetchData();
   };
 
   // Check-in functionality
   const handleCheckin = async () => {
+    if (!selectedRoomForAction) return;
     try {
       const checkinData = {
         ...checkinForm,
@@ -336,6 +355,7 @@ export default function RoomPage() {
 
   // Check-out functionality
   const handleCheckout = async () => {
+    if (!selectedRoomForAction) return;
     try {
       const checkoutData = {
         ...checkoutForm,
@@ -354,7 +374,7 @@ export default function RoomPage() {
   };
 
   // Open check-in dialog
-  const openCheckinDialog = (room) => {
+  const openCheckinDialog = (room: any) => {
     setSelectedRoomForAction(room);
     setCheckinForm({
       guestName: '',
@@ -368,7 +388,7 @@ export default function RoomPage() {
   };
 
   // Open check-out dialog
-  const openCheckoutDialog = (room) => {
+  const openCheckoutDialog = (room: any) => {
     setSelectedRoomForAction(room);
     setCheckoutForm({
       checkoutDate: new Date().toISOString().split('T')[0],
@@ -381,7 +401,7 @@ export default function RoomPage() {
 
   // Helper functions
   const getStatusBadge = (status: string) => {
-    const statusConfig = {
+    const statusConfig: Record<string, { color: string; icon: any }> = {
       'AVAILABLE': { color: 'bg-green-100 text-green-800 border-green-200', icon: CheckCircle },
       'OCCUPIED': { color: 'bg-pink-100 text-pink-800 border-pink-200', icon: Users },
       'MAINTENANCE': { color: 'bg-yellow-100 text-yellow-800 border-yellow-200', icon: AlertCircle }
@@ -399,7 +419,7 @@ export default function RoomPage() {
   };
 
   const getTypeIcon = (typeName: string) => {
-    const iconMap = {
+    const iconMap: Record<string, any> = {
       'Regular': Home,
       'Premium': Star,
       'Suite': Crown,
@@ -440,13 +460,6 @@ export default function RoomPage() {
             <p className="text-muted-foreground">Manage hotel rooms, types, and checklists</p>
           </div>
           <div className="flex gap-2">
-            <Button 
-              variant="outline" 
-              onClick={() => navigate("/admin/day-closing")}
-            >
-              <Receipt className="mr-2 h-4 w-4" />
-              Day Closing
-            </Button>
             <Button onClick={fetchData} disabled={loading} variant="outline" className="flex items-center gap-2">
               <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
               Refresh
@@ -1121,7 +1134,7 @@ export default function RoomPage() {
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium">Room Type</label>
-                <Select value={form.typeId.toString()} onValueChange={(value) => setForm(f => ({ ...f, typeId: parseInt(value) }))}>
+                <Select value={form.typeId?.toString() || ""} onValueChange={(value) => setForm(f => ({ ...f, typeId: parseInt(value) }))}>
                   <SelectTrigger>
                     <SelectValue placeholder="Select room type" />
                   </SelectTrigger>

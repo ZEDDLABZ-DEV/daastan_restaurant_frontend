@@ -3,6 +3,7 @@ import api from "./user";
 export interface Category {
   id: number;
   name: string;
+  code?: string;
   description?: string;
   imageUrl?: string | null;
   createdAt?: string;
@@ -11,12 +12,14 @@ export interface Category {
 
 export interface CreateCategoryPayload {
   name: string;
+  code?: string;
   description?: string;
   image?: File;
 }
 
 export interface UpdateCategoryPayload {
   name?: string;
+  code?: string;
   description?: string;
   image?: File;
 }
@@ -125,6 +128,7 @@ export const categoriesApi = {
         const base64Image = await compressAndConvertToBase64(category.image, 0.5); // Limit to 0.5MB
         const payload = {
           name: category.name,
+          code: category.code,
           description: category.description
         };
         
@@ -150,6 +154,7 @@ export const categoriesApi = {
         const base64Image = await compressAndConvertToBase64(category.image, 0.5); // Limit to 0.5MB
         const payload = {
           name: category.name,
+          code: category.code,
           description: category.description
         };
         
