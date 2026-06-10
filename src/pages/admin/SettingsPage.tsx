@@ -28,6 +28,7 @@ export default function SettingsPage() {
 
   // Booking Prefix state
   const [bookingPrefix, setBookingPrefix] = useState<string>("DN-");
+  const [corporateBookingPrefix, setCorporateBookingPrefix] = useState<string>("CORP-");
   const [savingPrefix, setSavingPrefix] = useState(false);
 
   // Handle tab change and update URL
@@ -53,6 +54,15 @@ export default function SettingsPage() {
           }
         } catch {
           console.log("No custom room booking prefix found, using default");
+        }
+
+        try {
+          const corpPrefixSetting = await settingsApi.getSetting("corporateBookingPrefix");
+          if (corpPrefixSetting && corpPrefixSetting.value) {
+            setCorporateBookingPrefix(corpPrefixSetting.value.prefix || "CORP-");
+          }
+        } catch {
+          console.log("No custom corporate room booking prefix found, using default");
         }
       } catch (error) {
         console.error('Error loading GST settings:', error);
@@ -85,8 +95,9 @@ export default function SettingsPage() {
   const handlePrefixUpdate = async () => {
     try {
       setSavingPrefix(true);
-      await settingsApi.updateSetting("roomBookingPrefix", { prefix: bookingPrefix }, "Prefix format for room booking serial numbers");
-      toast.success('Room Booking Prefix updated successfully');
+      await settingsApi.updateSetting("roomBookingPrefix", { prefix: bookingPrefix }, "Prefix format for individual room booking serial numbers");
+      await settingsApi.updateSetting("corporateBookingPrefix", { prefix: corporateBookingPrefix }, "Prefix format for corporate room booking serial numbers");
+      toast.success('Room Booking Prefixes updated successfully');
     } catch (error) {
       console.error('Error updating booking prefix:', error);
       toast.error('Failed to update booking prefix settings');
@@ -285,22 +296,43 @@ export default function SettingsPage() {
                 ) : (
                   <>
                     <div className="space-y-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="booking-prefix">Room Booking Prefix</Label>
-                        <Input
-                          id="booking-prefix"
-                          value={bookingPrefix}
-                          onChange={(e) => setBookingPrefix(e.target.value)}
-                          placeholder="e.g. DN-"
-                        />
-                        <p className="text-xs text-muted-foreground">
-                          This prefix will be prepended to room booking ID numbers (e.g. "{bookingPrefix}00001")
-                        </p>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="booking-prefix">Individual Booking Prefix</Label>
+                          <Input
+                            id="booking-prefix"
+                            value={bookingPrefix}
+                            onChange={(e) => setBookingPrefix(e.target.value)}
+                            placeholder="e.g. DN-"
+                          />
+                          <p className="text-xs text-muted-foreground">
+                            Prepended to individual room bookings (e.g. "{bookingPrefix}00042")
+                          </p>
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label htmlFor="corporate-booking-prefix">Corporate Booking Prefix</Label>
+                          <Input
+                            id="corporate-booking-prefix"
+                            value={corporateBookingPrefix}
+                            onChange={(e) => setCorporateBookingPrefix(e.target.value)}
+                            placeholder="e.g. CORP-"
+                          />
+                          <p className="text-xs text-muted-foreground">
+                            Prepended to corporate room bookings (e.g. "{corporateBookingPrefix}00042")
+                          </p>
+                        </div>
                       </div>
 
-                      <div className="p-4 bg-gray-50 border border-gray-100 rounded-xl space-y-1">
-                        <span className="text-xs text-muted-foreground uppercase tracking-wider block font-bold">Example Serial Number</span>
-                        <span className="text-lg font-bold text-indigo-900">{bookingPrefix || 'DN-'}00042</span>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-gray-50 border border-gray-100 rounded-xl">
+                        <div className="space-y-1">
+                          <span className="text-xs text-muted-foreground uppercase tracking-wider block font-bold">Individual Example</span>
+                          <span className="text-lg font-bold text-indigo-950">{bookingPrefix || 'DN-'}00042</span>
+                        </div>
+                        <div className="space-y-1">
+                          <span className="text-xs text-muted-foreground uppercase tracking-wider block font-bold">Corporate Example</span>
+                          <span className="text-lg font-bold text-indigo-950">{corporateBookingPrefix || 'CORP-'}00042</span>
+                        </div>
                       </div>
                     </div>
 

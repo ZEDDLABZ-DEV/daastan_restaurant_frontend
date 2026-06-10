@@ -645,11 +645,19 @@ export function ReceiptGenerator({
 }
 
 // Room Booking Receipt Generator
-export const generateRoomBookingReceipt = (booking: any) => {
+export const generateRoomBookingReceipt = (
+  booking: any,
+  bookingPrefix = "DN-",
+  corporateBookingPrefix = "CORP-"
+) => {
   const printWindow = window.open("", "_blank", "width=800,height=900");
   if (!printWindow) return;
 
   const logoUrl = `${window.location.origin}/logo.png`;
+  const formattedId = booking.id.toString().padStart(5, '0');
+  const bookingNumber = booking.bookingType === 'CORPORATE'
+    ? `${corporateBookingPrefix}${formattedId}`
+    : `${bookingPrefix}${formattedId}`;
 
   if (booking.status !== 'COMPLETED') {
     // Print Check-in Registration Card (as shown in the user's uploaded image)
@@ -665,7 +673,7 @@ export const generateRoomBookingReceipt = (booking: any) => {
     printWindow.document.write(`
       <html>
         <head>
-          <title>Check-in Registration Card - DASTAN-${booking.id}</title>
+          <title>Check-in Registration Card - ${bookingNumber}</title>
           <style>
             @page {
               size: A4;
@@ -899,7 +907,7 @@ export const generateRoomBookingReceipt = (booking: any) => {
   printWindow.document.write(`
     <html>
       <head>
-        <title>Room Booking Invoice - DASTAN-ROOM-${booking.id}</title>
+        <title>Room Booking Invoice - ${bookingNumber}</title>
         <style>
           @page {
             size: A4;
@@ -1068,7 +1076,7 @@ export const generateRoomBookingReceipt = (booking: any) => {
             Phone: +91 9876543210 | Email: contact@dastan.com | GSTIN: 09AAACD1234F1Z0
           </div>
           <div class="receipt-title">Checkout Invoice</div>
-          <div class="booking-id">Booking ID: DASTAN-ROOM-${booking.id}</div>
+          <div class="booking-id">Booking ID: ${bookingNumber}</div>
           <div style="font-size: 12px; color: #64748b; margin-top: 4px;">Date: ${new Date().toLocaleDateString('en-IN')}</div>
         </div>
 

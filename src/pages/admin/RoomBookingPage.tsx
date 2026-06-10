@@ -142,6 +142,7 @@ export default function RoomBookingPage() {
   const [activeTab, setActiveTab] = useState('rooms');
   const [extraBeddingCost, setExtraBeddingCost] = useState(500);
   const [bookingPrefix, setBookingPrefix] = useState<string>("DN-");
+  const [corporateBookingPrefix, setCorporateBookingPrefix] = useState<string>("CORP-");
 
   // Search, sorting & cancellation states
   const [searchQuery, setSearchQuery] = useState('');
@@ -165,8 +166,11 @@ export default function RoomBookingPage() {
     return localStorage.getItem('receptionist-attendance-time') || new Date().toLocaleTimeString('en-IN');
   });
 
-  const formatBookingNumber = (id: number) => {
+  const formatBookingNumber = (id: number, bookingType?: string) => {
     const formattedId = id.toString().padStart(5, '0');
+    if (bookingType === 'CORPORATE') {
+      return `${corporateBookingPrefix}${formattedId}`;
+    }
     return `${bookingPrefix}${formattedId}`;
   };
 
@@ -284,6 +288,15 @@ export default function RoomBookingPage() {
       } catch {
         console.log("No custom room booking prefix found, using default");
       }
+
+      try {
+        const corpPrefixSetting = await settingsApi.getSetting('corporateBookingPrefix');
+        if (corpPrefixSetting && corpPrefixSetting.value) {
+          setCorporateBookingPrefix(corpPrefixSetting.value.prefix || "CORP-");
+        }
+      } catch {
+        console.log("No custom corporate room booking prefix found, using default");
+      }
     } catch (error) {
       console.error('Error fetching data:', error);
       toast.error('Failed to load data');
@@ -363,7 +376,7 @@ export default function RoomBookingPage() {
         };
         const createdBooking = await roomsApi.createRoomBooking(bookingData);
         // Automatically print booking confirmation / receipt
-        generateRoomBookingReceipt(createdBooking);
+        generateRoomBookingReceipt(createdBooking, bookingPrefix, corporateBookingPrefix);
       }
 
       toast.success('Rooms booked successfully!');
@@ -448,7 +461,7 @@ export default function RoomBookingPage() {
       fetchData();
 
       // Trigger print receipt automatically
-      generateRoomBookingReceipt(bookingToPrint);
+      generateRoomBookingReceipt(bookingToPrint, bookingPrefix, corporateBookingPrefix);
     } catch (error) {
       console.error('Error checking out room:', error);
       toast.error('Failed to checkout room');
@@ -929,7 +942,7 @@ export default function RoomBookingPage() {
                           </CardTitle>
                           <CardDescription>
                             <span className="font-semibold text-indigo-600 block mb-0.5">
-                              Booking #: {formatBookingNumber(booking.id)}
+                              Booking #: {formatBookingNumber(booking.id, booking.bookingType)}
                             </span>
                             {booking.room.type?.name || 'Unknown Type'} • {booking.bookingType}
                           </CardDescription>
@@ -1022,7 +1035,7 @@ export default function RoomBookingPage() {
                           </CardTitle>
                           <CardDescription>
                             <span className="font-semibold text-indigo-600 block mb-0.5">
-                              Booking #: {formatBookingNumber(booking.id)}
+                              Booking #: {formatBookingNumber(booking.id, booking.bookingType)}
                             </span>
                             {booking.room.type?.name || 'Unknown Type'} • {booking.bookingType}
                           </CardDescription>
@@ -1771,7 +1784,7 @@ export default function RoomBookingPage() {
                       </h4>
                       <div className="flex flex-col gap-0.5">
                         <span className="text-xs font-semibold text-indigo-650">
-                          Booking #: {formatBookingNumber(selectedBooking.id)}
+                          Booking #: {formatBookingNumber(selectedBooking.id, selectedBooking.bookingType)}
                         </span>
                         <p className="text-sm text-indigo-700 font-medium">
                           {selectedBooking.room.type?.name || 'Unknown Type'}
