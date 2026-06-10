@@ -504,6 +504,12 @@ export default function RoomBookingPage() {
   };
 
   // Checklist helper methods
+  const isRoomChecklistCompleted = (room: Room | any) => {
+    if (!checklistItems || checklistItems.length === 0) return true;
+    const checkedCount = checklistItems.filter(item => getChecklistItemState(room, item.label).checked).length;
+    return checkedCount === checklistItems.length;
+  };
+
   const getChecklistItemState = (room: Room | any, label: string) => {
     const rawVal = room.checklist?.[label];
     if (typeof rawVal === 'boolean') {
@@ -656,6 +662,10 @@ export default function RoomBookingPage() {
 
   const handleRoomCardClick = (room: Room) => {
     if (room.status === 'AVAILABLE') {
+      if (!isRoomChecklistCompleted(room)) {
+        toast.warning(`Room ${room.roomNumber} has a pending checklist and cannot be booked yet.`);
+        return;
+      }
       resetBookingForm();
       setRoomSelections([
         {
@@ -686,7 +696,7 @@ export default function RoomBookingPage() {
     if (roomTypeId && room.type.id !== parseInt(roomTypeId)) return false;
     // Hide rooms already selected in another selection row
     if (roomSelections.some(rs => rs.id !== currentSelectionId && rs.roomId === room.id.toString())) return false;
-    return room.status === 'AVAILABLE';
+    return room.status === 'AVAILABLE' && isRoomChecklistCompleted(room);
   });
 
   const addRoomSelection = () => {
@@ -845,7 +855,14 @@ export default function RoomBookingPage() {
 
           <TabsContent value="rooms" className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {rooms.map((room) => (
+              {rooms
+                .filter((room) => {
+                  if (room.status === 'AVAILABLE') {
+                    return isRoomChecklistCompleted(room);
+                  }
+                  return true;
+                })
+                .map((room) => (
                 <Card 
                   key={room.id}
                   className="cursor-pointer hover:shadow-md transition-all duration-250 border hover:border-indigo-200 active:scale-[0.98]"
@@ -861,11 +878,17 @@ export default function RoomBookingPage() {
                           {room.type?.name || 'Unknown Type'}
                         </CardDescription>
                       </div>
-                      <Badge
-                        variant={room.status === 'AVAILABLE' ? 'default' : 'secondary'}
-                      >
-                        {room.status}
-                      </Badge>
+                      {room.status === 'AVAILABLE' ? (
+                        isRoomChecklistCompleted(room) ? (
+                          <Badge variant="default">AVAILABLE</Badge>
+                        ) : (
+                          <Badge className="bg-amber-100 text-amber-800 border border-amber-200 hover:bg-amber-100">
+                            DIRTY
+                          </Badge>
+                        )
+                      ) : (
+                        <Badge variant="secondary">{room.status}</Badge>
+                      )}
                     </div>
                   </CardHeader>
                   <CardContent className="space-y-3">
