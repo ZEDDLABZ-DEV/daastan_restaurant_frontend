@@ -2004,7 +2004,19 @@ export default function RoomBookingPage() {
                 )}
               </div>
             )}
-            <DialogFooter>
+            <DialogFooter className="flex justify-between items-center w-full">
+              {selectedBooking?.status === 'ACTIVE' && (
+                <Button 
+                  className="bg-indigo-600 hover:bg-indigo-750 text-white flex items-center gap-1.5"
+                  onClick={() => {
+                    setViewBookingDialogOpen(false);
+                    openCheckoutConfirm(selectedBooking);
+                  }}
+                >
+                  <CheckCircle className="h-4 w-4" />
+                  Checkout Room
+                </Button>
+              )}
               <Button variant="outline" onClick={() => setViewBookingDialogOpen(false)}>
                 Close
               </Button>
@@ -2103,15 +2115,33 @@ export default function RoomBookingPage() {
               <div className="space-y-4 py-2">
                 <div className="border border-indigo-100 bg-indigo-50/50 rounded-lg p-3 space-y-2 text-sm">
                   <div className="flex justify-between">
-                    <span className="font-semibold text-gray-700">Guest Name:</span>
+                    <span className="font-semibold text-gray-750">Guest Name:</span>
                     <span className="font-medium text-gray-900">{checkoutBooking.customerName}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="font-semibold text-gray-700">Room Number:</span>
+                  {checkoutBooking.bookingType === 'CORPORATE' && (
+                    <>
+                      <div className="flex justify-between border-t border-indigo-100/50 pt-1.5 mt-1.5">
+                        <span className="font-semibold text-gray-750">Company Name:</span>
+                        <span className="font-medium text-gray-900">{checkoutBooking.companyName || 'N/A'}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="font-semibold text-gray-750">Company GSTIN:</span>
+                        <span className="font-medium text-indigo-800 font-semibold">{checkoutBooking.companyGST || 'N/A'}</span>
+                      </div>
+                      {checkoutBooking.companyNumber && (
+                        <div className="flex justify-between">
+                          <span className="font-semibold text-gray-750">Company Phone:</span>
+                          <span className="font-medium text-gray-900">{checkoutBooking.companyNumber}</span>
+                        </div>
+                      )}
+                    </>
+                  )}
+                  <div className="flex justify-between border-t border-indigo-100/50 pt-1.5">
+                    <span className="font-semibold text-gray-755">Room Number:</span>
                     <span className="font-medium text-indigo-700 font-bold">Room {checkoutBooking.room?.roomNumber || 'N/A'}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="font-semibold text-gray-700">Stay Duration:</span>
+                    <span className="font-semibold text-gray-755">Stay Duration:</span>
                     <span className="font-medium text-gray-950">
                       {new Date(checkoutBooking.checkInTime).toLocaleDateString()} - {new Date().toLocaleDateString()}
                     </span>
@@ -2138,10 +2168,33 @@ export default function RoomBookingPage() {
 
                     {/* Taxes */}
                     {checkoutBooking.isGstApplicable && (
-                      <div className="flex justify-between text-amber-700 font-medium">
-                        <span>GST (18% included):</span>
-                        <span>{formatPrice(calculateInvoiceBill(checkoutBooking).gst)}</span>
-                      </div>
+                      <>
+                        {checkoutBooking.bookingType === 'CORPORATE' ? (
+                          <div className="bg-amber-50/50 border border-amber-150 rounded-lg p-2.5 space-y-1.5 my-2 text-xs text-amber-900">
+                            <div className="flex justify-between font-medium">
+                              <span>Room Stay Subtotal (Excl. GST):</span>
+                              <span>{formatPrice(calculateInvoiceBill(checkoutBooking).roomBase)}</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span>CGST (9%):</span>
+                              <span>{formatPrice(calculateInvoiceBill(checkoutBooking).gst / 2)}</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span>SGST (9%):</span>
+                              <span>{formatPrice(calculateInvoiceBill(checkoutBooking).gst / 2)}</span>
+                            </div>
+                            <div className="flex justify-between font-bold border-t border-amber-200/50 pt-1 mt-1">
+                              <span>Total GST (18%):</span>
+                              <span>{formatPrice(calculateInvoiceBill(checkoutBooking).gst)}</span>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="flex justify-between text-amber-700 font-medium">
+                            <span>GST (18% included):</span>
+                            <span>{formatPrice(calculateInvoiceBill(checkoutBooking).gst)}</span>
+                          </div>
+                        )}
+                      </>
                     )}
 
                     {/* Food orders list if any */}

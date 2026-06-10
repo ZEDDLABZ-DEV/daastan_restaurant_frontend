@@ -1160,12 +1160,23 @@ export const generateRoomBookingReceipt = (
                 <td style="text-align: right;">₹${extraBedding.toFixed(2)}</td>
               </tr>
               ` : ''}
-              ${booking.isGstApplicable ? `
-              <tr>
-                <td>Goods & Services Tax (GST 18% inclusive)</td>
-                <td style="text-align: right;">₹${gst.toFixed(2)}</td>
-              </tr>
-              ` : ''}
+              ${booking.isGstApplicable ? (
+                booking.bookingType === 'CORPORATE' ? `
+                <tr>
+                  <td>Central GST (CGST @ 9%)</td>
+                  <td style="text-align: right;">₹${(gst / 2).toFixed(2)}</td>
+                </tr>
+                <tr>
+                  <td>State GST (SGST @ 9%)</td>
+                  <td style="text-align: right;">₹${(gst / 2).toFixed(2)}</td>
+                </tr>
+                ` : `
+                <tr>
+                  <td>Goods & Services Tax (GST 18% inclusive)</td>
+                  <td style="text-align: right;">₹${gst.toFixed(2)}</td>
+                </tr>
+                `
+              ) : ''}
             </tbody>
           </table>
         </div>
@@ -1176,21 +1187,26 @@ export const generateRoomBookingReceipt = (
           <table>
             <thead>
               <tr>
-                <th>Order Details / Items</th>
-                <th style="text-align: right;">Amount</th>
+                <th>Order / Item Details</th>
+                <th style="text-align: center; width: 60px;">Qty</th>
+                <th style="text-align: right; width: 100px;">Price</th>
+                <th style="text-align: right; width: 120px;">Total</th>
               </tr>
             </thead>
             <tbody>
               ${booking.foodOrders.map((order: any) => `
-                <tr>
-                  <td>
-                    <div class="food-order-header">Order #${order.id} ${order.billNumber ? `(${order.billNumber})` : ''}</div>
-                    <div style="font-size: 11px; color: #4b5563; margin-top: 4px;">
-                      ${order.orderItems.map((item: any) => `${item.quantity}x ${item.item?.name}`).join(', ')}
-                    </div>
-                  </td>
-                  <td style="text-align: right; vertical-align: bottom; font-weight: 600;">₹${Number(order.total).toFixed(2)}</td>
+                <tr style="background-color: #f1f5f9; font-weight: bold;">
+                  <td colspan="3" style="color: #4f46e5; font-size: 13px;">Order #${order.id} ${order.billNumber ? `(${order.billNumber})` : ''}</td>
+                  <td style="text-align: right; color: #4f46e5; font-size: 13px;">₹${Number(order.total).toFixed(2)}</td>
                 </tr>
+                ${order.orderItems.map((item: any) => `
+                  <tr>
+                    <td style="padding-left: 20px; color: #475569; font-size: 12px;">${item.item?.name || 'Unknown Item'}</td>
+                    <td style="text-align: center; color: #475569; font-size: 12px;">${item.quantity}</td>
+                    <td style="text-align: right; color: #475569; font-size: 12px;">₹${Number(item.price).toFixed(2)}</td>
+                    <td style="text-align: right; color: #475569; font-size: 12px; font-weight: 600;">₹${(Number(item.price) * item.quantity).toFixed(2)}</td>
+                  </tr>
+                `).join('')}
               `).join('')}
             </tbody>
           </table>
