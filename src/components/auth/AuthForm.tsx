@@ -30,7 +30,13 @@ import { Loader2 } from "lucide-react";
 
 // Form validation schemas
 const loginSchema = z.object({
-  email: z.string().email({ message: "Please enter a valid email" }),
+  email: z.string().min(1, { message: "Email or phone number is required" }).refine((val) => {
+    const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
+    const isPhone = /^\+?[0-9]{8,15}$/.test(val);
+    return isEmail || isPhone;
+  }, {
+    message: "Please enter a valid email address or phone number"
+  }),
   password: z
     .string()
     .min(6, { message: "Password must be at least 6 characters" }),
@@ -105,16 +111,14 @@ export function AuthForm({ type, onSuccess }: AuthFormProps) {
         debugger;
         // Use setTimeout to ensure this navigation happens after any redirects in login()
         setTimeout(() => {
-          navigate("/newUser");
+          navigate("/admin/room-bookings");
         }, 100);
       }
     } catch (error: any) {
       console.error("Auth error:", error);
       if (error.message === "User has not been assigned a role") {
-        toast.error(
-          "Your account is pending role assignment. Please contact an administrator."
-        );
-        navigate("/newUser");
+        // Fallback in case the backend check is still active on some endpoint/cache
+        navigate("/admin/room-bookings");
       } else {
         toast.error(
           isLogin
@@ -191,11 +195,11 @@ export function AuthForm({ type, onSuccess }: AuthFormProps) {
                   name="email"
                   render={({ field }: { field: any }) => (
                     <FormItem>
-                      <FormLabel>Email</FormLabel>
+                      <FormLabel>{isLogin ? "Email or Phone Number" : "Email"}</FormLabel>
                       <FormControl>
                         <Input
-                          type="email"
-                          placeholder="name@example.com"
+                          type={isLogin ? "text" : "email"}
+                          placeholder={isLogin ? "name@example.com or phone number" : "name@example.com"}
                           {...field}
                         />
                       </FormControl>

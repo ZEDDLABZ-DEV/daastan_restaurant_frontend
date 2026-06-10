@@ -165,15 +165,29 @@ export function Sidebar({ isExpanded, setIsExpanded }: SidebarProps) {
         try {
           const userData = await authApi.getMe();
           setUserProfile(userData);
-          // Sort menu items with enabled items at top
+          // Filter menu items to only include those the user has access to
           const items = getAllMenuItems();
-          const sortedItems = items.sort((a, b) => {
-            const aEnabled = userRole !== null && a.roles.includes(userRole);
-            const bEnabled = userRole !== null && b.roles.includes(userRole);
-            if (aEnabled === bEnabled) return 0;
-            return aEnabled ? -1 : 1;
-          });
-          setMenuItems(sortedItems);
+          const filteredItems = items
+            .map((item: any) => {
+              const isDropdown = item.isDropdown && item.children && item.children.length > 0;
+              if (isDropdown) {
+                const accessibleChildren = item.children.filter((child: any) =>
+                  child.roles.includes(userRole)
+                );
+                if (accessibleChildren.length > 0) {
+                  return {
+                    ...item,
+                    children: accessibleChildren,
+                  };
+                }
+                return null;
+              } else {
+                const hasAccess = item.roles.includes(userRole);
+                return hasAccess ? item : null;
+              }
+            })
+            .filter(Boolean);
+          setMenuItems(filteredItems);
         } catch (error) {
           console.error("Error fetching user profile:", error);
         } finally {
@@ -305,11 +319,11 @@ export function Sidebar({ isExpanded, setIsExpanded }: SidebarProps) {
                   path={item.path}
                   isExpanded={isExpanded}
                   isActive={isActive}
-                  disabled={userRole !== null && !item.roles.includes(userRole)}
+                  disabled={false}
                   isDropdown={isDropdown}
                   children={item.children?.map((child: any) => ({
                     ...child,
-                    disabled: userRole !== null && !child.roles.includes(userRole)
+                    disabled: false
                   }))}
                   isDropdownOpen={isDropdownOpen}
                   onToggleDropdown={() => toggleDropdown(item.title)}

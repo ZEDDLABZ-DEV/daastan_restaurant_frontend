@@ -131,7 +131,17 @@ export const getAllMenuItems = () => {
       icon: <Calendar size={20} />,
       title: "Room Bookings",
       path: "/admin/room-bookings",
-      roles: [Role.ADMIN, Role.WAITER],
+      roles: [
+        Role.ADMIN,
+        Role.WAITER,
+        Role.CHEF,
+        Role.POS_ADMIN,
+        Role.CUSTOMER,
+        Role.POS_CASHIER,
+        Role.POS_SUPERVISOR,
+        Role.POS_MANAGER,
+        null as any
+      ],
     },
     {
       icon: <Clock size={20} />,
