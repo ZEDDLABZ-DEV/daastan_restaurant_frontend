@@ -687,7 +687,7 @@ export default function RoomBookingPage() {
   };
 
   const updateRoomSelection = (id: string, field: string, value: any) => {
-    setRoomSelections(roomSelections.map(rs => {
+    setRoomSelections(prev => prev.map(rs => {
       if (rs.id === id) {
         const updated = { ...rs, [field]: value } as any;
         if (field === 'occupancy') {
@@ -703,6 +703,12 @@ export default function RoomBookingPage() {
         }
         if (field === 'roomTypeId') {
           updated.roomId = '';
+        }
+        if (field === 'hasExtraBedding') {
+          updated.extraBeddingCount = value ? 1 : 0;
+        }
+        if (field === 'mealsIncluded') {
+          updated.includedMeals = value ? ['breakfast'] : [];
         }
         return updated;
       }
@@ -1431,6 +1437,77 @@ export default function RoomBookingPage() {
                               value={selection.occupancy}
                               onChange={(e) => updateRoomSelection(selection.id, 'occupancy', parseInt(e.target.value) || 1)}
                             />
+                          </div>
+                        </div>
+
+                        {/* Extra Bedding & Meal Options */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-3 border-t border-dashed border-gray-200">
+                          {/* Extra Bedding */}
+                          <div className="space-y-2">
+                            <div className="flex items-center space-x-2">
+                              <Checkbox
+                                id={`extra-bedding-${selection.id}`}
+                                checked={selection.hasExtraBedding}
+                                onCheckedChange={(checked) => {
+                                  updateRoomSelection(selection.id, 'hasExtraBedding', !!checked);
+                                }}
+                              />
+                              <Label htmlFor={`extra-bedding-${selection.id}`} className="cursor-pointer font-medium text-sm">Extra Bedding</Label>
+                            </div>
+                            
+                            {selection.hasExtraBedding && (
+                              <div className="pl-6 pt-1">
+                                <Label className="text-xs mb-1 block text-muted-foreground">Number of Extra Beds</Label>
+                                <Input
+                                  type="number"
+                                  min="1"
+                                  value={selection.extraBeddingCount || 1}
+                                  onChange={(e) => updateRoomSelection(selection.id, 'extraBeddingCount', parseInt(e.target.value) || 1)}
+                                  className="w-24 h-8 text-sm"
+                                />
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Meals Included */}
+                          <div className="space-y-2">
+                            <div className="flex items-center space-x-2">
+                              <Checkbox
+                                id={`meals-included-${selection.id}`}
+                                checked={selection.mealsIncluded}
+                                onCheckedChange={(checked) => {
+                                  updateRoomSelection(selection.id, 'mealsIncluded', !!checked);
+                                }}
+                              />
+                              <Label htmlFor={`meals-included-${selection.id}`} className="cursor-pointer font-medium text-sm">Meals Included</Label>
+                            </div>
+
+                            {selection.mealsIncluded && (
+                              <div className="pl-6 pt-1 space-y-2">
+                                <Label className="text-xs mb-1 block text-muted-foreground">Select Meals:</Label>
+                                <div className="flex flex-wrap gap-4">
+                                  {['breakfast', 'lunch', 'dinner'].map((meal) => {
+                                    const isChecked = selection.includedMeals?.includes(meal);
+                                    return (
+                                      <div key={meal} className="flex items-center space-x-2">
+                                        <Checkbox
+                                          id={`meal-${meal}-${selection.id}`}
+                                          checked={isChecked}
+                                          onCheckedChange={(checked) => {
+                                            const currentMeals = selection.includedMeals || [];
+                                            const updatedMeals = checked
+                                              ? [...currentMeals, meal]
+                                              : currentMeals.filter((m: string) => m !== meal);
+                                            updateRoomSelection(selection.id, 'includedMeals', updatedMeals);
+                                          }}
+                                        />
+                                        <Label htmlFor={`meal-${meal}-${selection.id}`} className="cursor-pointer capitalize text-xs">{meal}</Label>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            )}
                           </div>
                         </div>
                       </div>

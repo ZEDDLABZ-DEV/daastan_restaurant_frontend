@@ -648,11 +648,242 @@ export function ReceiptGenerator({
 export const generateRoomBookingReceipt = (booking: any) => {
   const printWindow = window.open("", "_blank", "width=800,height=900");
   if (!printWindow) return;
-  
+
+  const logoUrl = `${window.location.origin}/logo.png`;
+
+  if (booking.status !== 'COMPLETED') {
+    // Print Check-in Registration Card (as shown in the user's uploaded image)
+    const checkInDateStr = new Date(booking.checkInTime).toLocaleString('en-IN');
+    const checkIn = new Date(booking.checkInTime);
+    const checkOut = new Date(booking.checkOutTime || (Date.now() + 24 * 60 * 60 * 1000));
+    const diffTime = Math.abs(checkOut.getTime() - checkIn.getTime());
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) || 1;
+    
+    const secondGuest = booking.guestDetails && booking.guestDetails[0] ? booking.guestDetails[0] : null;
+    const isBreakfastIncluded = booking.mealsIncluded && booking.includedMeals?.some((m: string) => m.toLowerCase() === 'breakfast');
+
+    printWindow.document.write(`
+      <html>
+        <head>
+          <title>Check-in Registration Card - DASTAN-${booking.id}</title>
+          <style>
+            @page {
+              size: A4;
+              margin: 1.2cm 1.5cm 1.2cm 1.5cm;
+            }
+            body {
+              font-family: Arial, sans-serif;
+              margin: 0;
+              padding: 0;
+              font-size: 13px;
+              line-height: 1.4;
+              color: #000;
+            }
+            .logo-container {
+              text-align: center;
+              margin-bottom: 5px;
+            }
+            .logo-container img {
+              max-height: 70px;
+            }
+            .datetime-container {
+              text-align: right;
+              font-weight: bold;
+              font-size: 13px;
+              margin-bottom: 15px;
+            }
+            .box {
+              border: 1.5px solid #000;
+              padding: 12px;
+              margin-bottom: 15px;
+              border-radius: 4px;
+            }
+            .box-title {
+              font-weight: bold;
+              font-size: 13px;
+              margin-bottom: 10px;
+              text-transform: uppercase;
+            }
+            .form-table {
+              width: 100%;
+              border-collapse: collapse;
+            }
+            .form-table td {
+              padding: 6px 0;
+              vertical-align: bottom;
+            }
+            .underline-field {
+              border-bottom: 1px solid #000;
+              display: inline-block;
+              font-weight: bold;
+              padding-left: 5px;
+            }
+            .policies-container {
+              margin-top: 15px;
+            }
+            .policies-title {
+              font-weight: bold;
+              font-size: 13px;
+              margin-bottom: 8px;
+            }
+            .policies-list {
+              margin: 0 0 15px 0;
+              padding-left: 20px;
+              font-size: 11.5px;
+              line-height: 1.5;
+            }
+            .policies-list li {
+              margin-bottom: 5px;
+              text-align: justify;
+            }
+            .signature-section {
+              margin-top: 25px;
+              font-size: 12px;
+            }
+            .signature-line {
+              margin-top: 15px;
+              font-weight: bold;
+            }
+          </style>
+        </head>
+        <body>
+          <div class="logo-container">
+            <img src="${logoUrl}" alt="Dastan Hotel Logo" />
+          </div>
+          
+          <div class="datetime-container">
+            Date & Time: ${checkInDateStr}
+          </div>
+
+          <div class="box">
+            <div class="box-title">PRIMARY GUEST</div>
+            <table class="form-table">
+              <tr>
+                <td style="width: 55%;">
+                  PRIMARY GUEST: <span class="underline-field" style="width: calc(100% - 130px);">${booking.customerName}</span>
+                </td>
+                <td style="width: 45%;">
+                  SECOND GUEST: <span class="underline-field" style="width: calc(100% - 120px);">${secondGuest?.name || ''}</span>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  CONTACT NO: <span class="underline-field" style="width: calc(100% - 110px);">${booking.customerPhone}</span>
+                </td>
+                <td>
+                  CONTACT NO: <span class="underline-field" style="width: calc(100% - 110px);">${secondGuest?.phone || ''}</span>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  ADDRESS: <span class="underline-field" style="width: calc(100% - 90px);">&nbsp;</span>
+                </td>
+                <td>
+                  ADDRESS: <span class="underline-field" style="width: calc(100% - 90px);">&nbsp;</span>
+                </td>
+              </tr>
+            </table>
+          </div>
+
+          <div class="box">
+            <table class="form-table">
+              <tr>
+                <td style="width: 55%;">
+                  COMING FROM: <span class="underline-field" style="width: calc(100% - 120px);">&nbsp;</span>
+                </td>
+                <td style="width: 45%;">
+                  GOING TO: <span class="underline-field" style="width: calc(100% - 90px);">&nbsp;</span>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  NUMBER OF NIGHTS FOR STAY: <span class="underline-field" style="width: calc(100% - 220px);">${diffDays}</span>
+                </td>
+                <td>
+                  PURPOSE OF STAY: <span class="underline-field" style="width: calc(100% - 140px);">&nbsp;</span>
+                </td>
+              </tr>
+            </table>
+          </div>
+
+          <div class="box">
+            <div class="box-title">IN CASE FOR EXTRA BEDDING</div>
+            <table class="form-table">
+              <tr>
+                <td style="width: 55%;">
+                  GUEST NAME: <span class="underline-field" style="width: calc(100% - 110px);">${booking.hasExtraBedding && booking.extraBeddingCount ? 'Yes (' + booking.extraBeddingCount + ' bed(s))' : ''}</span>
+                </td>
+                <td style="width: 45%;">
+                  PHONE NUMBER: <span class="underline-field" style="width: calc(100% - 130px);">&nbsp;</span>
+                </td>
+              </tr>
+            </table>
+          </div>
+
+          <div class="policies-container">
+            <div class="policies-title">HOTEL POLICIES</div>
+            <ol class="policies-list">
+              <li>I am checking in to the hotel as a guest, and all the information provided above is true and correct to the best of my knowledge.</li>
+              <li>I agree to abide by the hotel's rules and policies during my stay.</li>
+              <li>I shall not engage in any illegal, disruptive, or unsafe activities on hotel premises.</li>
+              <li>I understand that smoking, use of narcotic substances in prohibited in hotel premises.</li>
+              <li>I will be responsible for any loss or damage to the hotel property caused by me or any of my accompanying guests.</li>
+              <li>I understand that the hotel management is not liable for the loss of any valuables left unattended in the room or premises.</li>
+              <li>I authorize the hotel to use my identification details for legal verification and record-keeping purposes.</li>
+            </ol>
+            
+            <div style="font-size: 11px; font-weight: bold; margin-top: 10px;">
+              The Information provided above is true and correct to the best of my personal knowledge.<br/>
+              If the information is found to be false, I shall be liable for prosecution.
+            </div>
+
+            <div class="signature-section">
+              <div class="signature-line">
+                Signature . <span style="display:inline-block; border-bottom:1px solid #000; width:250px;">&nbsp;</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="box" style="margin-top: 25px;">
+            <div class="box-title">FOR OFFICE USE</div>
+            <table class="form-table">
+              <tr>
+                <td style="width: 55%;">
+                  ROOM NUMBER: <span class="underline-field" style="width: calc(100% - 130px);">${booking.room?.roomNumber || ''}</span>
+                </td>
+                <td style="width: 45%;">
+                  NO. OF PERSONS: <span class="underline-field" style="width: calc(100% - 140px);">${booking.occupancy || ''}</span>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  NO. OF NIGHTS: <span class="underline-field" style="width: calc(100% - 130px);">${diffDays}</span>
+                </td>
+                <td>
+                  BREAKFAST INCLUDED: <span class="underline-field" style="width: calc(100% - 170px);">${isBreakfastIncluded ? 'YES' : 'NO'}</span>
+                </td>
+              </tr>
+            </table>
+          </div>
+
+          <script>
+            window.onload = function() {
+              setTimeout(function() {
+                window.print();
+              }, 500);
+            }
+          </script>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
+    return;
+  }
+
+  // Otherwise, Print Checkout Invoice
   const checkInTime = new Date(booking.checkInTime).toLocaleString('en-IN');
   const checkOutTime = booking.checkOutTime ? new Date(booking.checkOutTime).toLocaleString('en-IN') : 'Not checked out';
   
-  // Invoice calculations
   const extraBeddingCost = 500;
   const extraBedding = booking.hasExtraBedding ? Number(booking.extraBeddingCount || 0) * extraBeddingCost : 0;
   const roomSubtotal = Number(booking.totalAmount || 0);
@@ -668,7 +899,7 @@ export const generateRoomBookingReceipt = (booking: any) => {
   printWindow.document.write(`
     <html>
       <head>
-        <title>Room Booking Receipt - DASTAN-ROOM-${booking.id}</title>
+        <title>Room Booking Invoice - DASTAN-ROOM-${booking.id}</title>
         <style>
           @page {
             size: A4;
@@ -682,18 +913,18 @@ export const generateRoomBookingReceipt = (booking: any) => {
             line-height: 1.5;
             color: #333;
           }
+          .logo-container {
+            text-align: center;
+            margin-bottom: 15px;
+          }
+          .logo-container img {
+            max-height: 70px;
+          }
           .header {
             text-align: center;
             border-bottom: 3px double #1e1b4b;
             padding-bottom: 20px;
             margin-bottom: 30px;
-          }
-          .hotel-name {
-            font-size: 26px;
-            font-weight: 800;
-            color: #1e1b4b;
-            letter-spacing: 1.5px;
-            margin-bottom: 5px;
           }
           .hotel-details {
             font-size: 12px;
@@ -828,13 +1059,15 @@ export const generateRoomBookingReceipt = (booking: any) => {
         </style>
       </head>
       <body>
+        <div class="logo-container">
+          <img src="${logoUrl}" alt="Dastan Hotel Logo" />
+        </div>
         <div class="header">
-          <div class="hotel-name">DASTAN HOTEL & RESTAURANT</div>
           <div class="hotel-details">
             NH-58, Delhi-Dehradun Highway, Meerut, Uttar Pradesh - 250001<br>
             Phone: +91 9876543210 | Email: contact@dastan.com | GSTIN: 09AAACD1234F1Z0
           </div>
-          <div class="receipt-title">${booking.status === 'COMPLETED' ? 'Checkout Invoice' : 'Booking Confirmation'}</div>
+          <div class="receipt-title">Checkout Invoice</div>
           <div class="booking-id">Booking ID: DASTAN-ROOM-${booking.id}</div>
           <div style="font-size: 12px; color: #64748b; margin-top: 4px;">Date: ${new Date().toLocaleDateString('en-IN')}</div>
         </div>
