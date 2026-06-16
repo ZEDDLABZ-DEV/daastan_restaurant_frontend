@@ -142,6 +142,7 @@ export default function RoomBookingPage() {
   const [activeTab, setActiveTab] = useState('rooms');
   const [extraBeddingCost, setExtraBeddingCost] = useState(500);
   const [bookingPrefix, setBookingPrefix] = useState<string>("DN-");
+  const [corporateBookingPrefix, setCorporateBookingPrefix] = useState<string>("CORP-");
 
   // Search, sorting & cancellation states
   const [searchQuery, setSearchQuery] = useState('');
@@ -165,8 +166,11 @@ export default function RoomBookingPage() {
     return localStorage.getItem('receptionist-attendance-time') || new Date().toLocaleTimeString('en-IN');
   });
 
-  const formatBookingNumber = (id: number) => {
+  const formatBookingNumber = (id: number, bookingType?: string) => {
     const formattedId = id.toString().padStart(5, '0');
+    if (bookingType === 'CORPORATE') {
+      return `${corporateBookingPrefix}${formattedId}`;
+    }
     return `${bookingPrefix}${formattedId}`;
   };
 
@@ -284,6 +288,15 @@ export default function RoomBookingPage() {
       } catch {
         console.log("No custom room booking prefix found, using default");
       }
+
+      try {
+        const corpPrefixSetting = await settingsApi.getSetting('corporateBookingPrefix');
+        if (corpPrefixSetting && corpPrefixSetting.value) {
+          setCorporateBookingPrefix(corpPrefixSetting.value.prefix || "CORP-");
+        }
+      } catch {
+        console.log("No custom corporate room booking prefix found, using default");
+      }
     } catch (error) {
       console.error('Error fetching data:', error);
       toast.error('Failed to load data');
@@ -363,7 +376,7 @@ export default function RoomBookingPage() {
         };
         const createdBooking = await roomsApi.createRoomBooking(bookingData);
         // Automatically print booking confirmation / receipt
-        generateRoomBookingReceipt(createdBooking);
+        generateRoomBookingReceipt(createdBooking, bookingPrefix, corporateBookingPrefix);
       }
 
       toast.success('Rooms booked successfully!');
@@ -448,7 +461,7 @@ export default function RoomBookingPage() {
       fetchData();
 
       // Trigger print receipt automatically
-      generateRoomBookingReceipt(bookingToPrint);
+      generateRoomBookingReceipt(bookingToPrint, bookingPrefix, corporateBookingPrefix);
     } catch (error) {
       console.error('Error checking out room:', error);
       toast.error('Failed to checkout room');
@@ -491,6 +504,12 @@ export default function RoomBookingPage() {
   };
 
   // Checklist helper methods
+  const isRoomChecklistCompleted = (room: Room | any) => {
+    if (!checklistItems || checklistItems.length === 0) return true;
+    const checkedCount = checklistItems.filter(item => getChecklistItemState(room, item.label).checked).length;
+    return checkedCount === checklistItems.length;
+  };
+
   const getChecklistItemState = (room: Room | any, label: string) => {
     const rawVal = room.checklist?.[label];
     if (typeof rawVal === 'boolean') {
@@ -643,6 +662,10 @@ export default function RoomBookingPage() {
 
   const handleRoomCardClick = (room: Room) => {
     if (room.status === 'AVAILABLE') {
+      if (!isRoomChecklistCompleted(room)) {
+        toast.warning(`Room ${room.roomNumber} has a pending checklist and cannot be booked yet.`);
+        return;
+      }
       resetBookingForm();
       setRoomSelections([
         {
@@ -673,7 +696,7 @@ export default function RoomBookingPage() {
     if (roomTypeId && room.type.id !== parseInt(roomTypeId)) return false;
     // Hide rooms already selected in another selection row
     if (roomSelections.some(rs => rs.id !== currentSelectionId && rs.roomId === room.id.toString())) return false;
-    return room.status === 'AVAILABLE';
+    return room.status === 'AVAILABLE' && isRoomChecklistCompleted(room);
   });
 
   const addRoomSelection = () => {
@@ -687,7 +710,7 @@ export default function RoomBookingPage() {
   };
 
   const updateRoomSelection = (id: string, field: string, value: any) => {
-    setRoomSelections(roomSelections.map(rs => {
+    setRoomSelections(prev => prev.map(rs => {
       if (rs.id === id) {
         const updated = { ...rs, [field]: value } as any;
         if (field === 'occupancy') {
@@ -703,6 +726,12 @@ export default function RoomBookingPage() {
         }
         if (field === 'roomTypeId') {
           updated.roomId = '';
+        }
+        if (field === 'hasExtraBedding') {
+          updated.extraBeddingCount = value ? 1 : 0;
+        }
+        if (field === 'mealsIncluded') {
+          updated.includedMeals = value ? ['breakfast'] : [];
         }
         return updated;
       }
@@ -826,7 +855,14 @@ export default function RoomBookingPage() {
 
           <TabsContent value="rooms" className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {rooms.map((room) => (
+              {rooms
+                .filter((room) => {
+                  if (room.status === 'AVAILABLE') {
+                    return isRoomChecklistCompleted(room);
+                  }
+                  return true;
+                })
+                .map((room) => (
                 <Card 
                   key={room.id}
                   className="cursor-pointer hover:shadow-md transition-all duration-250 border hover:border-indigo-200 active:scale-[0.98]"
@@ -842,11 +878,17 @@ export default function RoomBookingPage() {
                           {room.type?.name || 'Unknown Type'}
                         </CardDescription>
                       </div>
-                      <Badge
-                        variant={room.status === 'AVAILABLE' ? 'default' : 'secondary'}
-                      >
-                        {room.status}
-                      </Badge>
+                      {room.status === 'AVAILABLE' ? (
+                        isRoomChecklistCompleted(room) ? (
+                          <Badge variant="default">AVAILABLE</Badge>
+                        ) : (
+                          <Badge className="bg-amber-100 text-amber-800 border border-amber-200 hover:bg-amber-100">
+                            DIRTY
+                          </Badge>
+                        )
+                      ) : (
+                        <Badge variant="secondary">{room.status}</Badge>
+                      )}
                     </div>
                   </CardHeader>
                   <CardContent className="space-y-3">
@@ -923,7 +965,7 @@ export default function RoomBookingPage() {
                           </CardTitle>
                           <CardDescription>
                             <span className="font-semibold text-indigo-600 block mb-0.5">
-                              Booking #: {formatBookingNumber(booking.id)}
+                              Booking #: {formatBookingNumber(booking.id, booking.bookingType)}
                             </span>
                             {booking.room.type?.name || 'Unknown Type'} • {booking.bookingType}
                           </CardDescription>
@@ -1016,7 +1058,7 @@ export default function RoomBookingPage() {
                           </CardTitle>
                           <CardDescription>
                             <span className="font-semibold text-indigo-600 block mb-0.5">
-                              Booking #: {formatBookingNumber(booking.id)}
+                              Booking #: {formatBookingNumber(booking.id, booking.bookingType)}
                             </span>
                             {booking.room.type?.name || 'Unknown Type'} • {booking.bookingType}
                           </CardDescription>
@@ -1433,6 +1475,77 @@ export default function RoomBookingPage() {
                             />
                           </div>
                         </div>
+
+                        {/* Extra Bedding & Meal Options */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-3 border-t border-dashed border-gray-200">
+                          {/* Extra Bedding */}
+                          <div className="space-y-2">
+                            <div className="flex items-center space-x-2">
+                              <Checkbox
+                                id={`extra-bedding-${selection.id}`}
+                                checked={selection.hasExtraBedding}
+                                onCheckedChange={(checked) => {
+                                  updateRoomSelection(selection.id, 'hasExtraBedding', !!checked);
+                                }}
+                              />
+                              <Label htmlFor={`extra-bedding-${selection.id}`} className="cursor-pointer font-medium text-sm">Extra Bedding</Label>
+                            </div>
+                            
+                            {selection.hasExtraBedding && (
+                              <div className="pl-6 pt-1">
+                                <Label className="text-xs mb-1 block text-muted-foreground">Number of Extra Beds</Label>
+                                <Input
+                                  type="number"
+                                  min="1"
+                                  value={selection.extraBeddingCount || 1}
+                                  onChange={(e) => updateRoomSelection(selection.id, 'extraBeddingCount', parseInt(e.target.value) || 1)}
+                                  className="w-24 h-8 text-sm"
+                                />
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Meals Included */}
+                          <div className="space-y-2">
+                            <div className="flex items-center space-x-2">
+                              <Checkbox
+                                id={`meals-included-${selection.id}`}
+                                checked={selection.mealsIncluded}
+                                onCheckedChange={(checked) => {
+                                  updateRoomSelection(selection.id, 'mealsIncluded', !!checked);
+                                }}
+                              />
+                              <Label htmlFor={`meals-included-${selection.id}`} className="cursor-pointer font-medium text-sm">Meals Included</Label>
+                            </div>
+
+                            {selection.mealsIncluded && (
+                              <div className="pl-6 pt-1 space-y-2">
+                                <Label className="text-xs mb-1 block text-muted-foreground">Select Meals:</Label>
+                                <div className="flex flex-wrap gap-4">
+                                  {['breakfast', 'lunch', 'dinner'].map((meal) => {
+                                    const isChecked = selection.includedMeals?.includes(meal);
+                                    return (
+                                      <div key={meal} className="flex items-center space-x-2">
+                                        <Checkbox
+                                          id={`meal-${meal}-${selection.id}`}
+                                          checked={isChecked}
+                                          onCheckedChange={(checked) => {
+                                            const currentMeals = selection.includedMeals || [];
+                                            const updatedMeals = checked
+                                              ? [...currentMeals, meal]
+                                              : currentMeals.filter((m: string) => m !== meal);
+                                            updateRoomSelection(selection.id, 'includedMeals', updatedMeals);
+                                          }}
+                                        />
+                                        <Label htmlFor={`meal-${meal}-${selection.id}`} className="cursor-pointer capitalize text-xs">{meal}</Label>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        </div>
                       </div>
                     </Card>
                   );
@@ -1694,7 +1807,7 @@ export default function RoomBookingPage() {
                       </h4>
                       <div className="flex flex-col gap-0.5">
                         <span className="text-xs font-semibold text-indigo-650">
-                          Booking #: {formatBookingNumber(selectedBooking.id)}
+                          Booking #: {formatBookingNumber(selectedBooking.id, selectedBooking.bookingType)}
                         </span>
                         <p className="text-sm text-indigo-700 font-medium">
                           {selectedBooking.room.type?.name || 'Unknown Type'}
@@ -1891,7 +2004,19 @@ export default function RoomBookingPage() {
                 )}
               </div>
             )}
-            <DialogFooter>
+            <DialogFooter className="flex justify-between items-center w-full">
+              {selectedBooking?.status === 'ACTIVE' && (
+                <Button 
+                  className="bg-indigo-600 hover:bg-indigo-750 text-white flex items-center gap-1.5"
+                  onClick={() => {
+                    setViewBookingDialogOpen(false);
+                    openCheckoutConfirm(selectedBooking);
+                  }}
+                >
+                  <CheckCircle className="h-4 w-4" />
+                  Checkout Room
+                </Button>
+              )}
               <Button variant="outline" onClick={() => setViewBookingDialogOpen(false)}>
                 Close
               </Button>
@@ -1990,15 +2115,33 @@ export default function RoomBookingPage() {
               <div className="space-y-4 py-2">
                 <div className="border border-indigo-100 bg-indigo-50/50 rounded-lg p-3 space-y-2 text-sm">
                   <div className="flex justify-between">
-                    <span className="font-semibold text-gray-700">Guest Name:</span>
+                    <span className="font-semibold text-gray-750">Guest Name:</span>
                     <span className="font-medium text-gray-900">{checkoutBooking.customerName}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="font-semibold text-gray-700">Room Number:</span>
+                  {checkoutBooking.bookingType === 'CORPORATE' && (
+                    <>
+                      <div className="flex justify-between border-t border-indigo-100/50 pt-1.5 mt-1.5">
+                        <span className="font-semibold text-gray-750">Company Name:</span>
+                        <span className="font-medium text-gray-900">{checkoutBooking.companyName || 'N/A'}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="font-semibold text-gray-750">Company GSTIN:</span>
+                        <span className="font-medium text-indigo-800 font-semibold">{checkoutBooking.companyGST || 'N/A'}</span>
+                      </div>
+                      {checkoutBooking.companyNumber && (
+                        <div className="flex justify-between">
+                          <span className="font-semibold text-gray-750">Company Phone:</span>
+                          <span className="font-medium text-gray-900">{checkoutBooking.companyNumber}</span>
+                        </div>
+                      )}
+                    </>
+                  )}
+                  <div className="flex justify-between border-t border-indigo-100/50 pt-1.5">
+                    <span className="font-semibold text-gray-755">Room Number:</span>
                     <span className="font-medium text-indigo-700 font-bold">Room {checkoutBooking.room?.roomNumber || 'N/A'}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="font-semibold text-gray-700">Stay Duration:</span>
+                    <span className="font-semibold text-gray-755">Stay Duration:</span>
                     <span className="font-medium text-gray-950">
                       {new Date(checkoutBooking.checkInTime).toLocaleDateString()} - {new Date().toLocaleDateString()}
                     </span>
@@ -2025,10 +2168,33 @@ export default function RoomBookingPage() {
 
                     {/* Taxes */}
                     {checkoutBooking.isGstApplicable && (
-                      <div className="flex justify-between text-amber-700 font-medium">
-                        <span>GST (18% included):</span>
-                        <span>{formatPrice(calculateInvoiceBill(checkoutBooking).gst)}</span>
-                      </div>
+                      <>
+                        {checkoutBooking.bookingType === 'CORPORATE' ? (
+                          <div className="bg-amber-50/50 border border-amber-150 rounded-lg p-2.5 space-y-1.5 my-2 text-xs text-amber-900">
+                            <div className="flex justify-between font-medium">
+                              <span>Room Stay Subtotal (Excl. GST):</span>
+                              <span>{formatPrice(calculateInvoiceBill(checkoutBooking).roomBase)}</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span>CGST (9%):</span>
+                              <span>{formatPrice(calculateInvoiceBill(checkoutBooking).gst / 2)}</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span>SGST (9%):</span>
+                              <span>{formatPrice(calculateInvoiceBill(checkoutBooking).gst / 2)}</span>
+                            </div>
+                            <div className="flex justify-between font-bold border-t border-amber-200/50 pt-1 mt-1">
+                              <span>Total GST (18%):</span>
+                              <span>{formatPrice(calculateInvoiceBill(checkoutBooking).gst)}</span>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="flex justify-between text-amber-700 font-medium">
+                            <span>GST (18% included):</span>
+                            <span>{formatPrice(calculateInvoiceBill(checkoutBooking).gst)}</span>
+                          </div>
+                        )}
+                      </>
                     )}
 
                     {/* Food orders list if any */}

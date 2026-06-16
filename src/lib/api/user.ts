@@ -5,9 +5,13 @@ export type UserRole = 'admin' | 'chef' | 'waiter' | 'customer' | 'pos-admin' | 
 
 // Auth endpoints
 export const authApi = {
-  login: async (email: string, password: string) => {
+  login: async (identifier: string, password: string) => {
     try {
-      const response = await apiClient.post("/users/login", { email, password });
+      const isEmail = identifier.includes("@");
+      const payload = isEmail 
+        ? { email: identifier, password } 
+        : { phone: identifier, password };
+      const response = await apiClient.post("/users/login", payload);
       console.log("login response", response.data);
       return response.data;
     } catch (error: any) {

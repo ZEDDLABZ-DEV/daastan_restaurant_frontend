@@ -42,6 +42,8 @@ export function AuthGuard({ children }: AuthGuardProps) {
       return <Navigate to="/waiter" replace />;
     } else if (userRole === Role.POS_ADMIN) {
       return <Navigate to="/posAdmin/pos" replace />;
+    } else if (userRole === null) {
+      return <Navigate to="/admin/room-bookings" replace />;
     } else {
       return <Navigate to="/menu" replace />;
     }
@@ -71,11 +73,6 @@ export function GuestGuard({ children }: GuestGuardProps) {
     }
   }, [isAuthenticated]);
   
-  // Special case: allow authenticated users without a role to access the newUser and login pages
-  if ((location.pathname === "/newUser" || location.pathname === "/login") && isAuthenticated && userRole === null) {
-    return <>{children}</>;
-  }
-  
   // If trying to access guest routes (login/signup) while authenticated with valid token, redirect to appropriate dashboard
   if (isAuthenticated && isTokenValid) {
     if (userRole === Role.ADMIN) {
@@ -86,11 +83,9 @@ export function GuestGuard({ children }: GuestGuardProps) {
       return <Navigate to="/waiter" replace />;
     } else if (userRole === Role.POS_ADMIN) {
       return <Navigate to="/posAdmin/pos" replace />;
-    } 
-    else if(userRole == null && location.pathname !== "/login") {
-      return <Navigate to="/newUser" replace />
-    }
-    else {
+    } else if (userRole === null) {
+      return <Navigate to="/admin/room-bookings" replace />;
+    } else {
       return <Navigate to="/menu" replace />;
     }
   }
