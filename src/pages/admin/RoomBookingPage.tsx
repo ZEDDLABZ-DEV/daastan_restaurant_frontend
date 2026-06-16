@@ -50,6 +50,7 @@ interface Room {
   status: string;
   type: RoomType | null;
   images: string[];
+  checklist?: any;
 }
 
 interface RoomPricing {
@@ -80,6 +81,11 @@ interface Order {
   orderItems: OrderItem[];
 }
 
+interface GuestDetail {
+  name: string;
+  phone: string;
+}
+
 interface RoomBooking {
   id: number;
   room: Room;
@@ -103,6 +109,9 @@ interface RoomBooking {
   paymentMethod?: string;
   isGstApplicable?: boolean;
   foodOrders?: Order[];
+  mealsIncluded?: boolean;
+  includedMeals?: string[];
+  guestDetails?: GuestDetail[];
 }
 
 export default function RoomBookingPage() {
@@ -114,10 +123,6 @@ export default function RoomBookingPage() {
   const [bookings, setBookings] = useState<RoomBooking[]>([]);
   const [loading, setLoading] = useState(true);
 
-  interface GuestDetail {
-    name: string;
-    phone: string;
-  }
   interface RoomSelection {
     id: string;
     roomTypeId: string;
@@ -183,6 +188,7 @@ export default function RoomBookingPage() {
 
   // Fingerprint Scanning simulation state
   const [fingerprintScanning, setFingerprintScanning] = useState(false);
+  const [fingerprintSuccess, setFingerprintSuccess] = useState(false);
 
   // Form states
   const [bookingForm, setBookingForm] = useState({
@@ -687,7 +693,7 @@ export default function RoomBookingPage() {
       ]);
       setBookingDialogOpen(true);
     } else {
-      const activeBooking = bookings.find(b => b.roomId === room.id && b.status === 'ACTIVE');
+      const activeBooking = bookings.find(b => b.room?.id === room.id && b.status === 'ACTIVE');
       if (activeBooking) {
         openViewBooking(activeBooking);
       } else {
@@ -1290,7 +1296,7 @@ export default function RoomBookingPage() {
 
                               {state.photos.length > 0 && (
                                 <div className="flex flex-wrap gap-1.5 pt-1">
-                                  {state.photos.map((photoUrl, pIdx) => (
+                                  {state.photos.map((photoUrl: string, pIdx: number) => (
                                     <div key={pIdx} className="relative w-12 h-12 rounded border overflow-hidden group">
                                       <img src={photoUrl} alt="Checklist" className="w-full h-full object-cover" />
                                       <a

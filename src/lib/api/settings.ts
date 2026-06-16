@@ -5,10 +5,10 @@ export interface GstSettings {
   gstPercentage: number;
 }
 
-export interface SettingsResponse {
+export interface SettingsResponse<T = any> {
   id: number;
   key: string;
-  value: GstSettings;
+  value: T;
   description?: string;
   createdAt: string;
   updatedAt: string;
@@ -17,13 +17,13 @@ export interface SettingsResponse {
 export const settingsApi = {
   // Get GST settings
   getGstSettings: async (): Promise<GstSettings> => {
-    const response = await apiClient.get<SettingsResponse>('/settings/gst');
+    const response = await apiClient.get<SettingsResponse<GstSettings>>('/settings/gst');
     return response.data.value;
   },
 
   // Update GST settings
-  updateGstSettings: async (settings: GstSettings): Promise<SettingsResponse> => {
-    const response = await apiClient.put<SettingsResponse>('/settings/gst', settings);
+  updateGstSettings: async (settings: GstSettings): Promise<SettingsResponse<GstSettings>> => {
+    const response = await apiClient.put<SettingsResponse<GstSettings>>('/settings/gst', settings);
     return response.data;
   },
 
@@ -34,14 +34,14 @@ export const settingsApi = {
   },
 
   // Get setting by key
-  getSetting: async (key: string): Promise<SettingsResponse> => {
-    const response = await apiClient.get<SettingsResponse>(`/settings/${key}`);
+  getSetting: async <T = any>(key: string): Promise<SettingsResponse<T>> => {
+    const response = await apiClient.get<SettingsResponse<T>>(`/settings/${key}`);
     return response.data;
   },
 
   // Update setting
-  updateSetting: async (key: string, value: any, description?: string): Promise<SettingsResponse> => {
-    const response = await apiClient.put<SettingsResponse>('/settings', {
+  updateSetting: async <T = any>(key: string, value: T, description?: string): Promise<SettingsResponse<T>> => {
+    const response = await apiClient.put<SettingsResponse<T>>('/settings', {
       key,
       value,
       description
@@ -51,13 +51,13 @@ export const settingsApi = {
 
   // Get role discount limits
   getRoleDiscountLimits: async (): Promise<Record<number, number>> => {
-    const response = await apiClient.get<SettingsResponse>('/settings/role-discount-limits');
-    return response.data.value as Record<number, number>;
+    const response = await apiClient.get<SettingsResponse<Record<number, number>>>('/settings/role-discount-limits');
+    return response.data.value;
   },
 
   // Update role discount limits
-  updateRoleDiscountLimits: async (limits: Record<number, number>): Promise<SettingsResponse> => {
-    const response = await apiClient.put<SettingsResponse>('/settings/role-discount-limits', {
+  updateRoleDiscountLimits: async (limits: Record<number, number>): Promise<SettingsResponse<Record<number, number>>> => {
+    const response = await apiClient.put<SettingsResponse<Record<number, number>>>('/settings/role-discount-limits', {
       limits
     });
     return response.data;
