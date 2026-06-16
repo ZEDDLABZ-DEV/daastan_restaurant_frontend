@@ -68,6 +68,40 @@ const Loading = () => (
   </div>
 );
 
+// RootRedirector component for landing page routing based on login status
+function RootRedirector() {
+  const { isAuthenticated, userRole, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex justify-center items-center">
+        <div className="animate-spin h-12 w-12 border-4 border-primary border-t-transparent rounded-full"></div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/admin/room-bookings" replace />;
+  }
+
+  if (userRole === Role.ADMIN) {
+    return <Navigate to="/admin/dashboard" replace />;
+  } else if (userRole === Role.CHEF) {
+    return <Navigate to="/chef" replace />;
+  } else if (userRole === Role.WAITER) {
+    return <Navigate to="/waiter" replace />;
+  } else if (
+    userRole === Role.POS_ADMIN ||
+    userRole === Role.POS_CASHIER ||
+    userRole === Role.POS_SUPERVISOR ||
+    userRole === Role.POS_MANAGER
+  ) {
+    return <Navigate to="/posAdmin/pos" replace />;
+  } else {
+    return <Navigate to="/admin/room-bookings" replace />;
+  }
+}
+
 function App() {
   return (
     <AuthProvider>
@@ -76,14 +110,10 @@ function App() {
           <BrowserRouter>
             <Suspense fallback={<Loading />}>
               <Routes>
-              {/* Root path - AuthGuard will redirect based on role */}
+              {/* Root path - RootRedirector will redirect based on role and auth status */}
               <Route
                 path="/"
-                element={
-                  <AuthGuard>
-                    <div>Loading...</div>
-                  </AuthGuard>
-                }
+                element={<RootRedirector />}
               />
 
               {/* Admin routes */}
@@ -177,11 +207,7 @@ function App() {
               />
               <Route
                 path="/admin/room-bookings"
-                element={
-                  <AuthGuard>
-                    <RoomBookingPage />
-                  </AuthGuard>
-                }
+                element={<RoomBookingPage />}
               />
               <Route
                 path="/admin/shifts"

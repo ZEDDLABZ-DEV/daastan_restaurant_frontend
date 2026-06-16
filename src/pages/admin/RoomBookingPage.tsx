@@ -107,6 +107,7 @@ interface RoomBooking {
 
 export default function RoomBookingPage() {
   const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
   const [rooms, setRooms] = useState<Room[]>([]);
   const [roomTypes, setRoomTypes] = useState<RoomType[]>([]);
   const [roomPricing, setRoomPricing] = useState<RoomPricing[]>([]);
@@ -662,6 +663,10 @@ export default function RoomBookingPage() {
 
   const handleRoomCardClick = (room: Room) => {
     if (room.status === 'AVAILABLE') {
+      if (!isAuthenticated) {
+        toast.error('Please sign in to book rooms');
+        return;
+      }
       if (!isRoomChecklistCompleted(room)) {
         toast.warning(`Room ${room.roomNumber} has a pending checklist and cannot be booked yet.`);
         return;
@@ -798,20 +803,24 @@ export default function RoomBookingPage() {
             </p>
           </div>
           <div className="flex gap-2">
-            <Button
-              variant="outline"
-              onClick={() => navigate("/admin/day-closing")}
-            >
-              <Receipt className="mr-2 h-4 w-4" />
-              Day Closing
-            </Button>
-            <Button onClick={() => {
-              resetBookingForm();
-              setBookingDialogOpen(true);
-            }}>
-              <Plus className="h-4 w-4 mr-2" />
-              New Booking
-            </Button>
+            {isAuthenticated && (
+              <Button
+                variant="outline"
+                onClick={() => navigate("/admin/day-closing")}
+              >
+                <Receipt className="mr-2 h-4 w-4" />
+                Day Closing
+              </Button>
+            )}
+            {isAuthenticated && (
+              <Button onClick={() => {
+                resetBookingForm();
+                setBookingDialogOpen(true);
+              }}>
+                <Plus className="h-4 w-4 mr-2" />
+                New Booking
+              </Button>
+            )}
           </div>
         </div>
 
@@ -925,7 +934,7 @@ export default function RoomBookingPage() {
                     </div>
 
                     {/* Order Food quick button for occupied rooms */}
-                    {room.status === 'OCCUPIED' && (
+                    {room.status === 'OCCUPIED' && isAuthenticated && (
                       <div className="mt-3 pt-2">
                         <Button
                           size="sm"
@@ -1013,26 +1022,30 @@ export default function RoomBookingPage() {
                           <Eye className="h-4 w-4 mr-1" />
                           View
                         </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => openCheckoutConfirm(booking)}
-                        >
-                          <CheckCircle className="h-4 w-4 mr-1" />
-                          Checkout
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="border-indigo-200 text-indigo-700 hover:bg-indigo-50"
-                          onClick={() => {
-                            setSelectedRoomForOrder(booking.room);
-                            setOrderMenuOpen(true);
-                          }}
-                        >
-                          <Coffee className="h-4 w-4 mr-1" />
-                          Order Food
-                        </Button>
+                        {isAuthenticated && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => openCheckoutConfirm(booking)}
+                          >
+                            <CheckCircle className="h-4 w-4 mr-1" />
+                            Checkout
+                          </Button>
+                        )}
+                        {isAuthenticated && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                            onClick={() => {
+                              setSelectedRoomForOrder(booking.room);
+                              setOrderMenuOpen(true);
+                            }}
+                          >
+                            <Coffee className="h-4 w-4 mr-1" />
+                            Order Food
+                          </Button>
+                        )}
                       </div>
                     </CardContent>
                   </Card>
@@ -1106,19 +1119,21 @@ export default function RoomBookingPage() {
                           <Eye className="h-4 w-4 mr-1" />
                           View
                         </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="border-red-200 text-red-700 hover:bg-red-50 hover:text-red-800"
-                          onClick={() => {
-                            setBookingToCancel(booking);
-                            setCancelNotes('');
-                            setCancelDialogOpen(true);
-                          }}
-                        >
-                          <Trash2 className="h-4 w-4 mr-1" />
-                          Cancel
-                        </Button>
+                        {isAuthenticated && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="border-red-200 text-red-700 hover:bg-red-50 hover:text-red-800"
+                            onClick={() => {
+                              setBookingToCancel(booking);
+                              setCancelNotes('');
+                              setCancelDialogOpen(true);
+                            }}
+                          >
+                            <Trash2 className="h-4 w-4 mr-1" />
+                            Cancel
+                          </Button>
+                        )}
                       </div>
                     </CardContent>
                   </Card>
@@ -1222,23 +1237,25 @@ export default function RoomBookingPage() {
                                   {item.description && <div className="text-[10px] text-gray-400">{item.description}</div>}
                                 </div>
                                 <div className="flex items-center gap-1.5">
-                                  <label 
-                                    htmlFor={`file-${room.id}-${item.id}`} 
-                                    className="cursor-pointer p-1 text-gray-400 hover:text-indigo-600 rounded hover:bg-indigo-50 transition-colors"
-                                    title="Upload Photo Verification"
-                                  >
-                                    <Camera className="h-4.5 w-4.5" />
-                                    <input
-                                      id={`file-${room.id}-${item.id}`}
-                                      type="file"
-                                      accept="image/*"
-                                      className="hidden"
-                                      onChange={(e) => {
-                                        const file = e.target.files?.[0];
-                                        if (file) handleChecklistPhotoUpload(room, item.label, file);
-                                      }}
-                                    />
-                                  </label>
+                                  {isAuthenticated && (
+                                    <label 
+                                      htmlFor={`file-${room.id}-${item.id}`} 
+                                      className="cursor-pointer p-1 text-gray-400 hover:text-indigo-600 rounded hover:bg-indigo-50 transition-colors"
+                                      title="Upload Photo Verification"
+                                    >
+                                      <Camera className="h-4.5 w-4.5" />
+                                      <input
+                                        id={`file-${room.id}-${item.id}`}
+                                        type="file"
+                                        accept="image/*"
+                                        className="hidden"
+                                        onChange={(e) => {
+                                          const file = e.target.files?.[0];
+                                          if (file) handleChecklistPhotoUpload(room, item.label, file);
+                                        }}
+                                      />
+                                    </label>
+                                  )}
                                 </div>
                               </div>
                               
@@ -1246,8 +1263,9 @@ export default function RoomBookingPage() {
                                 <label className="flex items-center gap-1.5 cursor-pointer">
                                   <input
                                     type="checkbox"
-                                    className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-600 h-4 w-4"
+                                    className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-600 h-4 w-4 disabled:opacity-50"
                                     checked={state.checked}
+                                    disabled={!isAuthenticated}
                                     onChange={(e) => 
                                       updateChecklistItem(room, item.label, { checked: e.target.checked })
                                     }
@@ -1259,12 +1277,12 @@ export default function RoomBookingPage() {
                                     type="checkbox"
                                     className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-600 h-4 w-4 disabled:opacity-50"
                                     checked={state.doubleChecked}
-                                    disabled={!state.checked}
+                                    disabled={!state.checked || !isAuthenticated}
                                     onChange={(e) => 
                                       updateChecklistItem(room, item.label, { doubleChecked: e.target.checked })
                                     }
                                   />
-                                  <span className={`text-[11px] font-semibold ml-1 ${state.checked ? 'text-indigo-750' : 'text-gray-400'}`}>
+                                  <span className={`text-[11px] font-semibold ml-1 ${state.checked && isAuthenticated ? 'text-indigo-750' : 'text-gray-400'}`}>
                                     Double-Check Verification
                                   </span>
                                 </label>
@@ -2005,7 +2023,7 @@ export default function RoomBookingPage() {
               </div>
             )}
             <DialogFooter className="flex justify-between items-center w-full">
-              {selectedBooking?.status === 'ACTIVE' && (
+              {selectedBooking?.status === 'ACTIVE' && isAuthenticated && (
                 <Button 
                   className="bg-indigo-600 hover:bg-indigo-750 text-white flex items-center gap-1.5"
                   onClick={() => {
@@ -2361,51 +2379,53 @@ export default function RoomBookingPage() {
         )}
 
         {/* Bottom Operational Tracking Panel */}
-        <div className="mt-8 pt-6 border-t border-gray-200 flex flex-col md:flex-row justify-end items-stretch md:items-center gap-4">
-          <div className="flex flex-col sm:flex-row gap-4 bg-white p-4 rounded-xl border shadow-sm w-full max-w-2xl">
-            {/* Receptionist Profile Column */}
-            <div className="flex items-center gap-3 pr-6 sm:border-r border-gray-200 shrink-0">
-              <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-700 font-bold text-sm">
-                {getReceptionistDetails().name.slice(0, 2).toUpperCase()}
+        {isAuthenticated && (
+          <div className="mt-8 pt-6 border-t border-gray-200 flex flex-col md:flex-row justify-end items-stretch md:items-center gap-4">
+            <div className="flex flex-col sm:flex-row gap-4 bg-white p-4 rounded-xl border shadow-sm w-full max-w-2xl">
+              {/* Receptionist Profile Column */}
+              <div className="flex items-center gap-3 pr-6 sm:border-r border-gray-200 shrink-0">
+                <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-750 font-bold text-sm">
+                  {getReceptionistDetails().name.slice(0, 2).toUpperCase()}
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Active Agent</p>
+                  <p className="text-sm font-bold text-gray-800">{getReceptionistDetails().name}</p>
+                  <p className="text-[10px] text-gray-500 font-medium">{getReceptionistDetails().role}</p>
+                </div>
               </div>
-              <div>
-                <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Active Agent</p>
-                <p className="text-sm font-bold text-gray-800">{getReceptionistDetails().name}</p>
-                <p className="text-[10px] text-gray-500 font-medium">{getReceptionistDetails().role}</p>
-              </div>
-            </div>
 
-            {/* Attendance Status Column */}
-            <div className="flex-1 space-y-1.5 min-w-[300px]">
-              <div className="flex justify-between items-center">
-                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Duty Tracker</span>
-                <span className="text-[10px] text-gray-500 font-medium">Logged: {lastAttendanceTime}</span>
-              </div>
-              <div className="flex gap-1.5">
-                {[
-                  { value: 'IN', label: 'In-Duty', color: 'bg-green-500' },
-                  { value: 'OUT', label: 'Off-Duty', color: 'bg-red-500' },
-                  { value: 'BREAK', label: 'On Break', color: 'bg-amber-500' }
-                ].map((status) => (
-                  <Button
-                    key={status.value}
-                    size="sm"
-                    variant={attendanceStatus === status.value ? 'default' : 'outline'}
-                    className={`flex-1 text-[10px] px-1 h-7 font-bold ${
-                      attendanceStatus === status.value 
-                        ? 'bg-indigo-600 text-white' 
-                        : 'text-gray-600 hover:bg-gray-50'
-                    }`}
-                    onClick={() => handleAttendanceChange(status.value)}
-                  >
-                    <span className={`w-1.5 h-1.5 rounded-full mr-1 ${status.color}`}></span>
-                    {status.label}
-                  </Button>
-                ))}
+              {/* Attendance Status Column */}
+              <div className="flex-1 space-y-1.5 min-w-[300px]">
+                <div className="flex justify-between items-center">
+                  <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Duty Tracker</span>
+                  <span className="text-[10px] text-gray-500 font-medium">Logged: {lastAttendanceTime}</span>
+                </div>
+                <div className="flex gap-1.5">
+                  {[
+                    { value: 'IN', label: 'In-Duty', color: 'bg-green-500' },
+                    { value: 'OUT', label: 'Off-Duty', color: 'bg-red-500' },
+                    { value: 'BREAK', label: 'On Break', color: 'bg-amber-500' }
+                  ].map((status) => (
+                    <Button
+                      key={status.value}
+                      size="sm"
+                      variant={attendanceStatus === status.value ? 'default' : 'outline'}
+                      className={`flex-1 text-[10px] px-1 h-7 font-bold ${
+                        attendanceStatus === status.value 
+                          ? 'bg-indigo-600 text-white' 
+                          : 'text-gray-600 hover:bg-gray-50'
+                      }`}
+                      onClick={() => handleAttendanceChange(status.value)}
+                    >
+                      <span className={`w-1.5 h-1.5 rounded-full mr-1 ${status.color}`}></span>
+                      {status.label}
+                    </Button>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        )}
       </div>
     </AdminLayout>
   );

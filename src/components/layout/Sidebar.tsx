@@ -197,6 +197,30 @@ export function Sidebar({ isExpanded, setIsExpanded }: SidebarProps) {
 
       fetchUserProfile();
     } else {
+      // Not authenticated: filter menu items where roles includes null
+      const items = getAllMenuItems();
+      const guestItems = items
+        .map((item: any) => {
+          const isDropdown = item.isDropdown && item.children && item.children.length > 0;
+          if (isDropdown) {
+            const accessibleChildren = item.children.filter((child: any) =>
+              child.roles.includes(null)
+            );
+            if (accessibleChildren.length > 0) {
+              return {
+                ...item,
+                children: accessibleChildren,
+              };
+            }
+            return null;
+          } else {
+            const hasAccess = item.roles.includes(null);
+            return hasAccess ? item : null;
+          }
+        })
+        .filter(Boolean);
+      setMenuItems(guestItems);
+      setUserProfile(null);
       setLoading(false);
     }
   }, [isAuthenticated, userRole]);
@@ -363,7 +387,7 @@ export function Sidebar({ isExpanded, setIsExpanded }: SidebarProps) {
               </AnimatePresence>
             </div>
 
-            {isAuthenticated && (
+            {isAuthenticated ? (
               <Button
                 onClick={handleLogout}
                 variant="ghost"
@@ -375,6 +399,19 @@ export function Sidebar({ isExpanded, setIsExpanded }: SidebarProps) {
               >
                 <LogOut size={16} />
                 {isExpanded && <span>Logout</span>}
+              </Button>
+            ) : (
+              <Button
+                onClick={() => navigate("/login")}
+                variant="ghost"
+                size="sm"
+                className={cn(
+                  "flex items-center gap-2 text-muted-foreground justify-start px-2",
+                  !isExpanded && "justify-center"
+                )}
+              >
+                <LogOut size={16} className="rotate-180" />
+                {isExpanded && <span>Login</span>}
               </Button>
             )}
           </div>
