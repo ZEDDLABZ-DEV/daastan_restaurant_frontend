@@ -114,6 +114,8 @@ export default function RoomPage() {
   const [selectedRoomForAction, setSelectedRoomForAction] = useState<any | null>(null);
   const [checkinForm, setCheckinForm] = useState({ guestName: '', guestPhone: '', checkinDate: '', checkinTime: '', expectedCheckout: '', notes: '' });
   const [checkoutForm, setCheckoutForm] = useState({ checkoutDate: '', checkoutTime: '', finalNotes: '', roomCondition: 'GOOD' });
+  const [deleteConfirmDialogOpen, setDeleteConfirmDialogOpen] = useState(false);
+  const [roomToDelete, setRoomToDelete] = useState<any | null>(null);
 
   // Get state from URL parameters with defaults
   const currentTab = searchParams.get("tab") || "overview";
@@ -205,8 +207,9 @@ export default function RoomPage() {
       await roomsApi.deleteRoomType(id);
       toast.success('Room type deleted');
       fetchData();
-    } catch {
-      toast.error('Failed to delete room type');
+    } catch (err: any) {
+      const errorMsg = err.response?.data?.message || err.response?.data?.error || 'Failed to delete room type';
+      toast.error(errorMsg);
     }
   };
 
@@ -232,13 +235,21 @@ export default function RoomPage() {
       toast.error('Failed to save room');
     }
   };
-  const handleDeleteRoom = async (id: number) => {
+  const handleDeleteRoomClick = (room: any) => {
+    setRoomToDelete(room);
+    setDeleteConfirmDialogOpen(true);
+  };
+  const handleConfirmDeleteRoom = async () => {
+    if (!roomToDelete) return;
     try {
-      await roomsApi.deleteRoom(id);
-      toast.success('Room deleted');
+      await roomsApi.deleteRoom(roomToDelete.id);
+      toast.success('Room and all associated records deleted');
+      setDeleteConfirmDialogOpen(false);
+      setRoomToDelete(null);
       fetchData();
-    } catch {
-      toast.error('Failed to delete room');
+    } catch (err: any) {
+      const errorMsg = err.response?.data?.message || err.response?.data?.error || 'Failed to delete room';
+      toast.error(errorMsg);
     }
   };
 
@@ -738,7 +749,7 @@ export default function RoomPage() {
                                     Details
                                   </Button>
                                   <Button
-                                    onClick={() => handleDeleteRoom(room.id)}
+                                    onClick={() => handleDeleteRoomClick(room)}
                                     variant="destructive"
                                     size="sm"
                                   >
@@ -789,7 +800,7 @@ export default function RoomPage() {
                                       Details
                                     </Button>
                                     <Button
-                                      onClick={() => handleDeleteRoom(room.id)}
+                                      onClick={() => handleDeleteRoomClick(room)}
                                       variant="destructive"
                                       size="sm"
                                     >
@@ -880,7 +891,7 @@ export default function RoomPage() {
                                       Details
                                     </Button>
                                     <Button
-                                      onClick={() => handleDeleteRoom(room.id)}
+                                      onClick={() => handleDeleteRoomClick(room)}
                                       variant="destructive"
                                       size="sm"
                                     >
@@ -1512,6 +1523,33 @@ export default function RoomPage() {
           <DialogFooter>
             <Button onClick={() => setCheckoutDialogOpen(false)} variant="outline">Cancel</Button>
             <Button onClick={handleCheckout} className="bg-blue-600 hover:bg-blue-700">Check-out Guest</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={deleteConfirmDialogOpen} onOpenChange={setDeleteConfirmDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-red-600">
+              <AlertCircle className="h-5 w-5" />
+              Confirm Delete Room
+            </DialogTitle>
+            <DialogDescription className="mt-2 text-sm text-gray-500">
+              Are you sure you want to delete Room <strong>{roomToDelete?.roomNumber}</strong>?
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4 space-y-2">
+            <p className="text-sm font-medium text-red-700 bg-red-50 p-3 rounded-lg border border-red-200">
+              <strong>Warning:</strong> This room has historical checked-out or cancelled bookings. 
+              Deleting this room will also <strong>permanently delete</strong> all its associated bookings, orders, and service requests from the database. This action cannot be undone.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setDeleteConfirmDialogOpen(false)} variant="outline">
+              Cancel
+            </Button>
+            <Button onClick={handleConfirmDeleteRoom} variant="destructive">
+              Yes, Delete Everything
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
