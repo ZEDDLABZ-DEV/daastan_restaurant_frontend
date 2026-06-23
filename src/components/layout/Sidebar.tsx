@@ -12,6 +12,7 @@ import { Dispatch, SetStateAction, useEffect, useState } from "react";
 import { useAuth } from "../../lib/AuthContext";
 import { authApi, getRoleName } from "../../lib/api";
 import { getAllMenuItems } from "../../types/sidebarItems";
+import { DEFAULT_ROLE_PERMISSIONS } from "../../types/permissions";
 
 interface SidebarItemProps {
   icon: React.ReactNode;
@@ -158,6 +159,25 @@ export function Sidebar({ isExpanded, setIsExpanded }: SidebarProps) {
   const [menuItems, setMenuItems] = useState<any>([]);
   const [openDropdowns, setOpenDropdowns] = useState<Set<string>>(new Set());
 
+  const permissionMap: Record<string, string> = {
+    "Dashboard": "reports:access",
+    "User Management": "user:role_manage",
+    "Reports & Analytics": "reports:access",
+    "Restaurant Management": "pos:access",
+    "Categories": "category:read",
+    "Menus": "menu:read",
+    "Items": "item:read",
+    "Inventory": "reports:inventory",
+    "Tables": "table:read",
+    "Banquet Hall Management": "banquet:access",
+    "Settings": "settings:access",
+    "POS System": "pos:access",
+    "Room Management": "room:read",
+    "Room Bookings": "room:booking_manage",
+    "Shift Management": "shift:manage",
+    "Day Closing": "reports:sales"
+  };
+
   useEffect(() => {
     // Fetch user profile when the component mounts
     if (isAuthenticated) {
@@ -165,6 +185,39 @@ export function Sidebar({ isExpanded, setIsExpanded }: SidebarProps) {
         try {
           const userData = await authApi.getMe();
           setUserProfile(userData);
+
+          const getRoleNameFromNumber = (roleNumber: number): string => {
+            const roleMap: Record<number, string> = {
+              0: "admin",
+              1: "chef",
+              2: "waiter",
+              3: "pos-admin",
+              4: "customer",
+              5: "pos-cashier",
+              6: "pos-supervisor",
+              7: "pos-manager",
+            };
+            return roleMap[roleNumber] || "customer";
+          };
+
+          const hasAccess = (itemOrChild: any) => {
+            if (userRole === 0) return true; // Admin has full access
+
+            // Get user's permissions (either custom from DB or default for their role)
+            const userPerms = (userData.permissions && userData.permissions.length > 0)
+              ? userData.permissions
+              : (userRole !== null ? (DEFAULT_ROLE_PERMISSIONS[getRoleNameFromNumber(userRole)] || []) : []);
+
+            const requiredPermission = permissionMap[itemOrChild.title] || permissionMap[itemOrChild.path];
+            if (requiredPermission) {
+              return userPerms.includes(requiredPermission);
+            }
+
+            // Fallback to role-based check if no specific permission is mapped
+            if (itemOrChild.roles?.includes(userRole)) return true;
+            return false;
+          };
+
           // Filter menu items to only include those the user has access to
           const items = getAllMenuItems();
           const filteredItems = items
@@ -172,7 +225,7 @@ export function Sidebar({ isExpanded, setIsExpanded }: SidebarProps) {
               const isDropdown = item.isDropdown && item.children && item.children.length > 0;
               if (isDropdown) {
                 const accessibleChildren = item.children.filter((child: any) =>
-                  child.roles.includes(userRole)
+                  hasAccess(child)
                 );
                 if (accessibleChildren.length > 0) {
                   return {
@@ -182,8 +235,7 @@ export function Sidebar({ isExpanded, setIsExpanded }: SidebarProps) {
                 }
                 return null;
               } else {
-                const hasAccess = item.roles.includes(userRole);
-                return hasAccess ? item : null;
+                return hasAccess(item) ? item : null;
               }
             })
             .filter(Boolean);

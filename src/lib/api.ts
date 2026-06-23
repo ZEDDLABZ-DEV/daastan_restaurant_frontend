@@ -20,6 +20,12 @@ export const getRoleName = (role: Role): string => {
       return "POS Admin";
     case Role.CUSTOMER:
       return "Customer";
+    case Role.POS_CASHIER:
+      return "POS Cashier";
+    case Role.POS_SUPERVISOR:
+      return "POS Supervisor";
+    case Role.POS_MANAGER:
+      return "POS Manager";
     default:
       return "Unknown";
   }

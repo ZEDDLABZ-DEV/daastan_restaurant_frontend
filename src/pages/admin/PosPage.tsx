@@ -50,11 +50,17 @@ export default function PosPage() {
   const [orderMenuModalOpen, setOrderMenuModalOpen] = useState(false);
   const [orderMenuModalProps, setOrderMenuModalProps] = useState<{tableId?: number, roomId?: number, menuId?: string}>({});
   
-  // Only admin and waiter roles should access this page
+  // Only admin and POS roles should access this page
   useEffect(() => {
-    if (userRole !== Role.ADMIN && userRole !== Role.POS_ADMIN) {
+    if (
+      userRole !== Role.ADMIN &&
+      userRole !== Role.POS_ADMIN &&
+      userRole !== Role.POS_CASHIER &&
+      userRole !== Role.POS_SUPERVISOR &&
+      userRole !== Role.POS_MANAGER
+    ) {
       toast.error("You don't have permission to access the POS system");
-      navigate('/dashboard');
+      navigate('/');
     }
   }, [userRole, navigate]);
   

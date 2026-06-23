@@ -83,7 +83,7 @@ export const getAllMenuItems = () => {
       icon: <Calendar size={20} />,
       title: "Banquet Hall Management",
       path: "/admin/banquet",
-      roles: [Role.ADMIN, Role.WAITER],
+      roles: [Role.ADMIN, Role.WAITER, Role.POS_MANAGER],
     },
     {
       icon: <Settings size={20} />,
@@ -125,7 +125,7 @@ export const getAllMenuItems = () => {
       icon: <BedDouble size={20} />,
       title: "Room Management",
       path: "/admin/rooms",
-      roles: [Role.ADMIN],
+      roles: [Role.ADMIN, Role.POS_MANAGER],
     },
     {
       icon: <Calendar size={20} />,
