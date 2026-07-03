@@ -43,6 +43,7 @@ export default function BanquetHallPage() {
   const isAdmin = userRole === Role.ADMIN;
 
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
+  const [calendarMonth, setCalendarMonth] = useState<Date>(new Date());
   const [halls, setHalls] = useState<BanquetHall[]>([]);
   const [bookings, setBookings] = useState<BanquetBooking[]>([]);
   const [users, setUsers] = useState<any[]>([]);
@@ -965,7 +966,12 @@ export default function BanquetHallPage() {
                     <Calendar
                       mode="single"
                       selected={selectedDate}
-                      onSelect={setSelectedDate}
+                      onSelect={(date) => {
+                        setSelectedDate(date);
+                        if (date) setCalendarMonth(date);
+                      }}
+                      month={calendarMonth}
+                      onMonthChange={setCalendarMonth}
                       className="rounded-xl border border-accent/10 shadow-md p-4 bg-background max-w-[400px]"
                       modifiers={{ booked: bookedDates }}
                       modifiersStyles={{
