@@ -1221,7 +1221,10 @@ export default function RoomBookingPage() {
                           Room {room.roomNumber}
                         </CardTitle>
                         <CardDescription className="text-xs">
-                          {room.type?.name || 'Unknown Type'} • Status: <span className="font-semibold text-indigo-700">{room.status}</span>
+                          {room.type?.name || 'Unknown Type'} • Status:{' '}
+                          <span className={`font-semibold ${room.status === 'AVAILABLE' && !isRoomChecklistCompleted(room) ? 'text-amber-650' : 'text-indigo-700'}`}>
+                            {room.status === 'AVAILABLE' && !isRoomChecklistCompleted(room) ? 'DIRTY' : room.status}
+                          </span>
                         </CardDescription>
                       </div>
                     </div>
