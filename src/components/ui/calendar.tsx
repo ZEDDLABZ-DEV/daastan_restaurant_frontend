@@ -21,9 +21,9 @@ function Calendar({
         month: "space-y-4",
         month_caption: "flex justify-center pt-2 relative items-center mb-2",
         caption_label: "text-sm font-semibold text-foreground",
-        nav: "space-x-1 flex items-center absolute right-3 top-3",
-        button_previous: "h-7 w-7 bg-transparent border border-accent/20 hover:bg-accent hover:text-accent-foreground rounded-lg p-0 opacity-70 hover:opacity-100 flex items-center justify-center transition-all cursor-pointer",
-        button_next: "h-7 w-7 bg-transparent border border-accent/20 hover:bg-accent hover:text-accent-foreground rounded-lg p-0 opacity-70 hover:opacity-100 flex items-center justify-center transition-all cursor-pointer",
+        nav: "space-x-1 flex items-center absolute right-3 top-3 z-10",
+        button_previous: "h-9 w-9 bg-transparent border border-accent/20 hover:bg-accent hover:text-accent-foreground rounded-lg p-0 opacity-70 hover:opacity-100 flex items-center justify-center transition-all cursor-pointer",
+        button_next: "h-9 w-9 bg-transparent border border-accent/20 hover:bg-accent hover:text-accent-foreground rounded-lg p-0 opacity-70 hover:opacity-100 flex items-center justify-center transition-all cursor-pointer",
         month_grid: "w-full border-collapse space-y-1",
         weekdays: "flex justify-between border-b pb-1.5 mb-1.5 text-muted-foreground",
         weekday: "text-muted-foreground rounded-md w-9 font-normal text-[0.75rem] text-center capitalize",
@@ -38,12 +38,30 @@ function Calendar({
         ...classNames,
       }}
       components={{
-        Chevron: ({ orientation }) => {
-          if (orientation === "left") {
-            return <ChevronLeft className="h-4 w-4" />
-          }
-          return <ChevronRight className="h-4 w-4" />
-        }
+        PreviousMonthButton: ({ className, ...props }) => (
+          <button
+            type="button"
+            className={cn(
+              "h-9 w-9 bg-transparent border border-accent/20 hover:bg-accent hover:text-accent-foreground rounded-lg p-0 opacity-70 hover:opacity-100 flex items-center justify-center transition-all cursor-pointer",
+              className
+            )}
+            {...props}
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+        ),
+        NextMonthButton: ({ className, ...props }) => (
+          <button
+            type="button"
+            className={cn(
+              "h-9 w-9 bg-transparent border border-accent/20 hover:bg-accent hover:text-accent-foreground rounded-lg p-0 opacity-70 hover:opacity-100 flex items-center justify-center transition-all cursor-pointer",
+              className
+            )}
+            {...props}
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        )
       }}
       {...props}
     />
