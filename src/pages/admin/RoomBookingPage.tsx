@@ -452,7 +452,7 @@ export default function RoomBookingPage() {
       const invoice = calculateInvoiceBill(checkoutBooking);
       const updatedBookingRes = await roomsApi.checkoutRoomBooking(checkoutBooking.id, {
         checkOutTime: new Date().toISOString(),
-        finalAmount: invoice.totalInvoice,
+        finalAmount: invoice.roomSubtotal,
         paymentMethod: checkoutPaymentMethod,
         notes: checkoutNotes || undefined,
       });
