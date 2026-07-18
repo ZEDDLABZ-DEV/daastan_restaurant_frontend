@@ -122,6 +122,7 @@ export default function RoomBookingPage() {
   const [roomPricing, setRoomPricing] = useState<RoomPricing[]>([]);
   const [bookings, setBookings] = useState<RoomBooking[]>([]);
   const [loading, setLoading] = useState(true);
+  const [submittingBooking, setSubmittingBooking] = useState(false);
 
   interface RoomSelection {
     id: string;
@@ -313,7 +314,9 @@ export default function RoomBookingPage() {
   };
 
   const handleCreateBooking = async () => {
+    if (submittingBooking) return;
     try {
+      setSubmittingBooking(true);
       // Validate customer information based on booking type
       if (bookingForm.bookingType === 'INDIVIDUAL') {
         if (!bookingForm.customerName.trim()) {
@@ -393,6 +396,8 @@ export default function RoomBookingPage() {
     } catch (error) {
       console.error('Error creating booking:', error);
       toast.error('Failed to create booking');
+    } finally {
+      setSubmittingBooking(false);
     }
   };
 
@@ -1729,9 +1734,9 @@ export default function RoomBookingPage() {
               </Button>
               <Button
                 onClick={handleCreateBooking}
-                disabled={!!(bookingForm.customPrice && parseFloat(bookingForm.customPrice) !== getSelectedRoomPricing(roomSelections[0]?.roomTypeId) && !bookingForm.authorizedBy)}
+                disabled={submittingBooking || !!(bookingForm.customPrice && parseFloat(bookingForm.customPrice) !== getSelectedRoomPricing(roomSelections[0]?.roomTypeId) && !bookingForm.authorizedBy)}
               >
-                Create Booking
+                {submittingBooking ? "Booking..." : "Create Booking"}
               </Button>
             </DialogFooter>
           </DialogContent>
