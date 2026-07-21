@@ -312,6 +312,7 @@ export default function BanquetHallPage() {
           
           setShowFingerprintDialog(false);
           toast.success("Booking status successfully moved to CONFIRMED");
+          setBookings(prev => prev.map(b => b.id === booking.id ? response.booking : b));
           loadData();
 
           // Immediately set active print invoice layout
@@ -335,6 +336,7 @@ export default function BanquetHallPage() {
     try {
       const response = await banquetApi.closeBooking(booking.id);
       toast.success("Event Closing complete!");
+      setBookings(prev => prev.map(b => b.id === booking.id ? response.booking : b));
       loadData();
       
       if (response.triggerPrint && response.invoiceData) {
@@ -369,13 +371,14 @@ export default function BanquetHallPage() {
     }
     try {
       const total = tempExpenseItems.reduce((acc, item) => acc + item.price, 0);
-      await banquetApi.addDailyExpense(selectedBookingForExpense.id, {
+      const response = await banquetApi.addDailyExpense(selectedBookingForExpense.id, {
         items: tempExpenseItems,
         total
       });
       toast.success("Daily expense logged successfully!");
       setShowExpenseDialog(false);
       setTempExpenseItems([]);
+      setBookings(prev => prev.map(b => b.id === selectedBookingForExpense.id ? response : b));
       loadData();
     } catch (e: any) {
       toast.error(e.response?.data?.error || "Failed to add expense");
