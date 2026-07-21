@@ -158,6 +158,26 @@ export default function BanquetHallPage() {
     );
   };
 
+  const formatBookingRange = (booking: any) => {
+    try {
+      const startStr = booking.isDateRange && booking.rangeStartDate ? booking.rangeStartDate : booking.startDate;
+      const endStr = booking.isDateRange && booking.rangeEndDate ? booking.rangeEndDate : booking.endDate;
+      
+      if (!startStr || !endStr) return "";
+      
+      const start = parseISO(startStr);
+      const end = parseISO(endStr);
+      
+      if (format(start, "yyyy-MM-dd") === format(end, "yyyy-MM-dd")) {
+        return `${format(start, "dd MMM yyyy, HH:mm")} - ${format(end, "HH:mm")}`;
+      }
+      
+      return `${format(start, "dd MMM yyyy, HH:mm")} - ${format(end, "dd MMM yyyy, HH:mm")}`;
+    } catch (e) {
+      return "";
+    }
+  };
+
   const getBookingsForDate = (date: Date) => {
     return bookings.filter(booking => {
       const bookingDate = parseISO(booking.startDate);
@@ -1070,7 +1090,7 @@ export default function BanquetHallPage() {
                             <p className="text-xs font-medium text-foreground">{booking.hall?.name}</p>
                             <p className="text-[10px] text-muted-foreground flex items-center gap-1">
                               <CalendarIcon className="h-3 w-3" />
-                              {format(parseISO(booking.startDate), "dd MMM yyyy, HH:mm")}
+                              {formatBookingRange(booking)}
                             </p>
                           </div>
 
@@ -1156,7 +1176,7 @@ export default function BanquetHallPage() {
                             <p className="text-xs font-semibold text-foreground">{booking.hall?.name}</p>
                             <p className="text-[10px] text-muted-foreground flex items-center gap-1">
                               <Clock className="h-3 w-3" />
-                              {format(parseISO(booking.startDate), "dd MMM yyyy, HH:mm")}
+                              {formatBookingRange(booking)}
                             </p>
                             <p className="text-xs text-muted-foreground font-semibold mt-1">
                               Advance Paid: <span className="text-emerald-600">${Number(booking.advancePayment || 0).toFixed(2)}</span>
