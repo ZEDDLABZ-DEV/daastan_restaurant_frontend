@@ -44,9 +44,8 @@ const SidebarItem = ({
   if (isDropdown) {
     return (
       <div>
-        <div
-          role="button"
-          tabIndex={hasAccess ? 0 : -1}
+        <button
+          type="button"
           onClick={onToggleDropdown}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") {
@@ -55,7 +54,7 @@ const SidebarItem = ({
             }
           }}
           className={cn(
-            "w-full flex items-center gap-2 px-3 py-2 my-1 rounded-lg transition-all cursor-pointer select-none",
+            "w-full flex items-center gap-2 px-3 py-2 my-1 rounded-lg transition-all cursor-pointer select-none text-left bg-transparent border-0 outline-none font-normal",
             isActive
               ? "bg-primary text-primary-foreground"
               : !hasAccess
@@ -83,7 +82,7 @@ const SidebarItem = ({
               </motion.div>
             )}
           </AnimatePresence>
-        </div>
+        </button>
         
         <AnimatePresence>
           {isDropdownOpen && isExpanded && (
