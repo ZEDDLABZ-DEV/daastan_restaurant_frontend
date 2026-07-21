@@ -27,6 +27,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../..
 import { Checkbox } from '../../components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog';
 import { Input } from '../../components/ui/input';
+import { SuggestiveInput } from '../../components/ui/SuggestiveInput';
 import { Label } from '../../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
@@ -1355,26 +1356,29 @@ export default function RoomBookingPage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="space-y-2">
                         <Label>Customer Name</Label>
-                        <Input
+                        <SuggestiveInput
+                          field="customerName"
                           value={bookingForm.customerName}
-                          onChange={(e) => setBookingForm({ ...bookingForm, customerName: e.target.value })}
+                          onChange={(val) => setBookingForm({ ...bookingForm, customerName: val })}
                           placeholder="Enter customer name"
                         />
                       </div>
                       <div className="space-y-2">
                         <Label>Phone Number</Label>
-                        <Input
+                        <SuggestiveInput
+                          field="customerPhone"
                           value={bookingForm.customerPhone}
-                          onChange={(e) => setBookingForm({ ...bookingForm, customerPhone: e.target.value })}
+                          onChange={(val) => setBookingForm({ ...bookingForm, customerPhone: val })}
                           placeholder="Enter phone number"
                         />
                       </div>
                     </div>
                     <div className="space-y-2">
                       <Label>Email (Optional)</Label>
-                      <Input
-                        value={bookingForm.customerEmail}
-                        onChange={(e) => setBookingForm({ ...bookingForm, customerEmail: e.target.value })}
+                      <SuggestiveInput
+                        field="customerEmail"
+                        value={bookingForm.customerEmail || ''}
+                        onChange={(val) => setBookingForm({ ...bookingForm, customerEmail: val })}
                         placeholder="Enter email address"
                       />
                     </div>
@@ -1383,17 +1387,19 @@ export default function RoomBookingPage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="space-y-2">
                         <Label>Company Name</Label>
-                        <Input
-                          value={bookingForm.companyName}
-                          onChange={(e) => setBookingForm({ ...bookingForm, companyName: e.target.value })}
+                        <SuggestiveInput
+                          field="companyName"
+                          value={bookingForm.companyName || ''}
+                          onChange={(val) => setBookingForm({ ...bookingForm, companyName: val })}
                           placeholder="Enter company name"
                         />
                       </div>
                       <div className="space-y-2">
                         <Label>Company GST</Label>
-                        <Input
-                          value={bookingForm.companyGST}
-                          onChange={(e) => setBookingForm({ ...bookingForm, companyGST: e.target.value })}
+                        <SuggestiveInput
+                          field="companyGST"
+                          value={bookingForm.companyGST || ''}
+                          onChange={(val) => setBookingForm({ ...bookingForm, companyGST: val })}
                           placeholder="Enter GST number"
                         />
                       </div>
@@ -1401,26 +1407,29 @@ export default function RoomBookingPage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="space-y-2">
                         <Label>Contact Person</Label>
-                        <Input
+                        <SuggestiveInput
+                          field="customerName"
                           value={bookingForm.customerName}
-                          onChange={(e) => setBookingForm({ ...bookingForm, customerName: e.target.value })}
+                          onChange={(val) => setBookingForm({ ...bookingForm, customerName: val })}
                           placeholder="Enter contact person name"
                         />
                       </div>
                       <div className="space-y-2">
                         <Label>Phone Number</Label>
-                        <Input
+                        <SuggestiveInput
+                          field="customerPhone"
                           value={bookingForm.customerPhone}
-                          onChange={(e) => setBookingForm({ ...bookingForm, customerPhone: e.target.value })}
+                          onChange={(val) => setBookingForm({ ...bookingForm, customerPhone: val })}
                           placeholder="Enter phone number"
                         />
                       </div>
                     </div>
                     <div className="space-y-2">
                       <Label>Company Number</Label>
-                      <Input
-                        value={bookingForm.companyNumber}
-                        onChange={(e) => setBookingForm({ ...bookingForm, companyNumber: e.target.value })}
+                      <SuggestiveInput
+                        field="companyNumber"
+                        value={bookingForm.companyNumber || ''}
+                        onChange={(val) => setBookingForm({ ...bookingForm, companyNumber: val })}
                         placeholder="Enter company number"
                       />
                     </div>

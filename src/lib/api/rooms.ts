@@ -85,4 +85,6 @@ export const roomsApi = {
   }) => (await apiClient.post(`/rooms/bookings/${id}/checkout`, data)).data,
   cancelRoomBooking: async (id: number, data: { notes?: string }) => (await apiClient.post(`/rooms/bookings/${id}/cancel`, data)).data,
   getRoomDayClosingSummary: async (date: string) => (await apiClient.get(`/rooms/day-closing?date=${date}`)).data,
+  getBookingSuggestions: async (field: string, query: string) =>
+    (await apiClient.get(`/rooms/bookings/suggestions?field=${field}&query=${encodeURIComponent(query)}`)).data,
 };
