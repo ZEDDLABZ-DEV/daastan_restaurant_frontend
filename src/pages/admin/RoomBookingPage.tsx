@@ -519,7 +519,10 @@ export default function RoomBookingPage() {
   // Checklist helper methods
   const isRoomChecklistCompleted = (room: Room | any) => {
     if (!checklistItems || checklistItems.length === 0) return true;
-    const checkedCount = checklistItems.filter(item => getChecklistItemState(room, item.label).checked).length;
+    const checkedCount = checklistItems.filter(item => {
+      const state = getChecklistItemState(room, item.label);
+      return state.checked && state.doubleChecked;
+    }).length;
     return checkedCount === checklistItems.length;
   };
 
@@ -1218,8 +1221,17 @@ export default function RoomBookingPage() {
           {/* Room Checklist Tab */}
           <TabsContent value="checklist" className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {rooms.map((room) => (
-                <Card key={room.id} className="border-indigo-100 bg-indigo-50/5">
+              {rooms.filter(room => !isRoomChecklistCompleted(room)).length === 0 ? (
+                <div className="col-span-full text-center py-16 text-muted-foreground flex flex-col items-center justify-center">
+                  <CheckCircle className="h-12 w-12 text-green-500/50 mb-3" />
+                  <p className="text-base font-semibold text-indigo-900">All Rooms Cleaned & Double-Verified</p>
+                  <p className="text-xs text-muted-foreground mt-1">No pending or dirty rooms requiring checklist verification.</p>
+                </div>
+              ) : (
+                rooms
+                  .filter(room => !isRoomChecklistCompleted(room))
+                  .map((room) => (
+                    <Card key={room.id} className="border-indigo-100 bg-indigo-50/5">
                   <CardHeader className="pb-2">
                     <div className="flex justify-between items-start">
                       <div>
@@ -1280,7 +1292,7 @@ export default function RoomBookingPage() {
                                     type="checkbox"
                                     className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-600 h-4 w-4 disabled:opacity-50"
                                     checked={state.checked}
-                                    disabled={!isAuthenticated}
+                                    disabled={!isAuthenticated || state.checked}
                                     onChange={(e) => 
                                       updateChecklistItem(room, item.label, { checked: e.target.checked })
                                     }
@@ -1292,12 +1304,12 @@ export default function RoomBookingPage() {
                                     type="checkbox"
                                     className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-600 h-4 w-4 disabled:opacity-50"
                                     checked={state.doubleChecked}
-                                    disabled={!state.checked || !isAuthenticated}
+                                    disabled={!state.checked || !isAuthenticated || state.doubleChecked}
                                     onChange={(e) => 
                                       updateChecklistItem(room, item.label, { doubleChecked: e.target.checked })
                                     }
                                   />
-                                  <span className={`text-[11px] font-semibold ml-1 ${state.checked && isAuthenticated ? 'text-indigo-750' : 'text-gray-400'}`}>
+                                  <span className={`text-[11px] font-semibold ml-1 ${state.checked && isAuthenticated && !state.doubleChecked ? 'text-indigo-750' : 'text-gray-400'}`}>
                                     Double-Check Verification
                                   </span>
                                 </label>
@@ -1327,7 +1339,7 @@ export default function RoomBookingPage() {
                     )}
                   </CardContent>
                 </Card>
-              ))}
+              )))}
             </div>
           </TabsContent>
         </Tabs>
