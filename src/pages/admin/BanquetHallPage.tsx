@@ -232,8 +232,8 @@ export default function BanquetHallPage() {
       const newHall = await banquetApi.createHall({
         name: hallForm.name,
         capacity: parseInt(hallForm.capacity),
-        basePrice: parseFloat(hallForm.basePrice),
-        pricePerPlate: parseFloat(hallForm.pricePerPlate),
+        basePrice: 0,
+        pricePerPlate: 0,
         description: hallForm.description,
         amenities: hallForm.amenities
       });
@@ -558,34 +558,6 @@ export default function BanquetHallPage() {
                           value={hallForm.capacity}
                           onChange={(e) => setHallForm({...hallForm, capacity: e.target.value})}
                           placeholder="e.g. 500"
-                          className="mt-1"
-                          required
-                        />
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <Label htmlFor="basePrice" className="text-sm font-semibold">Hall Base Price ($)</Label>
-                        <Input
-                          id="basePrice"
-                          type="number"
-                          step="0.01"
-                          value={hallForm.basePrice}
-                          onChange={(e) => setHallForm({...hallForm, basePrice: e.target.value})}
-                          placeholder="e.g. 1500"
-                          className="mt-1"
-                          required
-                        />
-                      </div>
-                      <div>
-                        <Label htmlFor="pricePerPlate" className="text-sm font-semibold">Price per Catering Plate ($)</Label>
-                        <Input
-                          id="pricePerPlate"
-                          type="number"
-                          step="0.01"
-                          value={hallForm.pricePerPlate}
-                          onChange={(e) => setHallForm({...hallForm, pricePerPlate: e.target.value})}
-                          placeholder="e.g. 25"
                           className="mt-1"
                           required
                         />
