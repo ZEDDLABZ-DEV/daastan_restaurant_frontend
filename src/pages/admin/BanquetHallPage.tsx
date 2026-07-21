@@ -754,7 +754,7 @@ export default function BanquetHallPage() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-4">
+                    <div className="grid grid-cols-2 gap-4">
                       <div>
                         <Label htmlFor="guestCount" className="text-sm font-semibold">Expected Guest Count</Label>
                         <Input
@@ -765,17 +765,6 @@ export default function BanquetHallPage() {
                           placeholder="150"
                           className="mt-1"
                           required
-                        />
-                      </div>
-                      <div>
-                        <Label htmlFor="advancePayment" className="text-sm font-semibold">Advance Deposit ($)</Label>
-                        <Input
-                          id="advancePayment"
-                          type="number"
-                          value={bookingForm.advancePayment}
-                          onChange={(e) => setBookingForm({...bookingForm, advancePayment: e.target.value})}
-                          placeholder="500"
-                          className="mt-1"
                         />
                       </div>
                       <div>
