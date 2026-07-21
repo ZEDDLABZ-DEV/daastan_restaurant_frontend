@@ -314,7 +314,7 @@ export default function RoomBookingPage() {
     }
   };
 
-  const handleCreateBooking = async () => {
+  const handleCreateBooking = async (status: 'ACTIVE' | 'CONFIRMED') => {
     if (submittingBooking) return;
     try {
       setSubmittingBooking(true);
@@ -352,7 +352,7 @@ export default function RoomBookingPage() {
       }
 
       // Validate check-in / check-out times
-      if (!bookingForm.checkInTime) {
+      if (status === 'CONFIRMED' && !bookingForm.checkInTime) {
         toast.error('Check-in Date & Time is required');
         return;
       }
@@ -367,11 +367,15 @@ export default function RoomBookingPage() {
         return;
       }
 
+      const checkInTimeValue = status === 'ACTIVE'
+        ? new Date().toISOString()
+        : (bookingForm.checkInTime ? new Date(bookingForm.checkInTime).toISOString() : new Date().toISOString());
+
       for (const selection of roomSelections) {
         const bookingData = {
           ...bookingForm,
           roomId: parseInt(selection.roomId),
-          checkInTime: new Date(bookingForm.checkInTime).toISOString(),
+          checkInTime: checkInTimeValue,
           checkOutTime: bookingForm.checkOutTime ? new Date(bookingForm.checkOutTime).toISOString() : undefined,
           occupancy: selection.occupancy,
           guestDetails: selection.guestDetails,
@@ -384,13 +388,14 @@ export default function RoomBookingPage() {
           advanceAmount: bookingForm.advanceAmount ? parseFloat(bookingForm.advanceAmount) : 0,
           paymentMethod: bookingForm.paymentMethod,
           isGstApplicable: bookingForm.isGstApplicable,
+          status: status
         };
         const createdBooking = await roomsApi.createRoomBooking(bookingData);
         // Automatically print booking confirmation / receipt
         generateRoomBookingReceipt(createdBooking, bookingPrefix, corporateBookingPrefix);
       }
 
-      toast.success('Rooms booked successfully!');
+      toast.success(status === 'ACTIVE' ? 'Rooms checked in successfully!' : 'Rooms reserved successfully!');
       setBookingDialogOpen(false);
       resetBookingForm();
       fetchData();
@@ -1754,10 +1759,19 @@ export default function RoomBookingPage() {
                 Cancel
               </Button>
               <Button
-                onClick={handleCreateBooking}
+                onClick={() => handleCreateBooking('CONFIRMED')}
                 disabled={submittingBooking || !!(bookingForm.customPrice && parseFloat(bookingForm.customPrice) !== getSelectedRoomPricing(roomSelections[0]?.roomTypeId) && !bookingForm.authorizedBy)}
+                variant="outline"
+                className="border-indigo-600 text-indigo-600 hover:bg-indigo-50"
               >
-                {submittingBooking ? "Booking..." : "Create Booking"}
+                {submittingBooking ? "Reserving..." : "Reserve"}
+              </Button>
+              <Button
+                onClick={() => handleCreateBooking('ACTIVE')}
+                disabled={submittingBooking || !!(bookingForm.customPrice && parseFloat(bookingForm.customPrice) !== getSelectedRoomPricing(roomSelections[0]?.roomTypeId) && !bookingForm.authorizedBy)}
+                className="bg-indigo-600 hover:bg-indigo-700 text-white"
+              >
+                {submittingBooking ? "Checking In..." : "Check-in"}
               </Button>
             </DialogFooter>
           </DialogContent>
