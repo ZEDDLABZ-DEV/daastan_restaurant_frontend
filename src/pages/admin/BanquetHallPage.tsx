@@ -775,9 +775,20 @@ export default function BanquetHallPage() {
                           </SelectTrigger>
                           <SelectContent>
                             {isAdmin ? (
-                              users.map(u => (
-                                <SelectItem key={u.id} value={u.id.toString()}>{u.name}</SelectItem>
-                              ))
+                              users
+                                .filter(u => {
+                                  const roleLower = (u.roleName || "").toLowerCase();
+                                  const permissions = u.permissions || [];
+                                  return (
+                                    roleLower.includes("banquet") ||
+                                    roleLower.includes("admin") ||
+                                    permissions.includes("BANQUET_BOOKING_MANAGE") ||
+                                    permissions.includes("BANQUET_HALL_MANAGE")
+                                  );
+                                })
+                                .map(u => (
+                                  <SelectItem key={u.id} value={u.id.toString()}>{u.name}</SelectItem>
+                                ))
                             ) : (
                               currentUser && <SelectItem value={currentUser.id.toString()}>{currentUser.name}</SelectItem>
                             )}
