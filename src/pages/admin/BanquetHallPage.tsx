@@ -646,7 +646,20 @@ export default function BanquetHallPage() {
                               id="startDate"
                               type="datetime-local"
                               value={bookingForm.startDate}
-                              onChange={(e) => setBookingForm({...bookingForm, startDate: e.target.value})}
+                              onChange={(e) => {
+                                const startVal = e.target.value;
+                                let endVal = bookingForm.endDate;
+                                if (startVal) {
+                                  const startDateObj = new Date(startVal);
+                                  if (!isNaN(startDateObj.getTime())) {
+                                    const endDateObj = new Date(startDateObj.getTime() + 3 * 60 * 60 * 1000);
+                                    const offset = endDateObj.getTimezoneOffset();
+                                    const localDateObj = new Date(endDateObj.getTime() - offset * 60 * 1000);
+                                    endVal = localDateObj.toISOString().slice(0, 16);
+                                  }
+                                }
+                                setBookingForm({...bookingForm, startDate: startVal, endDate: endVal});
+                              }}
                               className="mt-1"
                               required={!bookingForm.isDateRange}
                             />
@@ -671,7 +684,20 @@ export default function BanquetHallPage() {
                               id="rangeStartDate"
                               type="datetime-local"
                               value={bookingForm.rangeStartDate}
-                              onChange={(e) => setBookingForm({...bookingForm, rangeStartDate: e.target.value})}
+                              onChange={(e) => {
+                                const startVal = e.target.value;
+                                let endVal = bookingForm.rangeEndDate;
+                                if (startVal) {
+                                  const startDateObj = new Date(startVal);
+                                  if (!isNaN(startDateObj.getTime())) {
+                                    const endDateObj = new Date(startDateObj.getTime() + 3 * 60 * 60 * 1000);
+                                    const offset = endDateObj.getTimezoneOffset();
+                                    const localDateObj = new Date(endDateObj.getTime() - offset * 60 * 1000);
+                                    endVal = localDateObj.toISOString().slice(0, 16);
+                                  }
+                                }
+                                setBookingForm({...bookingForm, rangeStartDate: startVal, rangeEndDate: endVal});
+                              }}
                               className="mt-1"
                               required={bookingForm.isDateRange}
                             />
