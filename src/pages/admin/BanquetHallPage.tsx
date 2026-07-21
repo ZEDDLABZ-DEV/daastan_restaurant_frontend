@@ -94,7 +94,9 @@ export default function BanquetHallPage() {
     additionalServices: [] as Array<{ name: string; price: number }>,
     // Custom configs
     staffCount: '0',
-    foodOption: 'Standard'
+    foodOption: 'Standard',
+    pricePerPerson: '0',
+    finalPrice: '0'
   });
 
   const [hallForm, setHallForm] = useState({
@@ -221,7 +223,9 @@ export default function BanquetHallPage() {
         staffConfig,
         foodConfig,
         eventManagerId: bookingForm.eventManagerId ? parseInt(bookingForm.eventManagerId) : null,
-        menuPdfUrl: uploadedPdfUrl
+        menuPdfUrl: uploadedPdfUrl,
+        pricePerPerson: parseFloat(bookingForm.pricePerPerson) || 0,
+        finalPrice: parseFloat(bookingForm.finalPrice) || 0
       });
 
       setBookings([newBooking, ...bookings]);
@@ -241,7 +245,8 @@ export default function BanquetHallPage() {
       eventType: '', startDate: '', endDate: '', isDateRange: false,
       rangeStartDate: '', rangeEndDate: '', guestCount: '', notes: '',
       advancePayment: '0', eventManagerId: '', decoration: '0', tent: '0',
-      additionalServices: [], staffCount: '0', foodOption: 'Standard'
+      additionalServices: [], staffCount: '0', foodOption: 'Standard',
+      pricePerPerson: '0', finalPrice: '0'
     });
     setUploadedPdfUrl(null);
   };
@@ -400,8 +405,14 @@ export default function BanquetHallPage() {
     const selectedHall = halls.find(h => h.id === parseInt(bookingForm.hallId));
     if (!selectedHall) return 0;
     
+    const finalPriceVal = parseFloat(bookingForm.finalPrice) || 0;
+    if (finalPriceVal > 0) {
+      return finalPriceVal;
+    }
+
     const base = parseFloat(selectedHall.basePrice.toString()) || 0;
-    const plate = parseFloat(selectedHall.pricePerPlate.toString()) || 0;
+    const pricePerPersonVal = parseFloat(bookingForm.pricePerPerson) || 0;
+    const plate = pricePerPersonVal > 0 ? pricePerPersonVal : (parseFloat(selectedHall.pricePerPlate.toString()) || 0);
     const guests = parseInt(bookingForm.guestCount) || 0;
     
     const decoration = parseFloat(bookingForm.decoration) || 0;
@@ -849,13 +860,14 @@ export default function BanquetHallPage() {
                       </div>
                       <div className="grid grid-cols-2 gap-4">
                         <div>
-                          <Label htmlFor="staffCount" className="text-xs font-semibold">Allocated Waiters / Staff Count</Label>
+                          <Label htmlFor="pricePerPerson" className="text-xs font-semibold">Price per Person ($)</Label>
                           <Input
-                            id="staffCount"
+                            id="pricePerPerson"
                             type="number"
-                            value={bookingForm.staffCount}
-                            onChange={(e) => setBookingForm({...bookingForm, staffCount: e.target.value})}
+                            value={bookingForm.pricePerPerson}
+                            onChange={(e) => setBookingForm({...bookingForm, pricePerPerson: e.target.value})}
                             className="mt-1"
+                            placeholder="Catering rate per plate..."
                           />
                         </div>
                         <div>
@@ -870,6 +882,19 @@ export default function BanquetHallPage() {
                               <SelectItem value="Imperial Gold">Imperial Royal Gold Buffet</SelectItem>
                             </SelectContent>
                           </Select>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <Label htmlFor="finalPrice" className="text-xs font-semibold">Final Price ($) (Optional override)</Label>
+                          <Input
+                            id="finalPrice"
+                            type="number"
+                            value={bookingForm.finalPrice}
+                            onChange={(e) => setBookingForm({...bookingForm, finalPrice: e.target.value})}
+                            className="mt-1"
+                            placeholder="Overrides calculations..."
+                          />
                         </div>
                       </div>
                     </div>
