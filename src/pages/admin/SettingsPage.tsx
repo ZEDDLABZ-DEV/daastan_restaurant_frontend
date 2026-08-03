@@ -7,7 +7,7 @@ import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Switch } from "../../components/ui/switch";
-import { Settings, Database, Bell, Shield, Palette, Receipt } from "lucide-react";
+import { Settings, Database, Bell, Shield, Palette, Receipt, Utensils, Trash2, Plus } from "lucide-react";
 import { settingsApi, GstSettings } from "../../lib/api/settings";
 import { toast } from "sonner";
 
@@ -31,6 +31,22 @@ export default function SettingsPage() {
   const [corporateBookingPrefix, setCorporateBookingPrefix] = useState<string>("CORP-");
   const [savingPrefix, setSavingPrefix] = useState(false);
 
+  // Dining Packages state
+  interface DiningPackage {
+    name: string;
+    pricePerPerson: number;
+  }
+
+  const [diningPackages, setDiningPackages] = useState<DiningPackage[]>([
+    { name: "Standard Plate Menu", pricePerPerson: 15 },
+    { name: "Premium Silver Buffet", pricePerPerson: 35 },
+    { name: "Imperial Royal Gold Buffet", pricePerPerson: 55 }
+  ]);
+  const [newPackageName, setNewPackageName] = useState("");
+  const [newPackagePrice, setNewPackagePrice] = useState("");
+  const [loadingPackages, setLoadingPackages] = useState(false);
+  const [savingPackages, setSavingPackages] = useState(false);
+
   // Handle tab change and update URL
   const handleTabChange = (value: string) => {
     const newSearchParams = new URLSearchParams(searchParams);
@@ -38,7 +54,7 @@ export default function SettingsPage() {
     setSearchParams(newSearchParams);
   };
 
-  // Load GST and Prefix settings
+  // Load GST, Prefix, and Banquet Dining settings
   useEffect(() => {
     const loadSettings = async () => {
       try {
@@ -72,10 +88,69 @@ export default function SettingsPage() {
       }
     };
 
+    const loadDiningPackages = async () => {
+      try {
+        setLoadingPackages(true);
+        const response = await settingsApi.getSetting("diningPackages");
+        if (response && response.value && Array.isArray(response.value)) {
+          setDiningPackages(response.value);
+        }
+      } catch (error) {
+        console.log("No custom dining packages configured, using defaults");
+      } finally {
+        setLoadingPackages(false);
+      }
+    };
+
     if (currentTab === 'pos') {
       loadSettings();
+    } else if (currentTab === 'banquet') {
+      loadDiningPackages();
     }
   }, [currentTab]);
+
+  // Save dining packages settings
+  const handleSaveDiningPackages = async () => {
+    try {
+      setSavingPackages(true);
+      await settingsApi.updateSetting("diningPackages", diningPackages, "Banquet dining packages and default prices");
+      toast.success("Dining packages saved successfully");
+    } catch (error) {
+      console.error("Error saving dining packages:", error);
+      toast.error("Failed to save dining packages");
+    } finally {
+      setSavingPackages(false);
+    }
+  };
+
+  const handleAddDiningPackage = () => {
+    if (!newPackageName.trim()) {
+      toast.error("Package name is required");
+      return;
+    }
+    const price = parseFloat(newPackagePrice);
+    if (isNaN(price) || price < 0) {
+      toast.error("Please enter a valid price");
+      return;
+    }
+
+    // Check if package name already exists
+    if (diningPackages.some(pkg => pkg.name.toLowerCase() === newPackageName.trim().toLowerCase())) {
+      toast.error("A package with this name already exists");
+      return;
+    }
+
+    setDiningPackages(prev => [
+      ...prev,
+      { name: newPackageName.trim(), pricePerPerson: price }
+    ]);
+    setNewPackageName("");
+    setNewPackagePrice("");
+  };
+
+  const handleRemoveDiningPackage = (index: number) => {
+    setDiningPackages(prev => prev.filter((_, i) => i !== index));
+  };
 
   // Handle GST settings update
   const handleGstUpdate = async () => {
@@ -149,6 +224,7 @@ export default function SettingsPage() {
           <TabsList className="mb-4">
             <TabsTrigger value="general">General Settings</TabsTrigger>
             <TabsTrigger value="pos">GST & POS Settings</TabsTrigger>
+            <TabsTrigger value="banquet">Banquet Packages</TabsTrigger>
             <TabsTrigger value="notifications">Notifications</TabsTrigger>
             <TabsTrigger value="security">Security</TabsTrigger>
             <TabsTrigger value="appearance">Appearance</TabsTrigger>
@@ -523,6 +599,118 @@ export default function SettingsPage() {
                     </div>
                   </div>
                 </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="banquet" className="space-y-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Utensils className="h-5 w-5" />
+                  Dining / Catering Packages
+                </CardTitle>
+                <CardDescription>
+                  Configure dining/catering packages and their default prices per person for the banquet booking manager.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                {loadingPackages ? (
+                  <div className="text-center py-4">
+                    <p className="text-muted-foreground">Loading packages...</p>
+                  </div>
+                ) : (
+                  <>
+                    {/* Add New Package Form */}
+                    <div className="border border-accent/15 rounded-xl p-4 bg-accent/5 space-y-4">
+                      <h4 className="text-sm font-bold text-primary">Add New Dining Package</h4>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="pkg-name">Package Name</Label>
+                          <Input
+                            id="pkg-name"
+                            value={newPackageName}
+                            onChange={(e) => setNewPackageName(e.target.value)}
+                            placeholder="e.g. Standard Plate Menu"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="pkg-price">Default Price per Person ($)</Label>
+                          <div className="flex gap-2">
+                            <Input
+                              id="pkg-price"
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              value={newPackagePrice}
+                              onChange={(e) => setNewPackagePrice(e.target.value)}
+                              placeholder="e.g. 15.00"
+                            />
+                            <Button type="button" onClick={handleAddDiningPackage} className="flex-shrink-0">
+                              <Plus className="h-4 w-4 mr-1" /> Add
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Existing Packages List */}
+                    <div className="space-y-3">
+                      <h4 className="text-sm font-bold text-foreground">Configured Packages</h4>
+                      {diningPackages.length === 0 ? (
+                        <div className="text-center py-8 border border-dashed rounded-xl text-muted-foreground">
+                          No packages configured. Click Add above to create one.
+                        </div>
+                      ) : (
+                        <div className="border border-accent/10 rounded-xl overflow-hidden divide-y">
+                          {diningPackages.map((pkg, idx) => (
+                            <div key={idx} className="p-3 flex justify-between items-center bg-background/50 hover:bg-background transition-all">
+                              <div className="space-y-1">
+                                <span className="font-semibold text-sm">{pkg.name}</span>
+                                <div className="text-xs text-muted-foreground">
+                                  Default Rate: <span className="font-bold text-primary">${pkg.pricePerPerson.toFixed(2)}</span> per plate
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-4">
+                                <div className="flex items-center gap-1.5">
+                                  <Label className="text-xs text-muted-foreground">Price ($):</Label>
+                                  <Input
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    value={pkg.pricePerPerson}
+                                    onChange={(e) => {
+                                      const val = parseFloat(e.target.value) || 0;
+                                      setDiningPackages(prev => prev.map((p, i) => i === idx ? { ...p, pricePerPerson: val } : p));
+                                    }}
+                                    className="h-8 w-20 text-xs font-semibold text-right"
+                                  />
+                                </div>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => handleRemoveDiningPackage(idx)}
+                                  className="h-8 w-8 text-rose-500 hover:text-rose-600 hover:bg-rose-50/50"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="pt-4 border-t">
+                      <Button
+                        onClick={handleSaveDiningPackages}
+                        disabled={savingPackages}
+                      >
+                        {savingPackages ? 'Saving...' : 'Save Packages Configuration'}
+                      </Button>
+                    </div>
+                  </>
+                )}
               </CardContent>
             </Card>
           </TabsContent>

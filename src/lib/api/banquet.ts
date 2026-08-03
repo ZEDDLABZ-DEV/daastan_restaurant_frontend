@@ -188,6 +188,8 @@ export const banquetApi = {
     discountPercentage?: number;
     discountAmount?: number;
     menuPdfUrl?: string | null;
+    pricePerPerson?: number;
+    finalPrice?: number;
   }): Promise<BanquetBooking> => {
     const response = await apiClient.post('/banquets/bookings', bookingData);
     return response.data;

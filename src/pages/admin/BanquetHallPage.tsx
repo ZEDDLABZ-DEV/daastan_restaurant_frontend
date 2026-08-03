@@ -37,6 +37,7 @@ import { toast } from "sonner";
 import { banquetApi, BanquetHall, BanquetBooking } from "../../lib/api/banquet";
 import { authApi } from "../../lib/api";
 import { useAuth, Role } from "../../lib/AuthContext";
+import { settingsApi } from "../../lib/api/settings";
 
 export default function BanquetHallPage() {
   const { userRole } = useAuth();
@@ -72,6 +73,13 @@ export default function BanquetHallPage() {
   // Printed Invoice data
   const [activeInvoice, setActiveInvoice] = useState<any>(null);
 
+  // Dining Packages config from settings
+  const [diningPackages, setDiningPackages] = useState<Array<{ name: string; pricePerPerson: number }>>([
+    { name: "Standard Plate Menu", pricePerPerson: 15 },
+    { name: "Premium Silver Buffet", pricePerPerson: 35 },
+    { name: "Imperial Royal Gold Buffet", pricePerPerson: 55 }
+  ]);
+
   // Form states
   const [bookingForm, setBookingForm] = useState({
     hallId: '',
@@ -94,8 +102,8 @@ export default function BanquetHallPage() {
     additionalServices: [] as Array<{ name: string; price: number }>,
     // Custom configs
     staffCount: '0',
-    foodOption: 'Standard',
-    pricePerPerson: '0',
+    foodOption: 'Standard Plate Menu',
+    pricePerPerson: '15',
     finalPrice: '0'
   });
 
@@ -119,12 +127,13 @@ export default function BanquetHallPage() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [hallsData, bookingsData, usersData, currentUserData, pendingPaymentsData] = await Promise.all([
+      const [hallsData, bookingsData, usersData, currentUserData, pendingPaymentsData, packagesSetting] = await Promise.all([
         banquetApi.getAllHalls(),
         banquetApi.getAllBookings(),
         isAdmin ? authApi.getAllUsers() : Promise.resolve([]),
         authApi.getMe(),
-        banquetApi.getPendingPayments()
+        banquetApi.getPendingPayments(),
+        settingsApi.getSetting("diningPackages").catch(() => null)
       ]);
 
       setHalls(hallsData);
@@ -132,6 +141,18 @@ export default function BanquetHallPage() {
       setUsers(usersData);
       setCurrentUser(currentUserData);
       setPendingPayments(pendingPaymentsData);
+
+      if (packagesSetting && packagesSetting.value && Array.isArray(packagesSetting.value)) {
+        setDiningPackages(packagesSetting.value);
+        // Also update initial form fields to match the first loaded package
+        if (packagesSetting.value.length > 0) {
+          setBookingForm(prev => ({
+            ...prev,
+            foodOption: packagesSetting.value[0].name,
+            pricePerPerson: packagesSetting.value[0].pricePerPerson.toString()
+          }));
+        }
+      }
     } catch (error) {
       console.error('Error loading data:', error);
       toast.error('Failed to load banquet hall data');
@@ -872,14 +893,26 @@ export default function BanquetHallPage() {
                         </div>
                         <div>
                           <Label className="text-xs font-semibold">Dining / Catering Package</Label>
-                          <Select value={bookingForm.foodOption} onValueChange={(val) => setBookingForm({...bookingForm, foodOption: val})}>
+                          <Select
+                            value={bookingForm.foodOption}
+                            onValueChange={(val) => {
+                              const pkg = diningPackages.find(p => p.name === val);
+                              setBookingForm({
+                                ...bookingForm,
+                                foodOption: val,
+                                pricePerPerson: pkg ? pkg.pricePerPerson.toString() : bookingForm.pricePerPerson
+                              });
+                            }}
+                          >
                             <SelectTrigger className="mt-1">
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="Standard">Standard Plate Menu</SelectItem>
-                              <SelectItem value="Premium Silver">Premium Silver Buffet</SelectItem>
-                              <SelectItem value="Imperial Gold">Imperial Royal Gold Buffet</SelectItem>
+                              {diningPackages.map((pkg, idx) => (
+                                <SelectItem key={idx} value={pkg.name}>
+                                  {pkg.name} (${pkg.pricePerPerson.toFixed(2)})
+                                </SelectItem>
+                              ))}
                             </SelectContent>
                           </Select>
                         </div>
