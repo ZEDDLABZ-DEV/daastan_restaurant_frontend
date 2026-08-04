@@ -368,10 +368,6 @@ export default function RoomBookingPage() {
           toast.error('Company GST is required');
           return;
         }
-        if (!bookingForm.companyNumber.trim()) {
-          toast.error('Company Number is required');
-          return;
-        }
         if (!bookingForm.customerName.trim()) {
           toast.error('Contact Person Name is required');
           return;
@@ -1477,7 +1473,7 @@ export default function RoomBookingPage() {
                       </div>
                     </div>
                     <div className="space-y-2">
-                      <Label>Company Number</Label>
+                      <Label>Company Number (Optional)</Label>
                       <SuggestiveInput
                         field="companyNumber"
                         value={bookingForm.companyNumber || ''}
