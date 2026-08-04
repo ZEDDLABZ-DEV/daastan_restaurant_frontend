@@ -784,6 +784,23 @@ export default function RoomBookingPage() {
     }));
   };
 
+  const updateCompanionGuestDetail = (selectionId: string, guestIndex: number, key: 'name' | 'phone', val: string) => {
+    setRoomSelections(prev => prev.map(rs => {
+      if (rs.id === selectionId) {
+        const currentGuests = [...(rs.guestDetails || [])];
+        while (currentGuests.length <= guestIndex) {
+          currentGuests.push({ name: '', phone: '' });
+        }
+        currentGuests[guestIndex] = {
+          ...currentGuests[guestIndex],
+          [key]: key === 'phone' ? val.replace(/\D/g, '') : val
+        };
+        return { ...rs, guestDetails: currentGuests };
+      }
+      return rs;
+    }));
+  };
+
   const formatPrice = (price: number) => {
     return new Intl.NumberFormat('en-IN', {
       style: 'currency',
@@ -1566,6 +1583,45 @@ export default function RoomBookingPage() {
                             />
                           </div>
                         </div>
+
+                        {/* Additional Companion Guest Details if Occupancy > 1 */}
+                        {selection.occupancy > 1 && (
+                          <div className="mt-3 pt-3 border-t border-indigo-100 space-y-3 bg-indigo-50/40 p-3.5 rounded-xl">
+                            <div className="flex items-center gap-2 text-xs font-bold text-indigo-900 uppercase tracking-wider">
+                              <Users className="h-4 w-4 text-indigo-600" />
+                              <span>Additional Companion Details ({selection.occupancy - 1} Guest{selection.occupancy > 2 ? 's' : ''})</span>
+                            </div>
+                            <div className="space-y-2.5">
+                              {Array.from({ length: selection.occupancy - 1 }).map((_, gIdx) => {
+                                const guest = selection.guestDetails?.[gIdx] || { name: '', phone: '' };
+                                return (
+                                  <div key={gIdx} className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-white rounded-lg border border-indigo-100 shadow-sm">
+                                    <div className="space-y-1">
+                                      <Label className="text-xs font-semibold text-gray-700">Companion {gIdx + 1} Name</Label>
+                                      <Input
+                                        placeholder={`Guest ${gIdx + 2} Full Name`}
+                                        value={guest.name || ''}
+                                        onChange={(e) => updateCompanionGuestDetail(selection.id, gIdx, 'name', e.target.value)}
+                                        className="h-9 text-xs"
+                                      />
+                                    </div>
+                                    <div className="space-y-1">
+                                      <Label className="text-xs font-semibold text-gray-700">Companion {gIdx + 1} Phone Number</Label>
+                                      <Input
+                                        type="tel"
+                                        inputMode="numeric"
+                                        placeholder={`Guest ${gIdx + 2} Phone Number`}
+                                        value={guest.phone || ''}
+                                        onChange={(e) => updateCompanionGuestDetail(selection.id, gIdx, 'phone', e.target.value)}
+                                        className="h-9 text-xs"
+                                      />
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
 
                         {/* Extra Bedding & Meal Options */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-3 border-t border-dashed border-gray-200">
