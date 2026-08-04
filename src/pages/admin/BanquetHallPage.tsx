@@ -781,7 +781,6 @@ export default function BanquetHallPage() {
 
             <div className="mt-16 text-center border-t pt-6 text-xs text-gray-400">
               <p>Thank you for booking with Hotel Dastan. An automated copy has been sent to your registered contact.</p>
-              <p className="mt-2 font-mono">Powered by Infornics ERP systems</p>
             </div>
             
             <button 
