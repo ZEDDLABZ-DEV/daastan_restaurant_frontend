@@ -30,7 +30,8 @@ import {
   Fingerprint,
   FileUp,
   FileText,
-  Check
+  Check,
+  Utensils
 } from "lucide-react";
 import { format, isSameDay, parseISO } from "date-fns";
 import { toast } from "sonner";
@@ -62,6 +63,20 @@ export default function BanquetHallPage() {
   const [fingerprintAction, setFingerprintAction] = useState<'CONFIRM' | 'DELETE'>('CONFIRM');
   const [scanningFingerprint, setScanningFingerprint] = useState(false);
   const [scanSuccess, setScanSuccess] = useState(false);
+
+  // Confirmation Customizations modal states
+  const [showConfirmCustomizationDialog, setShowConfirmCustomizationDialog] = useState(false);
+  const [bookingToConfirm, setBookingToConfirm] = useState<BanquetBooking | null>(null);
+  const [customizationForm, setCustomizationForm] = useState({
+    decoration: '0',
+    tent: '0',
+    pricePerPerson: '15',
+    foodOption: 'Standard Plate Menu',
+    finalPrice: '0',
+    notes: '',
+    menuPdfUrl: null as string | null,
+    additionalServices: [] as Array<{ name: string; price: string }>
+  });
 
   // Daily expense logger states
   const [selectedBookingForExpense, setSelectedBookingForExpense] = useState<BanquetBooking | null>(null);
@@ -337,8 +352,105 @@ export default function BanquetHallPage() {
     }
   };
 
+  // Confirmation customization helpers
+  const openConfirmCustomizationModal = (booking: BanquetBooking) => {
+    setBookingToConfirm(booking);
+    
+    const extras = (booking.extras as any) || {};
+    const foodConfig = (booking.foodConfig as any) || {};
+    const customConfig = (booking.customConfig as any) || {};
+    
+    setCustomizationForm({
+      decoration: (extras.decoration || 0).toString(),
+      tent: (extras.tent || 0).toString(),
+      pricePerPerson: (foodConfig.pricePerPerson || (booking as any).pricePerPerson || 15).toString(),
+      foodOption: foodConfig.foodOption || (booking as any).foodOption || (diningPackages[0]?.name || 'Standard Plate Menu'),
+      finalPrice: (customConfig.finalPrice || (booking as any).finalPrice || 0).toString(),
+      notes: booking.notes || '',
+      menuPdfUrl: booking.menuPdfUrl || null,
+      additionalServices: Array.isArray(extras.additionalServices) 
+        ? extras.additionalServices.map((s: any) => ({ name: s.name || '', price: (s.price || 0).toString() }))
+        : []
+    });
+    
+    setShowConfirmCustomizationDialog(true);
+  };
+
+  const handleAddServiceRow = () => {
+    setCustomizationForm(prev => ({
+      ...prev,
+      additionalServices: [...prev.additionalServices, { name: '', price: '0' }]
+    }));
+  };
+
+  const handleRemoveServiceRow = (index: number) => {
+    setCustomizationForm(prev => ({
+      ...prev,
+      additionalServices: prev.additionalServices.filter((_, i) => i !== index)
+    }));
+  };
+
+  const handleServiceChange = (index: number, field: 'name' | 'price', value: string) => {
+    setCustomizationForm(prev => {
+      const updated = [...prev.additionalServices];
+      updated[index] = { ...updated[index], [field]: value };
+      return { ...prev, additionalServices: updated };
+    });
+  };
+
+  const getCustomizationTotal = (booking: BanquetBooking | null) => {
+    if (!booking) return 0;
+    const finalPriceVal = parseFloat(customizationForm.finalPrice) || 0;
+    if (finalPriceVal > 0) return finalPriceVal;
+
+    const basePrice = parseFloat(booking.hall?.basePrice?.toString() || '0');
+    const guests = booking.guestCount || 0;
+    const ppp = parseFloat(customizationForm.pricePerPerson) || parseFloat(booking.hall?.pricePerPlate?.toString() || '0');
+    const decoration = parseFloat(customizationForm.decoration) || 0;
+    const tent = parseFloat(customizationForm.tent) || 0;
+    
+    const additionalTotal = customizationForm.additionalServices.reduce((acc, curr) => {
+      return acc + (parseFloat(curr.price) || 0);
+    }, 0);
+
+    return basePrice + (guests * ppp) + decoration + tent + additionalTotal;
+  };
+
+  const handleProceedToBiometricConfirm = () => {
+    if (!bookingToConfirm) return;
+    
+    const payload = {
+      extras: {
+        decoration: parseFloat(customizationForm.decoration) || 0,
+        tent: parseFloat(customizationForm.tent) || 0,
+        additionalServices: customizationForm.additionalServices.map(s => ({
+          name: s.name,
+          price: parseFloat(s.price) || 0
+        }))
+      },
+      foodConfig: {
+        foodOption: customizationForm.foodOption,
+        pricePerPerson: parseFloat(customizationForm.pricePerPerson) || 0
+      },
+      customConfig: {
+        finalPrice: parseFloat(customizationForm.finalPrice) || 0
+      },
+      pricePerPerson: parseFloat(customizationForm.pricePerPerson) || 0,
+      finalPrice: parseFloat(customizationForm.finalPrice) || 0,
+      notes: customizationForm.notes,
+      menuPdfUrl: customizationForm.menuPdfUrl
+    };
+    
+    setShowConfirmCustomizationDialog(false);
+    triggerFingerprintScan(bookingToConfirm, 'CONFIRM', payload);
+  };
+
   // Mock Biometrics Scanner
-  const triggerFingerprintScan = (booking: BanquetBooking, action: 'CONFIRM' | 'DELETE' = 'CONFIRM') => {
+  const triggerFingerprintScan = (
+    booking: BanquetBooking, 
+    action: 'CONFIRM' | 'DELETE' = 'CONFIRM',
+    confirmPayload?: any
+  ) => {
     setSelectedBookingForFingerprint(booking);
     setFingerprintAction(action);
     setScanningFingerprint(true);
@@ -359,6 +471,7 @@ export default function BanquetHallPage() {
             loadData();
           } else {
             const response = await banquetApi.updateBooking(booking.id, {
+              ...(confirmPayload || {}),
               status: 'CONFIRMED',
               fingerprintAuthVerified: true
             });
@@ -1163,7 +1276,7 @@ export default function BanquetHallPage() {
 
                           <div className="flex justify-end gap-2.5">
                             <Button 
-                              onClick={() => triggerFingerprintScan(booking)}
+                              onClick={() => openConfirmCustomizationModal(booking)}
                               disabled={!canEdit}
                               className="bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1.5 font-bold shadow-md shadow-emerald-600/10 py-1.5"
                             >
@@ -1418,6 +1531,232 @@ export default function BanquetHallPage() {
             </div>
           </TabsContent>
         </Tabs>
+
+        {/* EVENT CUSTOMIZATION & CONFIRMATION MODAL */}
+        <Dialog open={showConfirmCustomizationDialog} onOpenChange={setShowConfirmCustomizationDialog}>
+          <DialogContent className="sm:max-w-[650px] max-h-[90vh] overflow-y-auto border-accent/25 shadow-2xl backdrop-blur-md">
+            <DialogHeader>
+              <DialogTitle className="text-2xl font-bold flex items-center gap-2">
+                <Settings className="h-6 w-6 text-primary" />
+                Event Customizations & Confirmation
+              </DialogTitle>
+              <DialogDescription>
+                Configure event packages, fees, and custom extras before confirming booking for <strong className="text-foreground">{bookingToConfirm?.customerName}</strong>.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-4 py-3">
+              {/* Catering & Packages */}
+              <div className="border border-accent/15 rounded-xl p-4 space-y-3 bg-accent/5">
+                <h4 className="text-xs font-bold text-primary flex items-center gap-1.5 uppercase tracking-wider border-b pb-1.5">
+                  <Utensils className="h-4 w-4" /> Dining & Catering Package
+                </h4>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <Label className="text-xs font-semibold">Catering Package</Label>
+                    <Select
+                      value={customizationForm.foodOption}
+                      onValueChange={(val) => {
+                        const pkg = diningPackages.find(p => p.name === val);
+                        setCustomizationForm({
+                          ...customizationForm,
+                          foodOption: val,
+                          pricePerPerson: pkg ? pkg.pricePerPerson.toString() : customizationForm.pricePerPerson
+                        });
+                      }}
+                    >
+                      <SelectTrigger className="mt-1 h-9 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {diningPackages.map((pkg, idx) => (
+                          <SelectItem key={idx} value={pkg.name}>
+                            {pkg.name} (${pkg.pricePerPerson.toFixed(2)}/plate)
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label htmlFor="custPricePerPerson" className="text-xs font-semibold">Price per Person ($)</Label>
+                    <Input
+                      id="custPricePerPerson"
+                      type="number"
+                      value={customizationForm.pricePerPerson}
+                      onChange={(e) => setCustomizationForm({...customizationForm, pricePerPerson: e.target.value})}
+                      className="mt-1 h-9 text-xs"
+                      placeholder="Rate per plate"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Extras & Facility Setup */}
+              <div className="border border-accent/15 rounded-xl p-4 space-y-3 bg-accent/5">
+                <h4 className="text-xs font-bold text-primary flex items-center gap-1.5 uppercase tracking-wider border-b pb-1.5">
+                  <Building2 className="h-4 w-4" /> Setup & Facilities Fees
+                </h4>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <Label htmlFor="custDecoration" className="text-xs font-semibold">Decoration Package Fee ($)</Label>
+                    <Input
+                      id="custDecoration"
+                      type="number"
+                      value={customizationForm.decoration}
+                      onChange={(e) => setCustomizationForm({...customizationForm, decoration: e.target.value})}
+                      className="mt-1 h-9 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="custTent" className="text-xs font-semibold">Tent Arrangement Fee ($)</Label>
+                    <Input
+                      id="custTent"
+                      type="number"
+                      value={customizationForm.tent}
+                      onChange={(e) => setCustomizationForm({...customizationForm, tent: e.target.value})}
+                      className="mt-1 h-9 text-xs"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Dynamic Extras List with (+) button */}
+              <div className="border border-accent/15 rounded-xl p-4 space-y-3 bg-accent/5">
+                <div className="flex items-center justify-between border-b pb-1.5">
+                  <h4 className="text-xs font-bold text-primary flex items-center gap-1.5 uppercase tracking-wider">
+                    <Plus className="h-4 w-4" /> Dynamic Custom Extras & Services
+                  </h4>
+                  <Button 
+                    type="button" 
+                    variant="outline" 
+                    size="sm" 
+                    onClick={handleAddServiceRow}
+                    className="h-7 text-xs border-primary/30 text-primary hover:bg-primary/10 flex items-center gap-1 font-bold"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Add Extra Item
+                  </Button>
+                </div>
+
+                {customizationForm.additionalServices.length === 0 ? (
+                  <p className="text-xs text-muted-foreground italic text-center py-2">
+                    No custom extra services added yet. Click "+ Add Extra Item" to add custom fees (e.g., DJ, Lighting, Special Sound).
+                  </p>
+                ) : (
+                  <div className="space-y-2 max-h-[160px] overflow-y-auto pr-1">
+                    {customizationForm.additionalServices.map((service, index) => (
+                      <div key={index} className="flex gap-2 items-center">
+                        <Input
+                          placeholder="e.g. DJ & Live Music"
+                          value={service.name}
+                          onChange={(e) => handleServiceChange(index, 'name', e.target.value)}
+                          className="h-8 text-xs flex-1"
+                        />
+                        <Input
+                          type="number"
+                          placeholder="Price ($)"
+                          value={service.price}
+                          onChange={(e) => handleServiceChange(index, 'price', e.target.value)}
+                          className="h-8 text-xs w-28"
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleRemoveServiceRow(index)}
+                          className="h-8 w-8 text-rose-500 hover:bg-rose-500/10 rounded-lg flex-shrink-0"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Price Override & PDF */}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label htmlFor="custFinalPrice" className="text-xs font-semibold">Final Price Override ($) (Optional)</Label>
+                  <Input
+                    id="custFinalPrice"
+                    type="number"
+                    value={customizationForm.finalPrice}
+                    onChange={(e) => setCustomizationForm({...customizationForm, finalPrice: e.target.value})}
+                    placeholder="Overrides calculations..."
+                    className="mt-1 h-9 text-xs"
+                  />
+                </div>
+
+                <div className="flex flex-col justify-end">
+                  {!customizationForm.menuPdfUrl ? (
+                    <Button 
+                      type="button" 
+                      variant="outline" 
+                      size="sm" 
+                      disabled={pdfUploading}
+                      onClick={() => {
+                        setPdfUploading(true);
+                        setTimeout(() => {
+                          setPdfUploading(false);
+                          setCustomizationForm(prev => ({
+                            ...prev,
+                            menuPdfUrl: `https://hotel-dastan-shared-menus.pdf/menu-${Date.now().toString().slice(-4)}.pdf`
+                          }));
+                          toast.success("PDF Shared Menu attached!");
+                        }, 1200);
+                      }}
+                      className="h-9 text-xs flex items-center gap-1.5"
+                    >
+                      {pdfUploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+                      Attach Shared Menu PDF
+                    </Button>
+                  ) : (
+                    <div className="flex items-center gap-2 bg-emerald-500/10 text-emerald-500 px-3 py-2 rounded-lg border border-emerald-500/20 text-xs font-semibold justify-between h-9">
+                      <span className="flex items-center gap-1 truncate"><Check className="h-3.5 w-3.5 flex-shrink-0" /> Menu PDF Attached</span>
+                      <button 
+                        type="button" 
+                        onClick={() => setCustomizationForm(prev => ({ ...prev, menuPdfUrl: null }))}
+                        className="text-xs text-rose-500 font-bold ml-1 hover:underline"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <Label htmlFor="custNotes" className="text-xs font-semibold">Event Specifications & Notes</Label>
+                <Textarea
+                  id="custNotes"
+                  value={customizationForm.notes}
+                  onChange={(e) => setCustomizationForm({...customizationForm, notes: e.target.value})}
+                  placeholder="Seating layout specifications, flower choices, acoustics..."
+                  className="mt-1 h-14 text-xs resize-none"
+                />
+              </div>
+
+              {/* Total Live Preview */}
+              <div className="bg-primary/10 rounded-xl p-3.5 border border-primary/20 flex justify-between items-center text-sm font-semibold">
+                <span className="text-foreground">Calculated Grand Total:</span>
+                <span className="text-xl font-extrabold text-primary">${getCustomizationTotal(bookingToConfirm).toFixed(2)}</span>
+              </div>
+            </div>
+
+            <DialogFooter className="flex gap-2">
+              <Button type="button" variant="outline" onClick={() => setShowConfirmCustomizationDialog(false)}>
+                Cancel
+              </Button>
+              <Button 
+                type="button" 
+                onClick={handleProceedToBiometricConfirm} 
+                className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center gap-2 shadow-lg shadow-emerald-600/20"
+              >
+                <Fingerprint className="h-4.5 w-4.5 animate-pulse" /> Confirm & Biometric Scan
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         {/* MOCK BIOMETRICS FINGERPRINT VERIFICATION DIALOG */}
         <Dialog open={showFingerprintDialog} onOpenChange={setShowFingerprintDialog}>
