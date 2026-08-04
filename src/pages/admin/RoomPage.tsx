@@ -106,6 +106,7 @@ export default function RoomPage() {
   const [selectedRoom, setSelectedRoom] = useState<any | null>(null);
   const [checklistItems, setChecklistItems] = useState<any[]>([]);
   const [checklistDialogOpen, setChecklistDialogOpen] = useState(false);
+  const [newChecklistCategory, setNewChecklistCategory] = useState('Housekeeping');
   const [newChecklistLabel, setNewChecklistLabel] = useState('');
   const [newChecklistDesc, setNewChecklistDesc] = useState('');
   const [uploading, setUploading] = useState(false);
@@ -304,11 +305,15 @@ export default function RoomPage() {
   const handleAddChecklistItem = async () => {
     if (!newChecklistLabel.trim()) return;
     try {
-      await roomsApi.createChecklistItem({ label: newChecklistLabel, description: newChecklistDesc });
+      await roomsApi.createChecklistItem({ 
+        category: newChecklistCategory.trim() || 'Housekeeping', 
+        label: newChecklistLabel.trim(), 
+        description: newChecklistDesc.trim() 
+      });
       setNewChecklistLabel('');
       setNewChecklistDesc('');
       fetchData();
-      toast.success('Checklist item added');
+      toast.success(`Checklist item added to category "${newChecklistCategory.trim() || 'Housekeeping'}"`);
     } catch {
       toast.error('Failed to add checklist item');
     }
@@ -1037,32 +1042,50 @@ export default function RoomPage() {
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {checklistItems.map(item => (
-                      <Card key={item.id} className="hover:shadow-md transition-shadow duration-200">
-                        <CardContent className="p-4">
-                          <div className="flex items-start justify-between mb-3">
-                            <div className="flex items-center gap-3">
-                              <div className="p-2 bg-indigo-100 rounded-lg">
-                                <CheckSquare className="h-5 w-5 text-indigo-600" />
+                    {Object.entries(
+                      checklistItems.reduce((acc: Record<string, any[]>, item) => {
+                        const cat = item.category || 'Housekeeping';
+                        if (!acc[cat]) acc[cat] = [];
+                        acc[cat].push(item);
+                        return acc;
+                      }, {})
+                    ).map(([category, items]) => (
+                      <Card key={category} className="hover:shadow-md transition-shadow duration-200 border-indigo-100 overflow-hidden">
+                        <CardHeader className="py-3 px-4 bg-indigo-50/50 border-b border-indigo-100">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2.5">
+                              <div className="p-1.5 bg-indigo-600 text-white rounded-md shadow-sm">
+                                <CheckSquare className="h-4 w-4" />
                               </div>
                               <div>
-                                <h3 className="font-semibold text-gray-900">{item.label}</h3>
-                                {item.description && (
-                                  <p className="text-sm text-gray-500">{item.description}</p>
-                                )}
+                                <h3 className="font-bold text-indigo-950 text-base">{category}</h3>
+                                <p className="text-xs text-indigo-600 font-medium">
+                                  {items.length} sub-checklist item{items.length !== 1 ? 's' : ''}
+                                </p>
                               </div>
                             </div>
                           </div>
-                          
-                          <Button
-                            size="sm"
-                            variant="destructive"
-                            onClick={() => handleDeleteChecklistItem(item.id)}
-                            className="w-full"
-                          >
-                            <Trash className="h-4 w-4 mr-2" />
-                            Delete
-                          </Button>
+                        </CardHeader>
+                        <CardContent className="p-4 space-y-2">
+                          {items.map(item => (
+                            <div key={item.id} className="flex items-center justify-between p-2.5 bg-gray-50 rounded-lg border border-gray-100 text-sm">
+                              <div>
+                                <span className="font-semibold text-gray-800 text-xs">{item.label}</span>
+                                {item.description && (
+                                  <p className="text-[11px] text-gray-500">{item.description}</p>
+                                )}
+                              </div>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => handleDeleteChecklistItem(item.id)}
+                                className="h-7 w-7 text-red-500 hover:text-red-700 hover:bg-red-50 p-0 rounded-full"
+                                title="Delete item"
+                              >
+                                <Trash className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          ))}
                         </CardContent>
                       </Card>
                     ))}
@@ -1259,57 +1282,95 @@ export default function RoomPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div className="md:col-span-2">
-                <label className="text-sm font-medium">Label</label>
-                <Input 
-                  placeholder="e.g., Cleaning, Equipment Check" 
-                  value={newChecklistLabel} 
-                  onChange={e => setNewChecklistLabel(e.target.value)} 
-                />
+            <div className="space-y-3 p-4 bg-indigo-50/40 rounded-xl border border-indigo-100">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                  <label className="text-xs font-bold uppercase text-indigo-900 tracking-wider">Checklist Category</label>
+                  <Input 
+                    placeholder="e.g. Housekeeping, Maintenance" 
+                    value={newChecklistCategory} 
+                    onChange={e => setNewChecklistCategory(e.target.value)} 
+                    className="bg-white mt-1"
+                  />
+                  <div className="flex flex-wrap gap-1 mt-2">
+                    {Array.from(new Set(['Housekeeping', 'Maintenance', 'Linen & Laundry', 'Amenities', ...checklistItems.map(i => i.category || 'Housekeeping')])).map(cat => (
+                      <span 
+                        key={cat} 
+                        onClick={() => setNewChecklistCategory(cat)}
+                        className={`cursor-pointer px-2 py-0.5 rounded text-[10px] font-semibold border transition-all ${newChecklistCategory === cat ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-white text-gray-700 hover:bg-gray-100 border-gray-200'}`}
+                      >
+                        {cat}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <label className="text-xs font-bold uppercase text-indigo-900 tracking-wider">Checklist Item Label</label>
+                  <Input 
+                    placeholder="e.g. Clean bedsheets, Check AC" 
+                    value={newChecklistLabel} 
+                    onChange={e => setNewChecklistLabel(e.target.value)} 
+                    className="bg-white mt-1"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold uppercase text-indigo-900 tracking-wider">Description (Optional)</label>
+                  <Input 
+                    placeholder="Brief description" 
+                    value={newChecklistDesc} 
+                    onChange={e => setNewChecklistDesc(e.target.value)} 
+                    className="bg-white mt-1"
+                  />
+                </div>
               </div>
-              <div>
-                <label className="text-sm font-medium">Description (Optional)</label>
-                <Input 
-                  placeholder="Brief description" 
-                  value={newChecklistDesc} 
-                  onChange={e => setNewChecklistDesc(e.target.value)} 
-                />
-              </div>
+              <Button 
+                onClick={handleAddChecklistItem} 
+                disabled={!newChecklistLabel.trim()}
+                className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium"
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Add Sub-Checklist Item
+              </Button>
             </div>
-            <Button 
-              onClick={handleAddChecklistItem} 
-              disabled={!newChecklistLabel.trim()}
-              className="w-full"
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Add Checklist Item
-            </Button>
 
             {checklistItems.length > 0 && (
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Current Checklist Items</label>
-                <div className="space-y-2 max-h-60 overflow-y-auto">
-                  {checklistItems.map(item => (
-                    <div key={item.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                      <div className="flex items-center gap-3">
-                        <div className="p-1 bg-indigo-100 rounded">
-                          <CheckSquare className="h-4 w-4 text-indigo-600" />
-                        </div>
-                        <div>
-                          <p className="font-medium text-sm">{item.label}</p>
-                          {item.description && (
-                            <p className="text-xs text-gray-500">{item.description}</p>
-                          )}
-                        </div>
+              <div className="space-y-3">
+                <label className="text-xs font-bold uppercase text-gray-600 tracking-wider">Configured Categories & Sub-Checklists</label>
+                <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
+                  {Object.entries(
+                    checklistItems.reduce((acc: Record<string, any[]>, item) => {
+                      const cat = item.category || 'Housekeeping';
+                      if (!acc[cat]) acc[cat] = [];
+                      acc[cat].push(item);
+                      return acc;
+                    }, {})
+                  ).map(([category, items]) => (
+                    <div key={category} className="border border-indigo-100 rounded-lg overflow-hidden bg-white shadow-sm">
+                      <div className="bg-indigo-50/70 px-3 py-2 border-b border-indigo-100 flex justify-between items-center">
+                        <span className="font-bold text-sm text-indigo-950">{category}</span>
+                        <Badge variant="outline" className="text-[10px] bg-white text-indigo-700 border-indigo-200">
+                          {items.length} item{items.length !== 1 ? 's' : ''}
+                        </Badge>
                       </div>
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        onClick={() => handleDeleteChecklistItem(item.id)}
-                      >
-                        <Trash className="h-4 w-4" />
-                      </Button>
+                      <div className="divide-y divide-gray-100 p-2 space-y-1">
+                        {items.map(item => (
+                          <div key={item.id} className="flex items-center justify-between p-2 hover:bg-gray-50 rounded text-xs">
+                            <div>
+                              <p className="font-semibold text-gray-800">{item.label}</p>
+                              {item.description && <p className="text-[10px] text-gray-500">{item.description}</p>}
+                            </div>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => handleDeleteChecklistItem(item.id)}
+                              className="h-6 w-6 p-0 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-full"
+                              title="Delete sub-item"
+                            >
+                              <Trash className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   ))}
                 </div>

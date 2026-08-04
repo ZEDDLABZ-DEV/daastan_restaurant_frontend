@@ -19,8 +19,8 @@ export const roomsApi = {
 
   // Checklist Items
   getChecklistItems: async () => (await apiClient.get('/rooms/checklist-items')).data,
-  createChecklistItem: async (data: { label: string; description?: string }) => (await apiClient.post('/rooms/checklist-items', data)).data,
-  updateChecklistItem: async (id: number, data: { label: string; description?: string }) => (await apiClient.put(`/rooms/checklist-items/${id}`, data)).data,
+  createChecklistItem: async (data: { label: string; description?: string; category?: string }) => (await apiClient.post('/rooms/checklist-items', data)).data,
+  updateChecklistItem: async (id: number, data: { label: string; description?: string; category?: string }) => (await apiClient.put(`/rooms/checklist-items/${id}`, data)).data,
   deleteChecklistItem: async (id: number) => (await apiClient.delete(`/rooms/checklist-items/${id}`)).data,
 
   // Room Checklist

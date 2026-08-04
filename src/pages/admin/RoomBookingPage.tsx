@@ -15,7 +15,8 @@ import {
   Check,
   AlertCircle,
   Briefcase,
-  Coffee
+  Coffee,
+  CheckSquare
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -521,18 +522,25 @@ export default function RoomBookingPage() {
     return result;
   };
 
-  // Checklist helper methods
-  const isRoomChecklistCompleted = (room: Room | any) => {
-    if (!checklistItems || checklistItems.length === 0) return true;
-    const checkedCount = checklistItems.filter(item => {
-      const state = getChecklistItemState(room, item.label);
-      return state.checked && state.doubleChecked;
-    }).length;
-    return checkedCount === checklistItems.length;
+  const getChecklistCategories = () => {
+    if (!checklistItems || checklistItems.length === 0) return ['Housekeeping'];
+    const cats = Array.from(new Set(checklistItems.map(item => item.category || 'Housekeeping')));
+    return cats.length > 0 ? cats : ['Housekeeping'];
   };
 
-  const getChecklistItemState = (room: Room | any, label: string) => {
-    const rawVal = room.checklist?.[label];
+  // Checklist helper methods
+  const isRoomChecklistCompleted = (room: Room | any) => {
+    const categories = getChecklistCategories();
+    if (!categories || categories.length === 0) return true;
+    const checkedCount = categories.filter(category => {
+      const state = getChecklistItemState(room, category);
+      return state.checked && state.doubleChecked;
+    }).length;
+    return checkedCount === categories.length;
+  };
+
+  const getChecklistItemState = (room: Room | any, key: string) => {
+    const rawVal = room.checklist?.[key];
     if (typeof rawVal === 'boolean') {
       return { checked: rawVal, doubleChecked: false, photos: [] };
     }
@@ -546,9 +554,9 @@ export default function RoomBookingPage() {
     return { checked: false, doubleChecked: false, photos: [] };
   };
 
-  const updateChecklistItem = async (room: Room, label: string, updates: { checked?: boolean; doubleChecked?: boolean; photos?: string[] }) => {
+  const updateChecklistItem = async (room: Room, key: string, updates: { checked?: boolean; doubleChecked?: boolean; photos?: string[] }) => {
     try {
-      const currentState = getChecklistItemState(room, label);
+      const currentState = getChecklistItemState(room, key);
       const newState = {
         ...currentState,
         ...updates
@@ -556,14 +564,14 @@ export default function RoomBookingPage() {
       
       const newChecklist = {
         ...(room.checklist || {}),
-        [label]: newState
+        [key]: newState
       };
       
       await roomsApi.updateRoomChecklist(room.id, newChecklist);
       
       // Update local state immediately
       setRooms(prevRooms => prevRooms.map(r => r.id === room.id ? { ...r, checklist: newChecklist } : r));
-      toast.success(`Checklist "${label}" updated!`);
+      toast.success(`Checklist Category "${key}" updated!`);
     } catch (err) {
       console.error(err);
       toast.error('Failed to update room checklist state');
@@ -929,12 +937,13 @@ export default function RoomBookingPage() {
                     {/* Room Checklist Progress */}
                     <div className="mt-3 pt-3 border-t border-dashed space-y-1">
                       <div className="flex justify-between items-center text-xs text-muted-foreground">
-                        <span>Checklist:</span>
+                        <span>Checklist Categories:</span>
                         <span className="font-semibold text-gray-750 text-[11px]">
                           {(() => {
-                            const total = checklistItems.length;
-                            const checkedCount = checklistItems.filter(item => getChecklistItemState(room, item.label).checked).length;
-                            const doubleCheckedCount = checklistItems.filter(item => getChecklistItemState(room, item.label).doubleChecked).length;
+                            const categories = getChecklistCategories();
+                            const total = categories.length;
+                            const checkedCount = categories.filter(cat => getChecklistItemState(room, cat).checked).length;
+                            const doubleCheckedCount = categories.filter(cat => getChecklistItemState(room, cat).doubleChecked).length;
                             return `${checkedCount}/${total} checked (${doubleCheckedCount} verified)`;
                           })()}
                         </span>
@@ -944,8 +953,8 @@ export default function RoomBookingPage() {
                           className="bg-indigo-600 h-1.5 rounded-full transition-all duration-300"
                           style={{
                             width: `${
-                              checklistItems.length > 0 
-                                ? (checklistItems.filter(item => getChecklistItemState(room, item.label).checked).length / checklistItems.length) * 100 
+                              getChecklistCategories().length > 0 
+                                ? (getChecklistCategories().filter(cat => getChecklistItemState(room, cat).checked).length / getChecklistCategories().length) * 100 
                                 : 0
                             }%`
                           }}
@@ -1253,37 +1262,49 @@ export default function RoomBookingPage() {
                     </div>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                    {checklistItems.length === 0 ? (
+                    {getChecklistCategories().length === 0 ? (
                       <div className="text-xs text-muted-foreground py-2 text-center">
                         No checklist items configured. Configure them in Room Management page.
                       </div>
                     ) : (
                       <div className="space-y-3.5">
-                        {checklistItems.map((item) => {
-                          const state = getChecklistItemState(room, item.label);
+                        {getChecklistCategories().map((category, cIdx) => {
+                          const state = getChecklistItemState(room, category);
+                          const subItems = checklistItems.filter(item => (item.category || 'Housekeeping') === category);
                           return (
-                            <div key={item.id} className="border-b pb-3 last:border-0 last:pb-0 space-y-2">
+                            <div key={cIdx} className="border-b pb-3 last:border-0 last:pb-0 space-y-2">
                               <div className="flex justify-between items-start">
                                 <div>
-                                  <div className="text-xs font-semibold text-gray-700">{item.label}</div>
-                                  {item.description && <div className="text-[10px] text-gray-400">{item.description}</div>}
+                                  <div className="text-sm font-bold text-indigo-950 flex items-center gap-1.5">
+                                    <CheckSquare className="h-4 w-4 text-indigo-600" />
+                                    {category}
+                                  </div>
+                                  {subItems.length > 0 && (
+                                    <div className="flex flex-wrap gap-1 mt-1">
+                                      {subItems.map((sItem) => (
+                                        <span key={sItem.id} className="text-[10px] text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded">
+                                          {sItem.label}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  )}
                                 </div>
                                 <div className="flex items-center gap-1.5">
                                   {isAuthenticated && (
                                     <label 
-                                      htmlFor={`file-${room.id}-${item.id}`} 
+                                      htmlFor={`file-${room.id}-${cIdx}`} 
                                       className="cursor-pointer p-1 text-gray-400 hover:text-indigo-600 rounded hover:bg-indigo-50 transition-colors"
                                       title="Upload Photo Verification"
                                     >
                                       <Camera className="h-4.5 w-4.5" />
                                       <input
-                                        id={`file-${room.id}-${item.id}`}
+                                        id={`file-${room.id}-${cIdx}`}
                                         type="file"
                                         accept="image/*"
                                         className="hidden"
                                         onChange={(e) => {
                                           const file = e.target.files?.[0];
-                                          if (file) handleChecklistPhotoUpload(room, item.label, file);
+                                          if (file) handleChecklistPhotoUpload(room, category, file);
                                         }}
                                       />
                                     </label>
@@ -1299,10 +1320,10 @@ export default function RoomBookingPage() {
                                     checked={state.checked}
                                     disabled={!isAuthenticated || state.checked}
                                     onChange={(e) => 
-                                      updateChecklistItem(room, item.label, { checked: e.target.checked })
+                                      updateChecklistItem(room, category, { checked: e.target.checked })
                                     }
                                   />
-                                  <span className="text-[11px] text-gray-600 ml-1">Housekeeping Checked</span>
+                                  <span className="text-[11px] text-gray-600 ml-1">Staff Checked</span>
                                 </label>
                                 <label className="flex items-center gap-1.5 cursor-pointer">
                                   <input
@@ -1311,7 +1332,7 @@ export default function RoomBookingPage() {
                                     checked={state.doubleChecked}
                                     disabled={!state.checked || !isAuthenticated || state.doubleChecked}
                                     onChange={(e) => 
-                                      updateChecklistItem(room, item.label, { doubleChecked: e.target.checked })
+                                      updateChecklistItem(room, category, { doubleChecked: e.target.checked })
                                     }
                                   />
                                   <span className={`text-[11px] font-semibold ml-1 ${state.checked && isAuthenticated && !state.doubleChecked ? 'text-indigo-750' : 'text-gray-400'}`}>
