@@ -31,7 +31,10 @@ import {
   FileUp,
   FileText,
   Check,
-  Utensils
+  Utensils,
+  Receipt,
+  CreditCard,
+  Printer
 } from "lucide-react";
 import { format, isSameDay, parseISO } from "date-fns";
 import { toast } from "sonner";
@@ -76,6 +79,15 @@ export default function BanquetHallPage() {
     notes: '',
     menuPdfUrl: null as string | null,
     additionalServices: [] as Array<{ name: string; price: string }>
+  });
+
+  // Event Closing Modal states
+  const [showCloseEventDialog, setShowCloseEventDialog] = useState(false);
+  const [bookingToClose, setBookingToClose] = useState<BanquetBooking | null>(null);
+  const [closingPaymentForm, setClosingPaymentForm] = useState({
+    closingPaymentAmount: '0',
+    paymentMethod: 'CASH',
+    notes: ''
   });
 
   // Daily expense logger states
@@ -498,14 +510,70 @@ export default function BanquetHallPage() {
   };
 
   // Event Closing Flow
-  const triggerEventClosing = async (booking: BanquetBooking) => {
-    if (!window.confirm("Perform Event Closing process? This will generate the consolidated bill and mark the event completed.")) return;
+  const openEventClosingModal = (booking: BanquetBooking) => {
+    setBookingToClose(booking);
+
+    let dailyExpenseTotal = 0;
+    const dailyExpensesArray = (booking.dailyExpenses as any[]) || [];
+    dailyExpensesArray.forEach((day) => {
+      dailyExpenseTotal += parseFloat(day.total?.toString() || '0') || 0;
+    });
+
+    const grossTotal = parseFloat(booking.totalAmount?.toString() || '0') + dailyExpenseTotal;
+    const advance = parseFloat(booking.advancePayment?.toString() || '0');
+    const outstanding = Math.max(0, grossTotal - advance);
+
+    setClosingPaymentForm({
+      closingPaymentAmount: outstanding.toString(),
+      paymentMethod: 'CASH',
+      notes: ''
+    });
+
+    setShowCloseEventDialog(true);
+  };
+
+  const getEventClosingBreakdown = (booking: BanquetBooking | null) => {
+    if (!booking) return { grossTotal: 0, advancePaid: 0, dailyExpensesTotal: 0, closingPaid: 0, totalPaid: 0, netPending: 0 };
+    
+    let dailyExpensesTotal = 0;
+    const dailyExpensesArray = (booking.dailyExpenses as any[]) || [];
+    dailyExpensesArray.forEach((day) => {
+      dailyExpensesTotal += parseFloat(day.total?.toString() || '0') || 0;
+    });
+
+    const grossTotal = parseFloat(booking.totalAmount?.toString() || '0') + dailyExpensesTotal;
+    const advancePaid = parseFloat(booking.advancePayment?.toString() || '0');
+    const closingPaid = parseFloat(closingPaymentForm.closingPaymentAmount) || 0;
+    const totalPaid = advancePaid + closingPaid;
+    const netPending = Math.max(0, grossTotal - totalPaid);
+
+    return {
+      grossTotal,
+      advancePaid,
+      dailyExpensesTotal,
+      closingPaid,
+      totalPaid,
+      netPending
+    };
+  };
+
+  const handleConfirmEventClosing = async () => {
+    if (!bookingToClose) return;
+
     try {
-      const response = await banquetApi.closeBooking(booking.id);
-      toast.success("Event Closing complete!");
-      setBookings(prev => prev.map(b => b.id === booking.id ? response.booking : b));
+      const paymentAmountNum = parseFloat(closingPaymentForm.closingPaymentAmount) || 0;
+
+      const response = await banquetApi.closeBooking(bookingToClose.id, {
+        closingPaymentAmount: paymentAmountNum,
+        closingPaymentMethod: closingPaymentForm.paymentMethod,
+        notes: closingPaymentForm.notes
+      });
+
+      setShowCloseEventDialog(false);
+      toast.success("Event closed & final bill generated successfully!");
+      setBookings(prev => prev.map(b => b.id === bookingToClose.id ? response.booking : b));
       loadData();
-      
+
       if (response.triggerPrint && response.invoiceData) {
         setActiveInvoice(response.invoiceData);
         setTimeout(() => {
@@ -513,7 +581,8 @@ export default function BanquetHallPage() {
         }, 500);
       }
     } catch (error: any) {
-      toast.error(error.response?.data?.error || "Failed to complete event closing");
+      console.error('Error closing event:', error);
+      toast.error(error.response?.data?.error || 'Failed to perform event closing');
     }
   };
 
@@ -682,13 +751,23 @@ export default function BanquetHallPage() {
                   <span>Gross Total Invoice:</span>
                   <span className="font-semibold">${Number(activeInvoice.totalAmount || 0).toFixed(2)}</span>
                 </div>
-                <div className="flex justify-between text-emerald-600 font-medium">
-                  <span>Advance Payment Credit:</span>
-                  <span>-${Number(activeInvoice.advancePaid || 0).toFixed(2)}</span>
-                </div>
+                {activeInvoice.advancePaid > 0 && (
+                  <div className="flex justify-between text-emerald-600 font-medium">
+                    <span>Initial Advance Credit:</span>
+                    <span>-${Number(activeInvoice.advancePaid || 0).toFixed(2)}</span>
+                  </div>
+                )}
+                {activeInvoice.closingPaid > 0 && (
+                  <div className="flex justify-between text-emerald-600 font-medium">
+                    <span>Closing Settlement Paid ({activeInvoice.closingPaymentMethod || 'CASH'}):</span>
+                    <span>-${Number(activeInvoice.closingPaid || 0).toFixed(2)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between border-t-2 pt-2 text-base font-extrabold">
-                  <span>Net Outstanding Balance:</span>
-                  <span>${Number(activeInvoice.netPayable || 0).toFixed(2)}</span>
+                  <span>{activeInvoice.netPayable > 0 ? "Pending Balance To Pay:" : "Net Account Status:"}</span>
+                  <span className={activeInvoice.netPayable > 0 ? "text-rose-600 font-black" : "text-emerald-600"}>
+                    {activeInvoice.netPayable > 0 ? `$${Number(activeInvoice.netPayable || 0).toFixed(2)}` : "PAID IN FULL ($0.00)"}
+                  </span>
                 </div>
               </div>
             </div>
@@ -1398,7 +1477,7 @@ export default function BanquetHallPage() {
                                 </Button>
                                 <Button 
                                   size="sm"
-                                  onClick={() => triggerEventClosing(booking)}
+                                  onClick={() => openEventClosingModal(booking)}
                                   disabled={!canEdit}
                                   className="bg-primary hover:bg-primary/95 text-white text-xs font-semibold"
                                 >
@@ -1753,6 +1832,142 @@ export default function BanquetHallPage() {
                 className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center gap-2 shadow-lg shadow-emerald-600/20"
               >
                 <Fingerprint className="h-4.5 w-4.5 animate-pulse" /> Confirm & Biometric Scan
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* EVENT CLOSING & FINAL SETTLEMENT MODAL */}
+        <Dialog open={showCloseEventDialog} onOpenChange={setShowCloseEventDialog}>
+          <DialogContent className="sm:max-w-[550px] max-h-[90vh] overflow-y-auto border-accent/25 shadow-2xl backdrop-blur-md">
+            <DialogHeader>
+              <DialogTitle className="text-2xl font-bold flex items-center gap-2">
+                <Receipt className="h-6 w-6 text-primary" />
+                Event Closing & Final Settlement
+              </DialogTitle>
+              <DialogDescription>
+                Consolidate billing details, log final payment collected, and close event for <strong className="text-foreground">{bookingToClose?.customerName}</strong>.
+              </DialogDescription>
+            </DialogHeader>
+
+            {bookingToClose && (() => {
+              const b = getEventClosingBreakdown(bookingToClose);
+              return (
+                <div className="space-y-4 py-2">
+                  {/* Summary Charges Breakdown */}
+                  <div className="border border-accent/15 rounded-xl p-4 space-y-2.5 bg-accent/5">
+                    <h4 className="text-xs font-bold text-primary flex items-center gap-1.5 uppercase tracking-wider border-b pb-1.5">
+                      <DollarSign className="h-4 w-4" /> Billing Summary Breakdown
+                    </h4>
+                    <div className="space-y-1.5 text-xs">
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Hall Base & Booking Extras:</span>
+                        <span className="font-semibold text-foreground">${Number(bookingToClose.totalAmount || 0).toFixed(2)}</span>
+                      </div>
+                      {b.dailyExpensesTotal > 0 && (
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Logged Daily Expenses:</span>
+                          <span className="font-semibold text-foreground">+${b.dailyExpensesTotal.toFixed(2)}</span>
+                        </div>
+                      )}
+                      <div className="flex justify-between border-t pt-1.5 font-bold text-sm">
+                        <span className="text-foreground">Gross Event Total:</span>
+                        <span className="text-primary font-extrabold">${b.grossTotal.toFixed(2)}</span>
+                      </div>
+                      <div className="flex justify-between text-emerald-600 font-medium">
+                        <span>Advance Previously Paid:</span>
+                        <span>-${b.advancePaid.toFixed(2)}</span>
+                      </div>
+                      <div className="flex justify-between border-t border-dashed pt-1.5 font-bold text-xs text-foreground">
+                        <span>Current Outstanding Balance:</span>
+                        <span className="text-amber-600">${Math.max(0, b.grossTotal - b.advancePaid).toFixed(2)}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Payment Entry Form */}
+                  <div className="border border-accent/15 rounded-xl p-4 space-y-3 bg-accent/5">
+                    <h4 className="text-xs font-bold text-primary flex items-center gap-1.5 uppercase tracking-wider border-b pb-1.5">
+                      <CreditCard className="h-4 w-4" /> Closing Payment Entry
+                    </h4>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <Label htmlFor="closingPaymentAmount" className="text-xs font-semibold">Payment Amount Paid Now ($)</Label>
+                        <Input
+                          id="closingPaymentAmount"
+                          type="number"
+                          value={closingPaymentForm.closingPaymentAmount}
+                          onChange={(e) => setClosingPaymentForm({...closingPaymentForm, closingPaymentAmount: e.target.value})}
+                          placeholder="0.00"
+                          className="mt-1 h-9 text-xs font-bold text-foreground"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="paymentMethod" className="text-xs font-semibold">Payment Method</Label>
+                        <Select
+                          value={closingPaymentForm.paymentMethod}
+                          onValueChange={(val) => setClosingPaymentForm({...closingPaymentForm, paymentMethod: val})}
+                        >
+                          <SelectTrigger className="mt-1 h-9 text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="CASH">Cash</SelectItem>
+                            <SelectItem value="CARD">Credit / Debit Card</SelectItem>
+                            <SelectItem value="UPI">UPI / Online Transfer</SelectItem>
+                            <SelectItem value="BANK_TRANSFER">Bank Wire / NEFT</SelectItem>
+                            <SelectItem value="CHEQUE">Cheque</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <Label htmlFor="closingNotes" className="text-xs font-semibold">Payment Note / Reference (Optional)</Label>
+                      <Input
+                        id="closingNotes"
+                        value={closingPaymentForm.notes}
+                        onChange={(e) => setClosingPaymentForm({...closingPaymentForm, notes: e.target.value})}
+                        placeholder="e.g. Transaction ID / Cheque #1042..."
+                        className="mt-1 h-8 text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Live Payment Status Banner */}
+                  {b.netPending === 0 ? (
+                    <div className="bg-emerald-500/10 border border-emerald-500/25 rounded-xl p-3 flex items-center gap-2 text-emerald-600 text-xs font-bold">
+                      <Check className="h-4 w-4 flex-shrink-0" />
+                      <span>PAID IN FULL: Account fully settled ($0.00 remaining balance).</span>
+                    </div>
+                  ) : (
+                    <div className="bg-rose-500/10 border border-rose-500/25 rounded-xl p-3.5 space-y-1">
+                      <div className="flex justify-between items-center text-xs font-bold text-rose-600">
+                        <span className="flex items-center gap-1.5">
+                          <AlertCircle className="h-4 w-4" /> PENDING BALANCE TO PAY:
+                        </span>
+                        <span className="text-base font-extrabold">${b.netPending.toFixed(2)}</span>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">
+                        This uncollected balance of <strong>${b.netPending.toFixed(2)}</strong> will be automatically tracked in the <strong>Pending Payments</strong> tab for future payment recovery.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
+            <DialogFooter className="flex gap-2">
+              <Button type="button" variant="outline" onClick={() => setShowCloseEventDialog(false)}>
+                Cancel
+              </Button>
+              <Button 
+                type="button" 
+                onClick={handleConfirmEventClosing} 
+                className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center gap-2 shadow-lg shadow-emerald-600/20"
+              >
+                <Printer className="h-4.5 w-4.5" /> Close Event & Print Bill
               </Button>
             </DialogFooter>
           </DialogContent>

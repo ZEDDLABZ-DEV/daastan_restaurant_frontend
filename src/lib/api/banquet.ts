@@ -228,8 +228,8 @@ export const banquetApi = {
     return response.data;
   },
 
-  closeBooking: async (id: number): Promise<{ booking: BanquetBooking; triggerPrint: boolean; invoiceData: any }> => {
-    const response = await apiClient.post(`/banquets/bookings/${id}/close`);
+  closeBooking: async (id: number, closingData?: { closingPaymentAmount?: number; closingPaymentMethod?: string; notes?: string }): Promise<{ booking: BanquetBooking; triggerPrint: boolean; invoiceData: any }> => {
+    const response = await apiClient.post(`/banquets/bookings/${id}/close`, closingData || {});
     return response.data;
   },
 
