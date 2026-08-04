@@ -90,6 +90,7 @@ interface GuestDetail {
 
 interface RoomBooking {
   id: number;
+  roomId?: number;
   room: Room;
   bookingType: string;
   customerName: string;
@@ -264,12 +265,15 @@ export default function RoomBookingPage() {
   };
 
   const isUpcoming = (booking: RoomBooking) => {
-    if (booking.status !== 'ACTIVE') return false;
-    const checkIn = new Date(booking.checkInTime);
-    const now = new Date();
-    const checkInDate = new Date(checkIn.getFullYear(), checkIn.getMonth(), checkIn.getDate());
-    const todayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    return checkInDate > todayDate;
+    if (booking.status === 'CONFIRMED' || booking.status === 'RESERVED') return true;
+    if (booking.status === 'ACTIVE') {
+      const checkIn = new Date(booking.checkInTime);
+      const now = new Date();
+      const checkInDate = new Date(checkIn.getFullYear(), checkIn.getMonth(), checkIn.getDate());
+      const todayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      return checkInDate > todayDate;
+    }
+    return false;
   };
 
   const calculateInvoiceBill = (booking: any) => {
@@ -946,12 +950,21 @@ export default function RoomBookingPage() {
                       </div>
                       {room.status === 'AVAILABLE' ? (
                         isRoomChecklistCompleted(room) ? (
-                          <Badge variant="default">AVAILABLE</Badge>
+                          <Badge variant="default" className="bg-emerald-600 hover:bg-emerald-700">AVAILABLE</Badge>
                         ) : (
-                          <Badge className="bg-amber-100 text-amber-800 border border-amber-200 hover:bg-amber-100">
+                          <Badge className="bg-amber-100 text-amber-800 border border-amber-200 hover:bg-amber-100 font-semibold">
                             DIRTY
                           </Badge>
                         )
+                      ) : room.status === 'RESERVED' ? (
+                        <Badge className="bg-purple-100 text-purple-800 border border-purple-300 font-semibold flex items-center gap-1">
+                          <Calendar className="h-3 w-3 text-purple-600" />
+                          RESERVED
+                        </Badge>
+                      ) : room.status === 'OCCUPIED' ? (
+                        <Badge className="bg-rose-100 text-rose-800 border border-rose-200 font-semibold">
+                          OCCUPIED
+                        </Badge>
                       ) : (
                         <Badge variant="secondary">{room.status}</Badge>
                       )}
@@ -962,6 +975,23 @@ export default function RoomBookingPage() {
                       <BedDouble className="h-4 w-4 text-muted-foreground" />
                       <span className="text-sm">{room.type?.name || 'Unknown Type'}</span>
                     </div>
+
+                    {/* Reservation Details Banner if Room is Reserved */}
+                    {(() => {
+                      const reservedBooking = bookings.find(b => (b.room?.id === room.id || b.roomId === room.id) && (b.status === 'CONFIRMED' || b.status === 'RESERVED' || isUpcoming(b)));
+                      if (!reservedBooking) return null;
+                      return (
+                        <div className="mt-2 p-2 bg-purple-50 rounded-md border border-purple-100 text-xs text-purple-900 space-y-1">
+                          <div className="font-semibold flex items-center gap-1 text-purple-800">
+                            <Calendar className="h-3.5 w-3.5 text-purple-600" />
+                            Reserved: {reservedBooking.customerName}
+                          </div>
+                          <div className="text-[11px] text-purple-700">
+                            Check-in: {formatDateTime(reservedBooking.checkInTime)}
+                          </div>
+                        </div>
+                      );
+                    })()}
 
                     {/* Room Checklist Progress */}
                     <div className="mt-3 pt-3 border-t border-dashed space-y-1">
@@ -1134,8 +1164,9 @@ export default function RoomBookingPage() {
                             {booking.room.type?.name || 'Unknown Type'} • {booking.bookingType}
                           </CardDescription>
                         </div>
-                        <Badge variant="secondary">
-                          UPCOMING
+                        <Badge className="bg-purple-100 text-purple-800 border border-purple-300 font-semibold flex items-center gap-1">
+                          <Calendar className="h-3 w-3 text-purple-600" />
+                          RESERVED
                         </Badge>
                       </div>
                     </CardHeader>
