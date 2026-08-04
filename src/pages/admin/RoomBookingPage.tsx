@@ -16,7 +16,8 @@ import {
   AlertCircle,
   Briefcase,
   Coffee,
-  CheckSquare
+  CheckSquare,
+  RefreshCw
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -189,6 +190,11 @@ export default function RoomBookingPage() {
   const [checkoutBooking, setCheckoutBooking] = useState<any | null>(null);
   const [checkoutPaymentMethod, setCheckoutPaymentMethod] = useState('CASH');
   const [checkoutNotes, setCheckoutNotes] = useState('');
+
+  // Change Room State
+  const [changeRoomDialogOpen, setChangeRoomDialogOpen] = useState(false);
+  const [targetRoomId, setTargetRoomId] = useState('');
+  const [submittingRoomChange, setSubmittingRoomChange] = useState(false);
 
   // Fingerprint Scanning simulation state
   const [fingerprintScanning, setFingerprintScanning] = useState(false);
@@ -436,6 +442,26 @@ export default function RoomBookingPage() {
       toast.error('Failed to create booking');
     } finally {
       setSubmittingBooking(false);
+    }
+  };
+
+  const handleConfirmRoomChange = async () => {
+    if (!selectedBooking || !targetRoomId || targetRoomId === 'none') return;
+    try {
+      setSubmittingRoomChange(true);
+      const updated = await roomsApi.updateRoomBooking(selectedBooking.id, {
+        roomId: parseInt(targetRoomId),
+      });
+      toast.success(`Room successfully changed to Room ${updated.room?.roomNumber || ''}!`);
+      setChangeRoomDialogOpen(false);
+      setViewBookingDialogOpen(false);
+      setEditBookingDialogOpen(false);
+      fetchData();
+    } catch (error: any) {
+      console.error('Error changing room:', error);
+      toast.error(error.response?.data?.error || 'Failed to change room');
+    } finally {
+      setSubmittingRoomChange(false);
     }
   };
 
@@ -2206,21 +2232,93 @@ export default function RoomBookingPage() {
                 )}
               </div>
             )}
-            <DialogFooter className="flex justify-between items-center w-full">
-              {selectedBooking?.status === 'ACTIVE' && isAuthenticated && (
-                <Button 
-                  className="bg-indigo-600 hover:bg-indigo-750 text-white flex items-center gap-1.5"
-                  onClick={() => {
-                    setViewBookingDialogOpen(false);
-                    openCheckoutConfirm(selectedBooking);
-                  }}
-                >
-                  <CheckCircle className="h-4 w-4" />
-                  Checkout Room
-                </Button>
-              )}
+            <DialogFooter className="flex flex-wrap items-center justify-between gap-2 w-full">
+              <div className="flex items-center gap-2">
+                {selectedBooking?.status === 'ACTIVE' && isAuthenticated && (
+                  <Button 
+                    className="bg-indigo-600 hover:bg-indigo-750 text-white flex items-center gap-1.5"
+                    onClick={() => {
+                      setViewBookingDialogOpen(false);
+                      openCheckoutConfirm(selectedBooking);
+                    }}
+                  >
+                    <CheckCircle className="h-4 w-4" />
+                    Checkout Room
+                  </Button>
+                )}
+                {(selectedBooking?.status === 'ACTIVE' || selectedBooking?.status === 'CONFIRMED' || selectedBooking?.status === 'RESERVED') && (
+                  <Button
+                    variant="outline"
+                    className="border-indigo-600 text-indigo-600 hover:bg-indigo-50 flex items-center gap-1.5 font-medium"
+                    onClick={() => {
+                      setTargetRoomId(selectedBooking?.room?.id?.toString() || selectedBooking?.roomId?.toString() || '');
+                      setChangeRoomDialogOpen(true);
+                    }}
+                  >
+                    <RefreshCw className="h-4 w-4 text-indigo-600" />
+                    Change Room
+                  </Button>
+                )}
+              </div>
               <Button variant="outline" onClick={() => setViewBookingDialogOpen(false)}>
                 Close
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Change Room Dialog */}
+        <Dialog open={changeRoomDialogOpen} onOpenChange={setChangeRoomDialogOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-indigo-900">
+                <RefreshCw className="h-5 w-5 text-indigo-600" />
+                Change / Shift Room
+              </DialogTitle>
+              <DialogDescription>
+                Shift guest {selectedBooking?.customerName} from Room {selectedBooking?.room?.roomNumber} to another available room before checkout.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-2">
+              <div className="space-y-2">
+                <Label className="font-semibold text-gray-700 text-xs uppercase tracking-wider">Current Room</Label>
+                <div className="p-3 bg-gray-100/80 rounded-xl text-sm font-semibold text-gray-800 flex items-center gap-2 border">
+                  <BedDouble className="h-4 w-4 text-gray-500" />
+                  Room {selectedBooking?.room?.roomNumber} ({selectedBooking?.room?.type?.name || 'Standard'})
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label className="font-semibold text-xs uppercase tracking-wider text-indigo-900">Select New Room</Label>
+                <Select value={targetRoomId} onValueChange={setTargetRoomId}>
+                  <SelectTrigger className="w-full h-10">
+                    <SelectValue placeholder="Choose an available room..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {rooms.filter(r => r.id !== (selectedBooking?.room?.id || selectedBooking?.roomId) && r.status === 'AVAILABLE').length === 0 ? (
+                      <SelectItem value="none" disabled>No other available rooms</SelectItem>
+                    ) : (
+                      rooms
+                        .filter(r => r.id !== (selectedBooking?.room?.id || selectedBooking?.roomId) && r.status === 'AVAILABLE')
+                        .map(r => (
+                          <SelectItem key={r.id} value={r.id.toString()}>
+                            Room {r.roomNumber} ({r.type?.name || 'Standard'})
+                          </SelectItem>
+                        ))
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <DialogFooter className="gap-2">
+              <Button variant="outline" onClick={() => setChangeRoomDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                disabled={!targetRoomId || targetRoomId === 'none' || submittingRoomChange}
+                onClick={handleConfirmRoomChange}
+                className="bg-indigo-600 hover:bg-indigo-700 text-white font-medium min-w-[120px]"
+              >
+                {submittingRoomChange ? "Transferring..." : "Confirm Room Transfer"}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -2252,7 +2350,7 @@ export default function RoomBookingPage() {
                     />
                   </div>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="space-y-2">
                     <Label>Occupancy</Label>
                     <Input
@@ -2270,6 +2368,31 @@ export default function RoomBookingPage() {
                       value={selectedBooking.totalAmount}
                       onChange={(e) => setSelectedBooking({ ...selectedBooking, totalAmount: parseFloat(e.target.value) })}
                     />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Assigned Room</Label>
+                    <Select
+                      value={(selectedBooking.roomId || selectedBooking.room?.id || '').toString()}
+                      onValueChange={(val) => {
+                        setSelectedBooking({ ...selectedBooking, roomId: parseInt(val) });
+                      }}
+                    >
+                      <SelectTrigger className="h-10">
+                        <SelectValue placeholder="Select room" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={(selectedBooking.room?.id || selectedBooking.roomId || '').toString()}>
+                          Room {selectedBooking.room?.roomNumber} (Current)
+                        </SelectItem>
+                        {rooms
+                          .filter(r => r.id !== (selectedBooking.room?.id || selectedBooking.roomId) && r.status === 'AVAILABLE')
+                          .map(r => (
+                            <SelectItem key={r.id} value={r.id.toString()}>
+                              Room {r.roomNumber} ({r.type?.name || 'Standard'})
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                 </div>
                 <div className="space-y-2">
@@ -2294,6 +2417,7 @@ export default function RoomBookingPage() {
                     occupancy: selectedBooking.occupancy,
                     totalAmount: selectedBooking.totalAmount,
                     notes: selectedBooking.notes,
+                    roomId: selectedBooking.roomId || selectedBooking.room?.id,
                   });
                   toast.success('Booking updated successfully!');
                   setEditBookingDialogOpen(false);
