@@ -2131,8 +2131,10 @@ export default function RoomBookingPage() {
                   <div className="space-y-2">
                     <Label>Phone Number</Label>
                     <Input
+                      type="tel"
+                      inputMode="numeric"
                       value={selectedBooking.customerPhone}
-                      onChange={(e) => setSelectedBooking({ ...selectedBooking, customerPhone: e.target.value })}
+                      onChange={(e) => setSelectedBooking({ ...selectedBooking, customerPhone: e.target.value.replace(/\D/g, '') })}
                     />
                   </div>
                 </div>

@@ -86,12 +86,17 @@ export function SuggestiveInput({
     setActiveIndex(-1);
   };
 
+  const isPhoneField = field === "customerPhone" || field === "companyNumber";
+
   return (
     <div ref={containerRef} className="relative w-full">
       <Input
         value={value}
+        type={isPhoneField ? "tel" : (props.type || "text")}
+        inputMode={isPhoneField ? "numeric" : props.inputMode}
         onChange={(e) => {
-          onChange(e.target.value);
+          const val = isPhoneField ? e.target.value.replace(/\D/g, '') : e.target.value;
+          onChange(val);
           setIsOpen(true);
           setActiveIndex(-1);
         }}
