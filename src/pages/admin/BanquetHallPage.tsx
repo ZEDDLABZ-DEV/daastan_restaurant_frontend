@@ -1378,14 +1378,16 @@ export default function BanquetHallPage() {
                         </Label>
                         <Input
                           id="customerPhone"
+                          type="tel"
+                          inputMode="numeric"
                           value={bookingForm.customerPhone}
                           onChange={(e) =>
                             setBookingForm({
                               ...bookingForm,
-                              customerPhone: e.target.value,
+                              customerPhone: e.target.value.replace(/\D/g, ''),
                             })
                           }
-                          placeholder="e.g. +1 555-0199"
+                          placeholder="Phone number"
                           className="mt-1"
                           required
                         />
@@ -1695,11 +1697,13 @@ export default function BanquetHallPage() {
                           </Label>
                           <Input
                             id="sideCustomerPhone"
+                            type="tel"
+                            inputMode="numeric"
                             value={bookingForm.customerPhone}
                             onChange={(e) =>
                               setBookingForm({
                                 ...bookingForm,
-                                customerPhone: e.target.value,
+                                customerPhone: e.target.value.replace(/\D/g, ''),
                               })
                             }
                             placeholder="Phone"
@@ -1709,50 +1713,27 @@ export default function BanquetHallPage() {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2.5">
-                        <div>
-                          <Label
-                            htmlFor="sideGuestCount"
-                            className="text-xs font-semibold"
-                          >
-                            Guest Count
-                          </Label>
-                          <Input
-                            id="sideGuestCount"
-                            type="number"
-                            value={bookingForm.guestCount}
-                            onChange={(e) =>
-                              setBookingForm({
-                                ...bookingForm,
-                                guestCount: e.target.value,
-                              })
-                            }
-                            placeholder="e.g. 150"
-                            className="mt-1 h-9 text-xs"
-                            required
-                          />
-                        </div>
-                        <div>
-                          <Label
-                            htmlFor="sideAdvancePayment"
-                            className="text-xs font-semibold"
-                          >
-                            Advance Paid (₹)
-                          </Label>
-                          <Input
-                            id="sideAdvancePayment"
-                            type="number"
-                            value={bookingForm.advancePayment}
-                            onChange={(e) =>
-                              setBookingForm({
-                                ...bookingForm,
-                                advancePayment: e.target.value,
-                              })
-                            }
-                            placeholder="0"
-                            className="mt-1 h-9 text-xs"
-                          />
-                        </div>
+                      <div>
+                        <Label
+                          htmlFor="sideGuestCount"
+                          className="text-xs font-semibold"
+                        >
+                          Guest Count
+                        </Label>
+                        <Input
+                          id="sideGuestCount"
+                          type="number"
+                          value={bookingForm.guestCount}
+                          onChange={(e) =>
+                            setBookingForm({
+                              ...bookingForm,
+                              guestCount: e.target.value,
+                            })
+                          }
+                          placeholder="e.g. 150"
+                          className="mt-1 h-9 text-xs"
+                          required
+                        />
                       </div>
 
                       <div className="grid grid-cols-2 gap-2.5">
