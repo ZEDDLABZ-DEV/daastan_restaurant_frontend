@@ -209,6 +209,25 @@ export default function BanquetHallPage() {
     });
   };
 
+  const formatLocalToIso = (dateTimeStr: string | null) => {
+    if (!dateTimeStr) return null;
+    const d = new Date(dateTimeStr);
+    return isNaN(d.getTime()) ? dateTimeStr : d.toISOString();
+  };
+
+  const calculateDefaultEndTime = (startVal: string) => {
+    if (!startVal) return "";
+    const d = new Date(startVal);
+    if (isNaN(d.getTime())) return "";
+    d.setHours(d.getHours() + 3);
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    const hours = String(d.getHours()).padStart(2, '0');
+    const minutes = String(d.getMinutes()).padStart(2, '0');
+    return `${year}-${month}-${day}T${hours}:${minutes}`;
+  };
+
   const handleBookingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -227,17 +246,20 @@ export default function BanquetHallPage() {
       const staffConfig = { staffCount: parseInt(bookingForm.staffCount) || 0 };
       const foodConfig = { foodOption: bookingForm.foodOption };
 
+      const startDateVal = bookingForm.isDateRange ? bookingForm.rangeStartDate : bookingForm.startDate;
+      const endDateVal = bookingForm.isDateRange ? bookingForm.rangeEndDate : bookingForm.endDate;
+
       const newBooking = await banquetApi.createBooking({
         hallId: parseInt(bookingForm.hallId),
         customerName: bookingForm.customerName,
         customerEmail: bookingForm.customerEmail,
         customerPhone: bookingForm.customerPhone,
         eventType: bookingForm.eventType,
-        startDate: bookingForm.isDateRange ? bookingForm.rangeStartDate : bookingForm.startDate,
-        endDate: bookingForm.isDateRange ? bookingForm.rangeEndDate : bookingForm.endDate,
+        startDate: formatLocalToIso(startDateVal)!,
+        endDate: formatLocalToIso(endDateVal)!,
         isDateRange: bookingForm.isDateRange,
-        rangeStartDate: bookingForm.isDateRange ? bookingForm.rangeStartDate : null,
-        rangeEndDate: bookingForm.isDateRange ? bookingForm.rangeEndDate : null,
+        rangeStartDate: bookingForm.isDateRange ? formatLocalToIso(bookingForm.rangeStartDate) : null,
+        rangeEndDate: bookingForm.isDateRange ? formatLocalToIso(bookingForm.rangeEndDate) : null,
         guestCount: parseInt(bookingForm.guestCount),
         notes: bookingForm.notes,
         advancePayment: parseFloat(bookingForm.advancePayment) || 0,
@@ -709,17 +731,8 @@ export default function BanquetHallPage() {
                               value={bookingForm.startDate}
                               onChange={(e) => {
                                 const startVal = e.target.value;
-                                let endVal = bookingForm.endDate;
-                                if (startVal) {
-                                  const startDateObj = new Date(startVal);
-                                  if (!isNaN(startDateObj.getTime())) {
-                                    const endDateObj = new Date(startDateObj.getTime() + 3 * 60 * 60 * 1000);
-                                    const offset = endDateObj.getTimezoneOffset();
-                                    const localDateObj = new Date(endDateObj.getTime() - offset * 60 * 1000);
-                                    endVal = localDateObj.toISOString().slice(0, 16);
-                                  }
-                                }
-                                setBookingForm({...bookingForm, startDate: startVal, endDate: endVal});
+                                const endVal = calculateDefaultEndTime(startVal);
+                                setBookingForm({...bookingForm, startDate: startVal, endDate: endVal || bookingForm.endDate});
                               }}
                               className="mt-1"
                               required={!bookingForm.isDateRange}
@@ -747,17 +760,8 @@ export default function BanquetHallPage() {
                               value={bookingForm.rangeStartDate}
                               onChange={(e) => {
                                 const startVal = e.target.value;
-                                let endVal = bookingForm.rangeEndDate;
-                                if (startVal) {
-                                  const startDateObj = new Date(startVal);
-                                  if (!isNaN(startDateObj.getTime())) {
-                                    const endDateObj = new Date(startDateObj.getTime() + 3 * 60 * 60 * 1000);
-                                    const offset = endDateObj.getTimezoneOffset();
-                                    const localDateObj = new Date(endDateObj.getTime() - offset * 60 * 1000);
-                                    endVal = localDateObj.toISOString().slice(0, 16);
-                                  }
-                                }
-                                setBookingForm({...bookingForm, rangeStartDate: startVal, rangeEndDate: endVal});
+                                const endVal = calculateDefaultEndTime(startVal);
+                                setBookingForm({...bookingForm, rangeStartDate: startVal, rangeEndDate: endVal || bookingForm.rangeEndDate});
                               }}
                               className="mt-1"
                               required={bookingForm.isDateRange}
@@ -1047,7 +1051,11 @@ export default function BanquetHallPage() {
                             id="sideStartDate"
                             type="datetime-local"
                             value={bookingForm.startDate}
-                            onChange={(e) => setBookingForm({...bookingForm, startDate: e.target.value})}
+                            onChange={(e) => {
+                              const startVal = e.target.value;
+                              const endVal = calculateDefaultEndTime(startVal);
+                              setBookingForm({...bookingForm, startDate: startVal, endDate: endVal || bookingForm.endDate});
+                            }}
                             className="mt-1 h-9 text-xs"
                             required
                           />
