@@ -59,6 +59,7 @@ export default function BanquetHallPage() {
   
   // Fingerprint validation states
   const [selectedBookingForFingerprint, setSelectedBookingForFingerprint] = useState<BanquetBooking | null>(null);
+  const [fingerprintAction, setFingerprintAction] = useState<'CONFIRM' | 'DELETE'>('CONFIRM');
   const [scanningFingerprint, setScanningFingerprint] = useState(false);
   const [scanSuccess, setScanSuccess] = useState(false);
 
@@ -294,16 +295,12 @@ export default function BanquetHallPage() {
     }
   };
 
-  const handleDeleteBooking = async (bookingId: number) => {
-    if (!window.confirm("Are you sure you want to delete this booking?")) return;
-    try {
-      await banquetApi.deleteBooking(bookingId);
-      setBookings(bookings.filter(b => b.id !== bookingId));
-      toast.success("Booking deleted successfully!");
-    } catch (error) {
-      console.error('Error deleting booking:', error);
-      toast.error('Failed to delete booking');
-    }
+  const handleDeleteBooking = (bookingOrId: BanquetBooking | number) => {
+    const targetBooking = typeof bookingOrId === 'number'
+      ? bookings.find(b => b.id === bookingOrId)
+      : bookingOrId;
+    if (!targetBooking) return;
+    triggerFingerprintScan(targetBooking, 'DELETE');
   };
 
   const handleDeleteHall = async (hallId: number) => {
@@ -319,8 +316,9 @@ export default function BanquetHallPage() {
   };
 
   // Mock Biometrics Scanner
-  const triggerFingerprintScan = (booking: BanquetBooking) => {
+  const triggerFingerprintScan = (booking: BanquetBooking, action: 'CONFIRM' | 'DELETE' = 'CONFIRM') => {
     setSelectedBookingForFingerprint(booking);
+    setFingerprintAction(action);
     setScanningFingerprint(true);
     setScanSuccess(false);
     setShowFingerprintDialog(true);
@@ -328,28 +326,36 @@ export default function BanquetHallPage() {
     setTimeout(() => {
       setScanningFingerprint(false);
       setScanSuccess(true);
-      toast.success("Biometric Scan Verified! Confirmation Complete.");
+      toast.success(action === 'DELETE' ? "Biometric Scan Verified! Deletion Authorized." : "Biometric Scan Verified! Confirmation Complete.");
       setTimeout(async () => {
         try {
-          const response = await banquetApi.updateBooking(booking.id, {
-            status: 'CONFIRMED',
-            fingerprintAuthVerified: true
-          });
-          
-          setShowFingerprintDialog(false);
-          toast.success("Booking status successfully moved to CONFIRMED");
-          setBookings(prev => prev.map(b => b.id === booking.id ? response.booking : b));
-          loadData();
+          if (action === 'DELETE') {
+            await banquetApi.deleteBooking(booking.id);
+            setBookings(prev => prev.filter(b => b.id !== booking.id));
+            setShowFingerprintDialog(false);
+            toast.success("Booking deleted successfully!");
+            loadData();
+          } else {
+            const response = await banquetApi.updateBooking(booking.id, {
+              status: 'CONFIRMED',
+              fingerprintAuthVerified: true
+            });
+            
+            setShowFingerprintDialog(false);
+            toast.success("Booking status successfully moved to CONFIRMED");
+            setBookings(prev => prev.map(b => b.id === booking.id ? response.booking : b));
+            loadData();
 
-          // Immediately set active print invoice layout
-          if (response.triggerPrint && response.invoiceData) {
-            setActiveInvoice(response.invoiceData);
-            setTimeout(() => {
-              window.print();
-            }, 500);
+            // Immediately set active print invoice layout
+            if (response.triggerPrint && response.invoiceData) {
+              setActiveInvoice(response.invoiceData);
+              setTimeout(() => {
+                window.print();
+              }, 500);
+            }
           }
         } catch (e: any) {
-          toast.error(e.response?.data?.error || "Error confirming booking");
+          toast.error(e.response?.data?.error || (action === 'DELETE' ? "Error deleting booking" : "Error confirming booking"));
           setShowFingerprintDialog(false);
         }
       }, 1000);
@@ -1184,7 +1190,7 @@ export default function BanquetHallPage() {
                               variant="outline" 
                               size="icon"
                               disabled={!canEdit}
-                              onClick={() => handleDeleteBooking(booking.id)}
+                              onClick={() => handleDeleteBooking(booking)}
                               className="border-rose-500/20 text-rose-500 hover:bg-rose-500/10 rounded-xl"
                             >
                               <Trash2 className="h-4.5 w-4.5" />
@@ -1433,9 +1439,15 @@ export default function BanquetHallPage() {
         <Dialog open={showFingerprintDialog} onOpenChange={setShowFingerprintDialog}>
           <DialogContent className="sm:max-w-[400px] border-accent/25 shadow-2xl backdrop-blur-md text-center p-6">
             <DialogHeader>
-              <DialogTitle className="text-2xl font-bold text-foreground">Employee Biometrics Verification</DialogTitle>
+              <DialogTitle className="text-2xl font-bold text-foreground">
+                {fingerprintAction === 'DELETE' ? 'Delete Authorization Required' : 'Employee Biometrics Verification'}
+              </DialogTitle>
               <DialogDescription>
-                Confirming the booking for <strong className="text-foreground">{selectedBookingForFingerprint?.customerName}</strong> requires authorization using an employee's fingerprint scan.
+                {fingerprintAction === 'DELETE' ? (
+                  <>Deleting the booking for <strong className="text-foreground">{selectedBookingForFingerprint?.customerName}</strong> requires authorization using an employee's fingerprint scan.</>
+                ) : (
+                  <>Confirming the booking for <strong className="text-foreground">{selectedBookingForFingerprint?.customerName}</strong> requires authorization using an employee's fingerprint scan.</>
+                )}
               </DialogDescription>
             </DialogHeader>
             <div className="my-8 flex flex-col items-center justify-center space-y-4">
