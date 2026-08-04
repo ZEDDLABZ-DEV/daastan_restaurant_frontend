@@ -109,31 +109,35 @@ export default function BanquetHallPage() {
   ]);
 
   // Form states
-  const [bookingForm, setBookingForm] = useState({
-    hallId: '',
-    customerName: '',
-    customerEmail: '',
-    customerPhone: '',
-    eventType: '',
-    startDate: '',
-    endDate: '',
-    isDateRange: false,
-    rangeStartDate: '',
-    rangeEndDate: '',
-    guestCount: '',
-    notes: '',
-    advancePayment: '0',
-    eventManagerId: '',
-    // Extras config
-    decoration: '0',
-    tent: '0',
-    additionalServices: [] as Array<{ name: string; price: number }>,
-    // Custom configs
-    staffCount: '0',
-    foodOption: 'Standard Plate Menu',
-    pricePerPerson: '15',
-    finalPrice: '0'
-  });
+  const getInitialBookingForm = () => {
+    const nowStr = getCurrentLocalDateTime();
+    const endStr = calculateDefaultEndTime(nowStr, 12);
+    return {
+      hallId: '',
+      customerName: '',
+      customerEmail: '',
+      customerPhone: '',
+      eventType: '',
+      startDate: nowStr,
+      endDate: endStr,
+      isDateRange: false,
+      rangeStartDate: nowStr,
+      rangeEndDate: endStr,
+      guestCount: '',
+      notes: '',
+      advancePayment: '0',
+      eventManagerId: '',
+      decoration: '0',
+      tent: '0',
+      additionalServices: [] as Array<{ name: string; price: number }>,
+      staffCount: '0',
+      foodOption: 'Standard Plate Menu',
+      pricePerPerson: '15',
+      finalPrice: '0'
+    };
+  };
+
+  const [bookingForm, setBookingForm] = useState(getInitialBookingForm());
 
   const [hallForm, setHallForm] = useState({
     name: '',
@@ -236,17 +240,27 @@ export default function BanquetHallPage() {
     });
   };
 
+  const getCurrentLocalDateTime = () => {
+    const d = new Date();
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    const hours = String(d.getHours()).padStart(2, '0');
+    const minutes = String(d.getMinutes()).padStart(2, '0');
+    return `${year}-${month}-${day}T${hours}:${minutes}`;
+  };
+
   const formatLocalToIso = (dateTimeStr: string | null) => {
     if (!dateTimeStr) return null;
     const d = new Date(dateTimeStr);
     return isNaN(d.getTime()) ? dateTimeStr : d.toISOString();
   };
 
-  const calculateDefaultEndTime = (startVal: string) => {
+  const calculateDefaultEndTime = (startVal: string, hoursGap = 12) => {
     if (!startVal) return "";
     const d = new Date(startVal);
     if (isNaN(d.getTime())) return "";
-    d.setHours(d.getHours() + 3);
+    d.setHours(d.getHours() + hoursGap);
     const year = d.getFullYear();
     const month = String(d.getMonth() + 1).padStart(2, '0');
     const day = String(d.getDate()).padStart(2, '0');
@@ -311,14 +325,7 @@ export default function BanquetHallPage() {
   };
 
   const resetBookingForm = () => {
-    setBookingForm({
-      hallId: '', customerName: '', customerEmail: '', customerPhone: '',
-      eventType: '', startDate: '', endDate: '', isDateRange: false,
-      rangeStartDate: '', rangeEndDate: '', guestCount: '', notes: '',
-      advancePayment: '0', eventManagerId: '', decoration: '0', tent: '0',
-      additionalServices: [], staffCount: '0', foodOption: 'Standard',
-      pricePerPerson: '0', finalPrice: '0'
-    });
+    setBookingForm(getInitialBookingForm());
     setUploadedPdfUrl(null);
   };
 
