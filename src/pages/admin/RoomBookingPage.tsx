@@ -193,24 +193,54 @@ export default function RoomBookingPage() {
   const [fingerprintScanning, setFingerprintScanning] = useState(false);
   const [fingerprintSuccess, setFingerprintSuccess] = useState(false);
 
+  // Helper datetime functions for local ISO format YYYY-MM-DDTHH:mm
+  const getCurrentLocalDateTime = () => {
+    const d = new Date();
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    const hours = String(d.getHours()).padStart(2, "0");
+    const minutes = String(d.getMinutes()).padStart(2, "0");
+    return `${year}-${month}-${day}T${hours}:${minutes}`;
+  };
+
+  const calculateDefaultEndTime = (startVal: string, hoursGap = 24) => {
+    if (!startVal) return "";
+    const d = new Date(startVal);
+    if (isNaN(d.getTime())) return "";
+    d.setHours(d.getHours() + hoursGap);
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    const hours = String(d.getHours()).padStart(2, "0");
+    const minutes = String(d.getMinutes()).padStart(2, "0");
+    return `${year}-${month}-${day}T${hours}:${minutes}`;
+  };
+
+  const getInitialBookingForm = () => {
+    const nowStr = getCurrentLocalDateTime();
+    const endStr = calculateDefaultEndTime(nowStr, 24);
+    return {
+      bookingType: 'INDIVIDUAL' as 'INDIVIDUAL' | 'CORPORATE',
+      customerName: '',
+      customerPhone: '',
+      customerEmail: '',
+      companyName: '',
+      companyGST: '',
+      companyNumber: '',
+      notes: '',
+      checkInTime: nowStr,
+      checkOutTime: endStr,
+      customPrice: '',
+      authorizedBy: '',
+      advanceAmount: '',
+      paymentMethod: 'CASH',
+      isGstApplicable: true,
+    };
+  };
+
   // Form states
-  const [bookingForm, setBookingForm] = useState({
-    bookingType: 'INDIVIDUAL' as 'INDIVIDUAL' | 'CORPORATE',
-    customerName: '',
-    customerPhone: '',
-    customerEmail: '',
-    companyName: '',
-    companyGST: '',
-    companyNumber: '',
-    notes: '',
-    checkInTime: new Date().toISOString().slice(0, 16),
-    checkOutTime: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 16),
-    customPrice: '',
-    authorizedBy: '',
-    advanceAmount: '',
-    paymentMethod: 'CASH',
-    isGstApplicable: true,
-  });
+  const [bookingForm, setBookingForm] = useState(getInitialBookingForm());
 
   const [pricingForm, setPricingForm] = useState({
     roomTypeId: '',
@@ -653,23 +683,7 @@ export default function RoomBookingPage() {
   };
 
   const resetBookingForm = () => {
-    setBookingForm({
-      bookingType: 'INDIVIDUAL',
-      customerName: '',
-      customerPhone: '',
-      customerEmail: '',
-      companyName: '',
-      companyGST: '',
-      companyNumber: '',
-      notes: '',
-      checkInTime: new Date().toISOString().slice(0, 16),
-      checkOutTime: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 16),
-      customPrice: '',
-      authorizedBy: '',
-      advanceAmount: '',
-      paymentMethod: 'CASH',
-      isGstApplicable: true,
-    });
+    setBookingForm(getInitialBookingForm());
     setRoomSelections([
       { id: Date.now().toString(), roomTypeId: '', roomId: '', occupancy: 1, guestDetails: [], hasExtraBedding: false, extraBeddingCount: 0, mealsIncluded: false, includedMeals: [] }
     ]);
@@ -1643,7 +1657,11 @@ export default function RoomBookingPage() {
                     <Input
                       type="datetime-local"
                       value={bookingForm.checkInTime}
-                      onChange={(e) => setBookingForm({ ...bookingForm, checkInTime: e.target.value })}
+                      onChange={(e) => {
+                        const newStart = e.target.value;
+                        const newEnd = calculateDefaultEndTime(newStart, 24);
+                        setBookingForm(f => ({ ...f, checkInTime: newStart, checkOutTime: newEnd || f.checkOutTime }));
+                      }}
                     />
                   </div>
                   <div className="space-y-2">
