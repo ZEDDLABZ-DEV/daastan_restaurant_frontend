@@ -161,12 +161,12 @@
 
 @media print {
   @page {
-    margin: 0;
-    size: 80mm auto; /* Standard thermal receipt width (80mm) with auto height */
+    margin: 10mm;
+    size: auto;
   }
   
   html, body {
-    width: 80mm;
+    width: 100%;
     margin: 0;
     padding: 0;
     background-color: #fff !important;
@@ -188,17 +188,29 @@
     border: none !important;
   }
   
-  /* Print only the receipt */
+  /* Print support for thermal receipt & A4 banquet invoice */
   .react-transform-wrapper {
     transform: none !important;
   }
   
   .receipt-content,
-  .receipt-content * {
-    visibility: visible;
+  .receipt-content *,
+  .printable-invoice,
+  .printable-invoice * {
+    visibility: visible !important;
     color: black !important;
   }
   
+  .printable-invoice {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    background: white !important;
+    padding: 20px !important;
+    font-size: 13px !important;
+  }
+
   .receipt-content {
     position: absolute;
     left: 0;
@@ -207,19 +219,14 @@
     font-size: 12px !important;
   }
 
-  /* Smaller text for receipt items */
-  .receipt-content table {
-    width: 100%;
-    font-size: 10px !important;
-    table-layout: fixed;
-  }
-  
-  /* Adjust margins and padding for thermal printing */
-  .receipt-content .p-8 {
-    padding: 0.5rem !important;
-  }
-  
-  /* Force black text for better printing */
+  /* Text formatting for invoice & receipt printing */
+  .printable-invoice th,
+  .printable-invoice td,
+  .printable-invoice p,
+  .printable-invoice h1,
+  .printable-invoice h2,
+  .printable-invoice h3,
+  .printable-invoice div,
   .receipt-content th,
   .receipt-content td,
   .receipt-content p,
@@ -228,7 +235,6 @@
   .receipt-content h3,
   .receipt-content div {
     color: black !important;
-    font-family: monospace !important;
   }
 }
 

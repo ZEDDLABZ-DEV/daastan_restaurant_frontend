@@ -675,7 +675,7 @@ export default function BanquetHallPage() {
         
         {/* PRINT INVOICE PREVIEW WRAPPER */}
         {activeInvoice && (
-          <div className="hidden print:block fixed inset-0 bg-white text-black p-8 z-[9999]">
+          <div className="hidden print:block printable-invoice fixed inset-0 bg-white text-black p-8 z-[9999]">
             <div className="text-center mb-8 border-b-2 pb-4">
               <h1 className="text-3xl font-extrabold tracking-wide">HOTEL DASTAN</h1>
               <p className="text-sm text-gray-500">Banquet & Special Events Consolidated Statement</p>
