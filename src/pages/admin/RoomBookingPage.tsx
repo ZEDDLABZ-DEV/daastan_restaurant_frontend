@@ -240,6 +240,7 @@ export default function RoomBookingPage() {
   };
 
   // Form states
+  const [isLaterCheckIn, setIsLaterCheckIn] = useState(false);
   const [bookingForm, setBookingForm] = useState(getInitialBookingForm());
 
   const [pricingForm, setPricingForm] = useState({
@@ -679,6 +680,7 @@ export default function RoomBookingPage() {
   };
 
   const resetBookingForm = () => {
+    setIsLaterCheckIn(false);
     setBookingForm(getInitialBookingForm());
     setRoomSelections([
       { id: Date.now().toString(), roomTypeId: '', roomId: '', occupancy: 1, guestDetails: [], hasExtraBedding: false, extraBeddingCount: 0, mealsIncluded: false, includedMeals: [] }
@@ -1643,13 +1645,32 @@ export default function RoomBookingPage() {
 
               {/* Booking Dates */}
               <div className="space-y-4 border-t pt-4">
-                <h3 className="font-semibold text-lg flex items-center gap-2">
-                  <Calendar className="h-5 w-5 text-indigo-600" />
-                  Booking Dates
-                </h3>
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <h3 className="font-semibold text-lg flex items-center gap-2">
+                    <Calendar className="h-5 w-5 text-indigo-600" />
+                    Booking Dates
+                  </h3>
+                  <div className="flex items-center space-x-2 bg-indigo-50/70 border border-indigo-100 px-3 py-1.5 rounded-lg">
+                    <Checkbox
+                      id="isLaterCheckIn"
+                      checked={isLaterCheckIn}
+                      onCheckedChange={(checked) => setIsLaterCheckIn(!!checked)}
+                    />
+                    <Label htmlFor="isLaterCheckIn" className="cursor-pointer text-xs font-semibold text-indigo-900">
+                      Later Check-in (Reserve for Later Date)
+                    </Label>
+                  </div>
+                </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label>Check-in Date & Time</Label>
+                    <div className="flex items-center justify-between">
+                      <Label>Check-in Date & Time</Label>
+                      {isLaterCheckIn && (
+                        <span className="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-semibold">
+                          Later Check-in Active
+                        </span>
+                      )}
+                    </div>
                     <Input
                       type="datetime-local"
                       value={bookingForm.checkInTime}
@@ -1794,19 +1815,11 @@ export default function RoomBookingPage() {
                 Cancel
               </Button>
               <Button
-                onClick={() => handleCreateBooking('CONFIRMED')}
+                onClick={() => handleCreateBooking(isLaterCheckIn ? 'CONFIRMED' : 'ACTIVE')}
                 disabled={submittingBooking || !!(bookingForm.customPrice && parseFloat(bookingForm.customPrice) !== getSelectedRoomPricing(roomSelections[0]?.roomTypeId) && !bookingForm.authorizedBy)}
-                variant="outline"
-                className="border-indigo-600 text-indigo-600 hover:bg-indigo-50"
+                className="bg-indigo-600 hover:bg-indigo-700 text-white font-medium min-w-[100px]"
               >
-                {submittingBooking ? "Reserving..." : "Reserve"}
-              </Button>
-              <Button
-                onClick={() => handleCreateBooking('ACTIVE')}
-                disabled={submittingBooking || !!(bookingForm.customPrice && parseFloat(bookingForm.customPrice) !== getSelectedRoomPricing(roomSelections[0]?.roomTypeId) && !bookingForm.authorizedBy)}
-                className="bg-indigo-600 hover:bg-indigo-700 text-white"
-              >
-                {submittingBooking ? "Checking In..." : "Check-in"}
+                {submittingBooking ? "Saving..." : "Confirm"}
               </Button>
             </DialogFooter>
           </DialogContent>
