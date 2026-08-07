@@ -334,15 +334,31 @@ export default function BanquetHallPage() {
 
   const getBookingsForDate = (date: Date | undefined) => {
     if (!date) return [];
-    const checkTime = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+    const checkTime = new Date(
+      date.getFullYear(),
+      date.getMonth(),
+      date.getDate(),
+    ).getTime();
 
     return bookings.filter((booking) => {
-      if (booking.isDateRange && booking.rangeStartDate && booking.rangeEndDate) {
+      if (
+        booking.isDateRange &&
+        booking.rangeStartDate &&
+        booking.rangeEndDate
+      ) {
         try {
           const start = parseISO(booking.rangeStartDate);
           const end = parseISO(booking.rangeEndDate);
-          const startTime = new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime();
-          const endTime = new Date(end.getFullYear(), end.getMonth(), end.getDate()).getTime();
+          const startTime = new Date(
+            start.getFullYear(),
+            start.getMonth(),
+            start.getDate(),
+          ).getTime();
+          const endTime = new Date(
+            end.getFullYear(),
+            end.getMonth(),
+            end.getDate(),
+          ).getTime();
           return checkTime >= startTime && checkTime <= endTime;
         } catch (e) {
           // fallback
@@ -366,8 +382,12 @@ export default function BanquetHallPage() {
   const isBookingDetailsFilled = (b: BanquetBooking) => {
     const hasManager = Boolean(b.eventManagerId || b.eventManager?.id);
     const hasGuestCount = Boolean(b.guestCount && b.guestCount > 0);
-    const hasCustomerName = Boolean(b.customerName && b.customerName.trim().length > 0);
-    const hasPhone = Boolean(b.customerPhone && b.customerPhone.trim().length > 0);
+    const hasCustomerName = Boolean(
+      b.customerName && b.customerName.trim().length > 0,
+    );
+    const hasPhone = Boolean(
+      b.customerPhone && b.customerPhone.trim().length > 0,
+    );
     return hasManager && hasGuestCount && hasCustomerName && hasPhone;
   };
 
@@ -444,7 +464,9 @@ export default function BanquetHallPage() {
   };
 
   const [showEditInquiryDialog, setShowEditInquiryDialog] = useState(false);
-  const [editingBooking, setEditingBooking] = useState<BanquetBooking | null>(null);
+  const [editingBooking, setEditingBooking] = useState<BanquetBooking | null>(
+    null,
+  );
 
   const openEditInquiryModal = (booking: BanquetBooking) => {
     setEditingBooking(booking);
@@ -472,8 +494,10 @@ export default function BanquetHallPage() {
 
     const startFormatted = formatForInput(booking.startDate);
     const endFormatted = formatForInput(booking.endDate);
-    const rangeStartFormatted = formatForInput(booking.rangeStartDate) || startFormatted;
-    const rangeEndFormatted = formatForInput(booking.rangeEndDate) || endFormatted;
+    const rangeStartFormatted =
+      formatForInput(booking.rangeStartDate) || startFormatted;
+    const rangeEndFormatted =
+      formatForInput(booking.rangeEndDate) || endFormatted;
 
     setBookingForm({
       hallId: booking.hallId.toString(),
@@ -489,14 +513,26 @@ export default function BanquetHallPage() {
       guestCount: (booking.guestCount || 0).toString(),
       notes: booking.notes || "",
       advancePayment: (booking.advancePayment || 0).toString(),
-      eventManagerId: booking.eventManagerId ? booking.eventManagerId.toString() : "",
+      eventManagerId: booking.eventManagerId
+        ? booking.eventManagerId.toString()
+        : "",
       decoration: (extras.decoration || 0).toString(),
       tent: (extras.tent || 0).toString(),
-      additionalServices: Array.isArray(extras.additionalServices) ? extras.additionalServices : [],
+      additionalServices: Array.isArray(extras.additionalServices)
+        ? extras.additionalServices
+        : [],
       staffCount: (staffConfig.staffCount || 0).toString(),
       foodOption: foodConfig.foodOption || "Standard Plate Menu",
-      pricePerPerson: (foodConfig.pricePerPerson || (booking as any).pricePerPerson || 15).toString(),
-      finalPrice: (customConfig.finalPrice || (booking as any).finalPrice || 0).toString(),
+      pricePerPerson: (
+        foodConfig.pricePerPerson ||
+        (booking as any).pricePerPerson ||
+        15
+      ).toString(),
+      finalPrice: (
+        customConfig.finalPrice ||
+        (booking as any).finalPrice ||
+        0
+      ).toString(),
     });
 
     setUploadedPdfUrl(booking.menuPdfUrl || null);
@@ -1544,7 +1580,7 @@ export default function BanquetHallPage() {
                           onChange={(e) =>
                             setBookingForm({
                               ...bookingForm,
-                              customerPhone: e.target.value.replace(/\D/g, ''),
+                              customerPhone: e.target.value.replace(/\D/g, ""),
                             })
                           }
                           placeholder="Phone number"
@@ -1673,7 +1709,8 @@ export default function BanquetHallPage() {
                     Update Guest Inquiry Data
                   </DialogTitle>
                   <DialogDescription>
-                    Modify details for inquiry #{editingBooking?.id} ({editingBooking?.customerName})
+                    Modify details for inquiry #{editingBooking?.id} (
+                    {editingBooking?.customerName})
                   </DialogDescription>
                 </DialogHeader>
                 <form onSubmit={handleEditInquirySubmit}>
@@ -1887,7 +1924,7 @@ export default function BanquetHallPage() {
                           onChange={(e) =>
                             setBookingForm({
                               ...bookingForm,
-                              customerPhone: e.target.value.replace(/\D/g, ''),
+                              customerPhone: e.target.value.replace(/\D/g, ""),
                             })
                           }
                           placeholder="Phone number"
@@ -2077,7 +2114,10 @@ export default function BanquetHallPage() {
                     </div>
                   </div>
                   <DialogFooter>
-                    <Button type="submit" className="w-full h-11 bg-indigo-600 hover:bg-indigo-500 text-white font-bold">
+                    <Button
+                      type="submit"
+                      className="w-full h-11 bg-indigo-600 hover:bg-indigo-500 text-white font-bold"
+                    >
                       Save / Update Inquiry Data
                     </Button>
                   </DialogFooter>
@@ -2254,7 +2294,8 @@ export default function BanquetHallPage() {
                             rel="noreferrer"
                             className="text-xs font-bold text-primary hover:underline flex items-center gap-1"
                           >
-                            <Download className="h-3.5 w-3.5" /> View / Download PDF
+                            <Download className="h-3.5 w-3.5" /> View / Download
+                            PDF
                           </a>
                         </div>
                       )}
@@ -2316,7 +2357,11 @@ export default function BanquetHallPage() {
         </div>
 
         {/* Tabs */}
-        <Tabs value={activeMainTab} onValueChange={setActiveMainTab} className="w-full print:hidden">
+        <Tabs
+          value={activeMainTab}
+          onValueChange={setActiveMainTab}
+          className="w-full print:hidden"
+        >
           <TabsList className="grid w-full grid-cols-4 p-1 bg-accent/15 rounded-xl border border-accent/10">
             <TabsTrigger
               value="calendar"
@@ -2414,62 +2459,77 @@ export default function BanquetHallPage() {
                         <div className="flex items-center justify-between border-b pb-2">
                           <h3 className="font-bold text-sm text-foreground flex items-center gap-1.5">
                             <Clock className="h-4 w-4 text-primary" />
-                            Events on {selectedDate ? format(selectedDate, "dd MMMM yyyy") : "Today"}
+                            Events on{" "}
+                            {selectedDate
+                              ? format(selectedDate, "dd MMMM yyyy")
+                              : "Today"}
                           </h3>
-                          <Badge variant="outline" className="text-xs bg-primary/10 text-primary border-primary/20">
-                            {getBookingsForDate(selectedDate || new Date()).length} Events
+                          <Badge
+                            variant="outline"
+                            className="text-xs bg-primary/10 text-primary border-primary/20"
+                          >
+                            {
+                              getBookingsForDate(selectedDate || new Date())
+                                .length
+                            }{" "}
+                            Events
                           </Badge>
                         </div>
 
-                        {getBookingsForDate(selectedDate || new Date()).length === 0 ? (
+                        {getBookingsForDate(selectedDate || new Date())
+                          .length === 0 ? (
                           <div className="p-8 border border-dashed border-accent/20 rounded-xl text-center bg-accent/5 flex flex-col items-center justify-center space-y-2">
                             <CalendarIcon className="h-8 w-8 text-muted-foreground/40" />
                             <p className="text-sm font-semibold text-muted-foreground">
                               No events scheduled for this date
                             </p>
                             <p className="text-xs text-muted-foreground/70">
-                              Use the form on the right to log a new inquiry or booking
+                              Use the form on the right to log a new inquiry or
+                              booking
                             </p>
                           </div>
                         ) : (
                           <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1">
-                            {getBookingsForDate(selectedDate || new Date()).map((booking) => (
-                              <div
-                                key={booking.id}
-                                className="p-3.5 border border-accent/15 rounded-xl bg-background/80 hover:bg-background transition-all shadow-sm space-y-2"
-                              >
-                                <div className="flex items-start justify-between">
-                                  <div>
-                                    <h4 className="font-bold text-sm text-foreground">
-                                      {booking.eventType || "Banquet Event"}
-                                    </h4>
-                                    <p className="text-xs font-semibold text-primary">
-                                      {booking.hall?.name}
-                                    </p>
+                            {getBookingsForDate(selectedDate || new Date()).map(
+                              (booking) => (
+                                <div
+                                  key={booking.id}
+                                  className="p-3.5 border border-accent/15 rounded-xl bg-background/80 hover:bg-background transition-all shadow-sm space-y-2"
+                                >
+                                  <div className="flex items-start justify-between">
+                                    <div>
+                                      <h4 className="font-bold text-sm text-foreground">
+                                        {booking.eventType || "Banquet Event"}
+                                      </h4>
+                                      <p className="text-xs font-semibold text-primary">
+                                        {booking.hall?.name}
+                                      </p>
+                                    </div>
+                                    {getStatusBadge(booking.status)}
                                   </div>
-                                  {getStatusBadge(booking.status)}
-                                </div>
 
-                                <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground pt-1 border-t border-accent/10">
-                                  <div>
-                                    <p className="font-medium text-foreground">
-                                      {booking.customerName}
-                                    </p>
-                                    <p className="flex items-center gap-1 text-[11px]">
-                                      <Phone className="h-3 w-3" /> {booking.customerPhone}
-                                    </p>
-                                  </div>
-                                  <div className="text-right">
-                                    <p className="font-semibold text-foreground">
-                                      {booking.guestCount || 0} Guests
-                                    </p>
-                                    <p className="text-[11px] text-muted-foreground">
-                                      {formatBookingRange(booking)}
-                                    </p>
+                                  <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground pt-1 border-t border-accent/10">
+                                    <div>
+                                      <p className="font-medium text-foreground">
+                                        {booking.customerName}
+                                      </p>
+                                      <p className="flex items-center gap-1 text-[11px]">
+                                        <Phone className="h-3 w-3" />{" "}
+                                        {booking.customerPhone}
+                                      </p>
+                                    </div>
+                                    <div className="text-right">
+                                      <p className="font-semibold text-foreground">
+                                        {booking.guestCount || 0} Guests
+                                      </p>
+                                      <p className="text-[11px] text-muted-foreground">
+                                        {formatBookingRange(booking)}
+                                      </p>
+                                    </div>
                                   </div>
                                 </div>
-                              </div>
-                            ))}
+                              ),
+                            )}
                           </div>
                         )}
                       </div>
@@ -2578,7 +2638,10 @@ export default function BanquetHallPage() {
                             onChange={(e) =>
                               setBookingForm({
                                 ...bookingForm,
-                                customerPhone: e.target.value.replace(/\D/g, ''),
+                                customerPhone: e.target.value.replace(
+                                  /\D/g,
+                                  "",
+                                ),
                               })
                             }
                             placeholder="Phone"
@@ -2789,7 +2852,9 @@ export default function BanquetHallPage() {
                               {!isBookingDetailsFilled(booking) ? (
                                 <>
                                   <Button
-                                    onClick={() => openEditInquiryModal(booking)}
+                                    onClick={() =>
+                                      openEditInquiryModal(booking)
+                                    }
                                     disabled={!canEdit}
                                     className="bg-indigo-600 hover:bg-indigo-500 text-white flex items-center gap-1.5 font-bold shadow-md shadow-indigo-600/10 py-1.5"
                                   >
@@ -2813,7 +2878,9 @@ export default function BanquetHallPage() {
                                     variant="outline"
                                     size="icon"
                                     disabled={!canEdit}
-                                    onClick={() => openEditInquiryModal(booking)}
+                                    onClick={() =>
+                                      openEditInquiryModal(booking)
+                                    }
                                     title="Update Inquiry Data"
                                     className="border-indigo-500/20 text-indigo-600 hover:bg-indigo-500/10 rounded-xl"
                                   >
@@ -3066,10 +3133,12 @@ export default function BanquetHallPage() {
             <div className="flex justify-between items-center bg-accent/5 p-4 rounded-xl border border-accent/10">
               <div>
                 <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
-                  <Building2 className="h-5 w-5 text-primary" /> Banquet Halls List & Setup
+                  <Building2 className="h-5 w-5 text-primary" /> Banquet Halls
+                  List & Setup
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  Configure venue capacities, flat rates, and active banquet halls.
+                  Configure venue capacities, flat rates, and active banquet
+                  halls.
                 </p>
               </div>
               <Button
