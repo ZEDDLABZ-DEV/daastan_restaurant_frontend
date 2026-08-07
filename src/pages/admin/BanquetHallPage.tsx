@@ -328,10 +328,28 @@ export default function BanquetHallPage() {
     }
   };
 
-  const getBookingsForDate = (date: Date) => {
+  const getBookingsForDate = (date: Date | undefined) => {
+    if (!date) return [];
+    const checkTime = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+
     return bookings.filter((booking) => {
-      const bookingDate = parseISO(booking.startDate);
-      return isSameDay(bookingDate, date);
+      if (booking.isDateRange && booking.rangeStartDate && booking.rangeEndDate) {
+        try {
+          const start = parseISO(booking.rangeStartDate);
+          const end = parseISO(booking.rangeEndDate);
+          const startTime = new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime();
+          const endTime = new Date(end.getFullYear(), end.getMonth(), end.getDate()).getTime();
+          return checkTime >= startTime && checkTime <= endTime;
+        } catch (e) {
+          // fallback
+        }
+      }
+      try {
+        const bookingDate = parseISO(booking.startDate);
+        return isSameDay(bookingDate, date);
+      } catch (e) {
+        return false;
+      }
     });
   };
 
@@ -2133,34 +2151,104 @@ export default function BanquetHallPage() {
                       indicate scheduled banquet events.
                     </CardDescription>
                   </CardHeader>
-                  <CardContent className="p-6 flex justify-center">
-                    <Calendar
-                      mode="single"
-                      selected={selectedDate}
-                      onSelect={(date) => {
-                        setSelectedDate(date);
-                        if (date) {
-                          setCalendarMonth(date);
-                          const dateStr = format(date, "yyyy-MM-dd");
-                          setBookingForm((prev) => ({
-                            ...prev,
-                            startDate: `${dateStr}T10:00`,
-                            endDate: `${dateStr}T13:00`,
-                          }));
-                        }
-                      }}
-                      month={calendarMonth}
-                      onMonthChange={setCalendarMonth}
-                      className="rounded-xl border border-accent/10 shadow-md p-4 bg-background max-w-[400px]"
-                      modifiers={{ booked: bookedDates }}
-                      modifiersStyles={{
-                        booked: {
-                          fontWeight: "bold",
-                          border: "2px solid var(--primary)",
-                          borderRadius: "8px",
-                        },
-                      }}
-                    />
+                  <CardContent className="p-4">
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+                      {/* Left: Calendar Picker Widget */}
+                      <div className="md:col-span-5 flex flex-col items-center">
+                        <Calendar
+                          mode="single"
+                          selected={selectedDate || new Date()}
+                          onSelect={(date) => {
+                            setSelectedDate(date || new Date());
+                            if (date) {
+                              setCalendarMonth(date);
+                              const dateStr = format(date, "yyyy-MM-dd");
+                              setBookingForm((prev) => ({
+                                ...prev,
+                                startDate: `${dateStr}T10:00`,
+                                endDate: `${dateStr}T13:00`,
+                              }));
+                            }
+                          }}
+                          month={calendarMonth}
+                          onMonthChange={setCalendarMonth}
+                          className="rounded-xl border border-accent/10 shadow-md p-3 bg-background w-full"
+                          modifiers={{ booked: bookedDates }}
+                          modifiersStyles={{
+                            booked: {
+                              fontWeight: "bold",
+                              border: "2px solid var(--primary)",
+                              borderRadius: "8px",
+                            },
+                          }}
+                        />
+                      </div>
+
+                      {/* Right: Summarised Events List for Selected Date */}
+                      <div className="md:col-span-7 space-y-3">
+                        <div className="flex items-center justify-between border-b pb-2">
+                          <h3 className="font-bold text-sm text-foreground flex items-center gap-1.5">
+                            <Clock className="h-4 w-4 text-primary" />
+                            Events on {selectedDate ? format(selectedDate, "dd MMMM yyyy") : "Today"}
+                          </h3>
+                          <Badge variant="outline" className="text-xs bg-primary/10 text-primary border-primary/20">
+                            {getBookingsForDate(selectedDate || new Date()).length} Events
+                          </Badge>
+                        </div>
+
+                        {getBookingsForDate(selectedDate || new Date()).length === 0 ? (
+                          <div className="p-8 border border-dashed border-accent/20 rounded-xl text-center bg-accent/5 flex flex-col items-center justify-center space-y-2">
+                            <CalendarIcon className="h-8 w-8 text-muted-foreground/40" />
+                            <p className="text-sm font-semibold text-muted-foreground">
+                              No events scheduled for this date
+                            </p>
+                            <p className="text-xs text-muted-foreground/70">
+                              Use the form on the right to log a new inquiry or booking
+                            </p>
+                          </div>
+                        ) : (
+                          <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1">
+                            {getBookingsForDate(selectedDate || new Date()).map((booking) => (
+                              <div
+                                key={booking.id}
+                                className="p-3.5 border border-accent/15 rounded-xl bg-background/80 hover:bg-background transition-all shadow-sm space-y-2"
+                              >
+                                <div className="flex items-start justify-between">
+                                  <div>
+                                    <h4 className="font-bold text-sm text-foreground">
+                                      {booking.eventType || "Banquet Event"}
+                                    </h4>
+                                    <p className="text-xs font-semibold text-primary">
+                                      {booking.hall?.name}
+                                    </p>
+                                  </div>
+                                  {getStatusBadge(booking.status)}
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground pt-1 border-t border-accent/10">
+                                  <div>
+                                    <p className="font-medium text-foreground">
+                                      {booking.customerName}
+                                    </p>
+                                    <p className="flex items-center gap-1 text-[11px]">
+                                      <Phone className="h-3 w-3" /> {booking.customerPhone}
+                                    </p>
+                                  </div>
+                                  <div className="text-right">
+                                    <p className="font-semibold text-foreground">
+                                      {booking.guestCount || 0} Guests
+                                    </p>
+                                    <p className="text-[11px] text-muted-foreground">
+                                      {formatBookingRange(booking)}
+                                    </p>
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
                   </CardContent>
                 </Card>
               </div>
