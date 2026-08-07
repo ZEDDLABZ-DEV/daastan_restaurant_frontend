@@ -571,7 +571,8 @@ export default function RoomBookingPage() {
         b.customerName.toLowerCase().includes(q) ||
         b.customerPhone.includes(q) ||
         (b.room?.roomNumber && b.room.roomNumber.toLowerCase().includes(q)) ||
-        (b.companyName && b.companyName.toLowerCase().includes(q))
+        (b.companyName && b.companyName.toLowerCase().includes(q)) ||
+        formatBookingNumber(b.id, b.bookingType).toLowerCase().includes(q)
       );
     }
 
@@ -940,12 +941,13 @@ export default function RoomBookingPage() {
             <TabsTrigger value="rooms">Room status</TabsTrigger>
             <TabsTrigger value="active-bookings">Active bookings</TabsTrigger>
             <TabsTrigger value="upcoming-bookings">Upcoming bookings</TabsTrigger>
+            <TabsTrigger value="bills">Bills</TabsTrigger>
             <TabsTrigger value="food-ordering">Food ordering</TabsTrigger>
             <TabsTrigger value="checklist">Room Checklist</TabsTrigger>
           </TabsList>
 
           {/* Search and Sort Filter Bar */}
-          {(activeTab === 'active-bookings' || activeTab === 'upcoming-bookings') && (
+          {(activeTab === 'active-bookings' || activeTab === 'upcoming-bookings' || activeTab === 'bills') && (
             <div className="flex flex-col sm:flex-row gap-4 justify-between items-center bg-white p-4 rounded-lg border shadow-sm my-4">
               <div className="relative flex-1 w-full max-w-md">
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
@@ -1277,6 +1279,141 @@ export default function RoomBookingPage() {
                     </CardContent>
                   </Card>
                 ))
+              )}
+            </div>
+          </TabsContent>
+
+          {/* Generated Bills Tab */}
+          <TabsContent value="bills" className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {getFilteredAndSortedBookings(bookings).length === 0 ? (
+                <div className="col-span-full text-center py-12 text-muted-foreground bg-gray-50 rounded-lg border border-dashed">
+                  No room booking bills found matching search criteria.
+                </div>
+              ) : (
+                getFilteredAndSortedBookings(bookings).map((booking) => {
+                  const invoice = calculateInvoiceBill(booking);
+                  return (
+                    <Card key={booking.id} className="border-indigo-100 hover:shadow-md transition-shadow">
+                      <CardHeader className="pb-3">
+                        <div className="flex justify-between items-start">
+                          <div>
+                            <CardTitle className="text-lg text-indigo-950 flex items-center gap-2">
+                              <Receipt className="h-5 w-5 text-indigo-600 shrink-0" />
+                              Room {booking.room?.roomNumber || 'N/A'}
+                            </CardTitle>
+                            <CardDescription className="text-xs mt-1">
+                              <span className="font-semibold text-indigo-700 block">
+                                Bill #: {formatBookingNumber(booking.id, booking.bookingType)}
+                              </span>
+                              {booking.room?.type?.name || 'Standard Room'} • {booking.bookingType}
+                            </CardDescription>
+                          </div>
+                          <Badge
+                            className={`px-2.5 py-0.5 font-semibold text-[10px] rounded-full ${
+                              booking.status === 'COMPLETED'
+                                ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                                : booking.status === 'ACTIVE'
+                                ? 'bg-blue-100 text-blue-800 border-blue-200'
+                                : booking.status === 'CANCELLED'
+                                ? 'bg-red-100 text-red-800 border-red-200'
+                                : 'bg-purple-100 text-purple-800 border-purple-200'
+                            }`}
+                          >
+                            {booking.status === 'COMPLETED' ? 'PAID / CHECKED OUT' : booking.status}
+                          </Badge>
+                        </div>
+                      </CardHeader>
+                      <CardContent className="space-y-3">
+                        <div className="space-y-1.5 text-xs">
+                          <div className="flex justify-between text-gray-700">
+                            <span className="text-gray-500 font-medium">Customer:</span>
+                            <span className="font-semibold">{booking.customerName}</span>
+                          </div>
+                          <div className="flex justify-between text-gray-700">
+                            <span className="text-gray-500 font-medium">Contact:</span>
+                            <span>{booking.customerPhone}</span>
+                          </div>
+                          {booking.companyName && (
+                            <div className="flex justify-between text-gray-700">
+                              <span className="text-gray-500 font-medium">Company:</span>
+                              <span className="font-medium text-indigo-900">{booking.companyName}</span>
+                            </div>
+                          )}
+                          <div className="flex justify-between text-gray-700">
+                            <span className="text-gray-500 font-medium">Check-in:</span>
+                            <span>{formatDateTime(booking.checkInTime)}</span>
+                          </div>
+                          {booking.checkOutTime && (
+                            <div className="flex justify-between text-gray-700">
+                              <span className="text-gray-500 font-medium">Check-out:</span>
+                              <span>{formatDateTime(booking.checkOutTime)}</span>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Charges breakdown box */}
+                        <div className="bg-gray-50 p-3 rounded-lg border border-gray-100 space-y-1 text-xs">
+                          <div className="flex justify-between text-gray-600">
+                            <span>Room Base Charge:</span>
+                            <span>{formatPrice(invoice.roomBase)}</span>
+                          </div>
+                          {booking.hasExtraBedding && (
+                            <div className="flex justify-between text-gray-600">
+                              <span>Extra Bedding:</span>
+                              <span>{formatPrice(invoice.extraBedding)}</span>
+                            </div>
+                          )}
+                          {booking.isGstApplicable && (
+                            <div className="flex justify-between text-amber-700 font-medium">
+                              <span>GST (18%):</span>
+                              <span>{formatPrice(invoice.gst)}</span>
+                            </div>
+                          )}
+                          {invoice.foodOrdersTotal > 0 && (
+                            <div className="flex justify-between text-indigo-700 font-medium">
+                              <span>Food Orders Subtotal:</span>
+                              <span>{formatPrice(invoice.foodOrdersTotal)}</span>
+                            </div>
+                          )}
+                          <div className="flex justify-between font-bold text-gray-900 border-t pt-1 mt-1 text-sm">
+                            <span>Total Invoice:</span>
+                            <span className="text-indigo-900">{formatPrice(invoice.totalInvoice)}</span>
+                          </div>
+                        </div>
+                      </CardContent>
+                      <CardContent className="pt-0">
+                        <div className="flex gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="flex-1 border-indigo-600 text-indigo-700 hover:bg-indigo-50 flex items-center justify-center gap-1.5 h-8 text-xs font-medium"
+                            onClick={() => {
+                              const bookingToPrint = {
+                                ...booking,
+                                status: 'COMPLETED',
+                                foodOrders: booking.foodOrders || []
+                              };
+                              generateRoomBookingReceipt(bookingToPrint, bookingPrefix, corporateBookingPrefix);
+                            }}
+                          >
+                            <Printer className="h-3.5 w-3.5" />
+                            Print Bill
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-8 text-xs font-medium"
+                            onClick={() => openViewBooking(booking)}
+                          >
+                            <Eye className="h-3.5 w-3.5 mr-1" />
+                            Details
+                          </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })
               )}
             </div>
           </TabsContent>
