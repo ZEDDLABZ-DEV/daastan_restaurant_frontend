@@ -675,9 +675,6 @@ export default function BanquetHallPage() {
     const ppp =
       parseFloat(customizationForm.pricePerPerson) ||
       parseFloat(booking.hall?.pricePerPlate?.toString() || "0");
-    const decoration = parseFloat(customizationForm.decoration) || 0;
-    const tent = parseFloat(customizationForm.tent) || 0;
-
     const additionalTotal = customizationForm.additionalServices.reduce(
       (acc, curr) => {
         return acc + (parseFloat(curr.price) || 0);
@@ -685,7 +682,7 @@ export default function BanquetHallPage() {
       0,
     );
 
-    return basePrice + guests * ppp + decoration + tent + additionalTotal;
+    return basePrice + guests * ppp + additionalTotal;
   };
 
   const handleProceedToBiometricConfirm = () => {
@@ -693,8 +690,8 @@ export default function BanquetHallPage() {
 
     const payload = {
       extras: {
-        decoration: parseFloat(customizationForm.decoration) || 0,
-        tent: parseFloat(customizationForm.tent) || 0,
+        decoration: 0,
+        tent: 0,
         additionalServices: customizationForm.additionalServices.map((s) => ({
           name: s.name,
           price: parseFloat(s.price) || 0,
@@ -2925,52 +2922,6 @@ export default function BanquetHallPage() {
                       }
                       className="mt-1 h-9 text-xs"
                       placeholder="Rate per plate"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Extras & Facility Setup */}
-              <div className="border border-accent/15 rounded-xl p-4 space-y-3 bg-accent/5">
-                <h4 className="text-xs font-bold text-primary flex items-center gap-1.5 uppercase tracking-wider border-b pb-1.5">
-                  <Building2 className="h-4 w-4" /> Setup & Facilities Fees
-                </h4>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <Label
-                      htmlFor="custDecoration"
-                      className="text-xs font-semibold"
-                    >
-                      Decoration Package Fee (₹)
-                    </Label>
-                    <Input
-                      id="custDecoration"
-                      type="number"
-                      value={customizationForm.decoration}
-                      onChange={(e) =>
-                        setCustomizationForm({
-                          ...customizationForm,
-                          decoration: e.target.value,
-                        })
-                      }
-                      className="mt-1 h-9 text-xs"
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="custTent" className="text-xs font-semibold">
-                      Tent Arrangement Fee (₹)
-                    </Label>
-                    <Input
-                      id="custTent"
-                      type="number"
-                      value={customizationForm.tent}
-                      onChange={(e) =>
-                        setCustomizationForm({
-                          ...customizationForm,
-                          tent: e.target.value,
-                        })
-                      }
-                      className="mt-1 h-9 text-xs"
                     />
                   </div>
                 </div>
