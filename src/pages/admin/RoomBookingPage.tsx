@@ -798,12 +798,20 @@ export default function RoomBookingPage() {
             currentGuests.length = Math.max(0, newOccupancy - 1);
           }
           updated.guestDetails = currentGuests;
+
+          if (newOccupancy > 2) {
+            updated.hasExtraBedding = true;
+            updated.extraBeddingCount = newOccupancy - 2;
+          } else {
+            updated.hasExtraBedding = false;
+            updated.extraBeddingCount = 0;
+          }
         }
         if (field === 'roomTypeId') {
           updated.roomId = '';
         }
         if (field === 'hasExtraBedding') {
-          updated.extraBeddingCount = value ? 1 : 0;
+          updated.extraBeddingCount = value ? (rs.occupancy > 2 ? rs.occupancy - 2 : 1) : 0;
         }
         if (field === 'mealsIncluded') {
           updated.includedMeals = value ? ['breakfast'] : [];
@@ -2357,7 +2365,16 @@ export default function RoomBookingPage() {
                       type="number"
                       min="1"
                       value={selectedBooking.occupancy}
-                      onChange={(e) => setSelectedBooking({ ...selectedBooking, occupancy: parseInt(e.target.value) })}
+                      onChange={(e) => {
+                        const newOcc = parseInt(e.target.value) || 1;
+                        const extraBeds = newOcc > 2 ? newOcc - 2 : 0;
+                        setSelectedBooking({
+                          ...selectedBooking,
+                          occupancy: newOcc,
+                          hasExtraBedding: extraBeds > 0 ? true : selectedBooking.hasExtraBedding,
+                          extraBeddingCount: extraBeds > 0 ? extraBeds : (newOcc <= 2 ? 0 : selectedBooking.extraBeddingCount),
+                        });
+                      }}
                     />
                   </div>
                   <div className="space-y-2">
