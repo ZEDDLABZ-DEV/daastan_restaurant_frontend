@@ -1298,7 +1298,7 @@ export default function RoomBookingPage() {
             {isAuthenticated && (
               <Button
                 variant="outline"
-                onClick={() => navigate("/admin/day-closing")}
+                onClick={() => navigate("/admin/day-closing?tab=rooms")}
               >
                 <Receipt className="mr-2 h-4 w-4" />
                 Day Closing

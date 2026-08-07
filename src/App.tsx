@@ -226,6 +226,14 @@ function App() {
                 }
               />
               <Route
+                path="/admin/room-day-closing"
+                element={
+                  <AuthGuard>
+                    <DayClosingPage />
+                  </AuthGuard>
+                }
+              />
+              <Route
                 path="/admin/banquet"
                 element={
                   <AuthGuard>

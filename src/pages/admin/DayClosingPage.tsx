@@ -1,27 +1,30 @@
-import { useState, useEffect, useRef } from "react";
+import { format } from "date-fns";
+import {
+  BedDouble,
+  Calendar,
+  Coins,
+  CreditCard,
+  DollarSign,
+  Loader2,
+  Package,
+  Printer,
+  Receipt,
+  Table as TableIcon,
+  Wallet,
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
 import { DashboardLayout } from "../../components/layout/DashboardLayout";
-import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "../../components/ui/card";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
-import { ordersApi } from "../../lib/api/orders";
-import { roomsApi } from "../../lib/api/rooms";
-import { toast } from "sonner";
-import {
-  Calendar,
-  DollarSign,
-  Receipt,
-  CreditCard,
-  Wallet,
-  FileText,
-  Printer,
-  BedDouble,
-  Table as TableIcon,
-  Package,
-  Loader2,
-  Coins
-} from "lucide-react";
-import { format } from "date-fns";
 import {
   Table,
   TableBody,
@@ -30,7 +33,14 @@ import {
   TableHeader,
   TableRow,
 } from "../../components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "../../components/ui/tabs";
+import { ordersApi } from "../../lib/api/orders";
+import { roomsApi } from "../../lib/api/rooms";
 
 interface DayClosingSummary {
   date: string;
@@ -118,15 +128,43 @@ interface RoomDayClosingSummary {
 }
 
 export default function DayClosingPage() {
-  const [restaurantSummary, setRestaurantSummary] = useState<DayClosingSummary | null>(null);
-  const [roomSummary, setRoomSummary] = useState<RoomDayClosingSummary | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+
+  const tabFromQuery = searchParams.get("tab");
+  const isRoomRoute =
+    location.pathname.includes("room-day-closing") || tabFromQuery === "rooms";
+
+  const [restaurantSummary, setRestaurantSummary] =
+    useState<DayClosingSummary | null>(null);
+  const [roomSummary, setRoomSummary] = useState<RoomDayClosingSummary | null>(
+    null,
+  );
   const [loading, setLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState<string>("restaurant");
+  const [activeTab, setActiveTab] = useState<string>(
+    isRoomRoute ? "rooms" : "restaurant",
+  );
   const [selectedDate, setSelectedDate] = useState<string>(
-    format(new Date(), "yyyy-MM-dd")
+    format(new Date(), "yyyy-MM-dd"),
   );
   const printRestaurantRef = useRef<HTMLDivElement>(null);
   const printRoomRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (
+      tabFromQuery === "rooms" ||
+      location.pathname.includes("room-day-closing")
+    ) {
+      setActiveTab("rooms");
+    } else if (tabFromQuery === "restaurant") {
+      setActiveTab("restaurant");
+    }
+  }, [tabFromQuery, location.pathname]);
+
+  const handleTabChange = (newTab: string) => {
+    setActiveTab(newTab);
+    setSearchParams({ tab: newTab });
+  };
 
   useEffect(() => {
     fetchDayClosing();
@@ -137,13 +175,15 @@ export default function DayClosingPage() {
       setLoading(true);
       const [restData, roomData] = await Promise.all([
         ordersApi.getDayClosingSummary(selectedDate),
-        roomsApi.getRoomDayClosingSummary(selectedDate)
+        roomsApi.getRoomDayClosingSummary(selectedDate),
       ]);
       setRestaurantSummary(restData);
       setRoomSummary(roomData);
     } catch (error: any) {
       console.error("Error fetching day closing:", error);
-      toast.error(error.response?.data?.error || "Failed to load day closing summaries");
+      toast.error(
+        error.response?.data?.error || "Failed to load day closing summaries",
+      );
     } finally {
       setLoading(false);
     }
@@ -154,9 +194,10 @@ export default function DayClosingPage() {
   };
 
   const handlePrint = () => {
-    const targetRef = activeTab === "restaurant" ? printRestaurantRef : printRoomRef;
+    const targetRef =
+      activeTab === "restaurant" ? printRestaurantRef : printRoomRef;
     if (!targetRef.current) return;
-    
+
     const printWindow = window.open("", "_blank");
     if (!printWindow) {
       toast.error("Please allow popups to print");
@@ -190,7 +231,7 @@ export default function DayClosingPage() {
       </html>
     `);
     printWindow.document.close();
-    
+
     setTimeout(() => {
       printWindow.print();
     }, 250);
@@ -220,7 +261,9 @@ export default function DayClosingPage() {
         <div className="flex justify-between items-center">
           <div>
             <h1 className="text-3xl font-bold">Day Closing Reports</h1>
-            <p className="text-muted-foreground">Detailed day-wise sales and booking reconciliations</p>
+            <p className="text-muted-foreground">
+              Detailed day-wise sales and booking reconciliations
+            </p>
           </div>
           <div className="flex gap-2">
             <div className="flex items-center gap-2">
@@ -246,7 +289,8 @@ export default function DayClosingPage() {
                 </>
               )}
             </Button>
-            {((activeTab === "restaurant" && restaurantSummary) || (activeTab === "rooms" && roomSummary)) && (
+            {((activeTab === "restaurant" && restaurantSummary) ||
+              (activeTab === "rooms" && roomSummary)) && (
               <Button variant="outline" onClick={handlePrint}>
                 <Printer className="mr-2 h-4 w-4" />
                 Print Tab Report
@@ -256,7 +300,11 @@ export default function DayClosingPage() {
         </div>
 
         {/* Tab Controls */}
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+        <Tabs
+          value={activeTab}
+          onValueChange={handleTabChange}
+          className="space-y-4"
+        >
           <TabsList className="grid w-full grid-cols-2 max-w-[400px]">
             <TabsTrigger value="restaurant" className="flex items-center gap-2">
               <TableIcon className="h-4 w-4" />
@@ -282,38 +330,54 @@ export default function DayClosingPage() {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                      <CardTitle className="text-sm font-medium">Total Restaurant Revenue</CardTitle>
+                      <CardTitle className="text-sm font-medium">
+                        Total Restaurant Revenue
+                      </CardTitle>
                       <DollarSign className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
-                      <div className="text-2xl font-bold">{formatPrice(restaurantSummary.summary.orderRevenue)}</div>
+                      <div className="text-2xl font-bold">
+                        {formatPrice(restaurantSummary.summary.orderRevenue)}
+                      </div>
                       <p className="text-xs text-muted-foreground mt-1">
-                        Net Revenue: {formatPrice(restaurantSummary.summary.netRevenue)}
+                        Net Revenue:{" "}
+                        {formatPrice(restaurantSummary.summary.netRevenue)}
                       </p>
                     </CardContent>
                   </Card>
 
                   <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                      <CardTitle className="text-sm font-medium">Restaurant Orders</CardTitle>
+                      <CardTitle className="text-sm font-medium">
+                        Restaurant Orders
+                      </CardTitle>
                       <Receipt className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
-                      <div className="text-2xl font-bold">{restaurantSummary.summary.totalOrders}</div>
+                      <div className="text-2xl font-bold">
+                        {restaurantSummary.summary.totalOrders}
+                      </div>
                       <p className="text-xs text-muted-foreground mt-1">
-                        Table: {restaurantSummary.summary.tableOrders} • Room Service: {restaurantSummary.summary.roomOrders}
+                        Table: {restaurantSummary.summary.tableOrders} • Room
+                        Service: {restaurantSummary.summary.roomOrders}
                       </p>
                     </CardContent>
                   </Card>
 
                   <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                      <CardTitle className="text-sm font-medium">Items Sold</CardTitle>
+                      <CardTitle className="text-sm font-medium">
+                        Items Sold
+                      </CardTitle>
                       <Package className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
-                      <div className="text-2xl font-bold">{restaurantSummary.summary.totalItemsSold}</div>
-                      <p className="text-xs text-muted-foreground mt-1">Total quantity of food & drinks</p>
+                      <div className="text-2xl font-bold">
+                        {restaurantSummary.summary.totalItemsSold}
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Total quantity of food & drinks
+                      </p>
                     </CardContent>
                   </Card>
                 </div>
@@ -327,19 +391,34 @@ export default function DayClosingPage() {
                     <CardContent className="space-y-2 text-sm">
                       <div className="flex justify-between">
                         <span className="text-muted-foreground">Subtotal:</span>
-                        <span className="font-semibold">{formatPrice(restaurantSummary.summary.subtotal)}</span>
+                        <span className="font-semibold">
+                          {formatPrice(restaurantSummary.summary.subtotal)}
+                        </span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-muted-foreground">GST (Food):</span>
-                        <span className="font-semibold">{formatPrice(restaurantSummary.summary.totalGst)}</span>
+                        <span className="text-muted-foreground">
+                          GST (Food):
+                        </span>
+                        <span className="font-semibold">
+                          {formatPrice(restaurantSummary.summary.totalGst)}
+                        </span>
                       </div>
                       <div className="flex justify-between border-b pb-2">
-                        <span className="text-muted-foreground">Discounts Applied:</span>
-                        <span className="font-semibold text-red-650">-{formatPrice(restaurantSummary.summary.totalDiscounts)}</span>
+                        <span className="text-muted-foreground">
+                          Discounts Applied:
+                        </span>
+                        <span className="font-semibold text-red-650">
+                          -
+                          {formatPrice(
+                            restaurantSummary.summary.totalDiscounts,
+                          )}
+                        </span>
                       </div>
                       <div className="flex justify-between pt-1 text-base font-bold">
                         <span>Net Revenue:</span>
-                        <span className="text-green-700">{formatPrice(restaurantSummary.summary.netRevenue)}</span>
+                        <span className="text-green-700">
+                          {formatPrice(restaurantSummary.summary.netRevenue)}
+                        </span>
                       </div>
                     </CardContent>
                   </Card>
@@ -354,20 +433,34 @@ export default function DayClosingPage() {
                           <Wallet className="h-4 w-4 text-green-600" />
                           <div>
                             <p className="font-semibold">Cash Payments</p>
-                            <p className="text-xs text-muted-foreground">{restaurantSummary.paymentBreakdown.cash.count} transactions</p>
+                            <p className="text-xs text-muted-foreground">
+                              {restaurantSummary.paymentBreakdown.cash.count}{" "}
+                              transactions
+                            </p>
                           </div>
                         </div>
-                        <span className="font-bold text-base">{formatPrice(restaurantSummary.paymentBreakdown.cash.amount)}</span>
+                        <span className="font-bold text-base">
+                          {formatPrice(
+                            restaurantSummary.paymentBreakdown.cash.amount,
+                          )}
+                        </span>
                       </div>
                       <div className="flex justify-between items-center text-sm">
                         <div className="flex items-center gap-2">
                           <CreditCard className="h-4 w-4 text-blue-600" />
                           <div>
                             <p className="font-semibold">Card Payments</p>
-                            <p className="text-xs text-muted-foreground">{restaurantSummary.paymentBreakdown.card.count} transactions</p>
+                            <p className="text-xs text-muted-foreground">
+                              {restaurantSummary.paymentBreakdown.card.count}{" "}
+                              transactions
+                            </p>
                           </div>
                         </div>
-                        <span className="font-bold text-base">{formatPrice(restaurantSummary.paymentBreakdown.card.amount)}</span>
+                        <span className="font-bold text-base">
+                          {formatPrice(
+                            restaurantSummary.paymentBreakdown.card.amount,
+                          )}
+                        </span>
                       </div>
                     </CardContent>
                   </Card>
@@ -394,15 +487,22 @@ export default function DayClosingPage() {
                         <TableBody>
                           {restaurantSummary.orders.length === 0 ? (
                             <TableRow>
-                              <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                              <TableCell
+                                colSpan={6}
+                                className="text-center text-muted-foreground py-8"
+                              >
                                 No restaurant orders recorded on this date.
                               </TableCell>
                             </TableRow>
                           ) : (
                             restaurantSummary.orders.map((order) => (
                               <TableRow key={order.id}>
-                                <TableCell className="font-medium">#{order.id}</TableCell>
-                                <TableCell>{order.billNumber || "N/A"}</TableCell>
+                                <TableCell className="font-medium">
+                                  #{order.id}
+                                </TableCell>
+                                <TableCell>
+                                  {order.billNumber || "N/A"}
+                                </TableCell>
                                 <TableCell>
                                   {order.tableNumber ? (
                                     <span className="flex items-center gap-1">
@@ -418,18 +518,26 @@ export default function DayClosingPage() {
                                     "N/A"
                                   )}
                                 </TableCell>
-                                <TableCell className="font-semibold">{formatPrice(order.total)}</TableCell>
+                                <TableCell className="font-semibold">
+                                  {formatPrice(order.total)}
+                                </TableCell>
                                 <TableCell>
-                                  <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium uppercase ${
-                                    order.paymentMethod.toLowerCase() === 'cash' 
-                                      ? 'bg-green-100 text-green-700' 
-                                      : 'bg-blue-100 text-blue-700'
-                                  }`}>
+                                  <span
+                                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium uppercase ${
+                                      order.paymentMethod.toLowerCase() ===
+                                      "cash"
+                                        ? "bg-green-100 text-green-700"
+                                        : "bg-blue-100 text-blue-700"
+                                    }`}
+                                  >
                                     {order.paymentMethod.toUpperCase()}
                                   </span>
                                 </TableCell>
                                 <TableCell className="text-muted-foreground">
-                                  {format(new Date(order.updatedAt), "HH:mm:ss")}
+                                  {format(
+                                    new Date(order.updatedAt),
+                                    "HH:mm:ss",
+                                  )}
                                 </TableCell>
                               </TableRow>
                             ))
@@ -443,7 +551,8 @@ export default function DayClosingPage() {
             ) : (
               <Card>
                 <CardContent className="py-12 text-center text-muted-foreground">
-                  Select a date and click "Load Reports" to view restaurant closing data.
+                  Select a date and click "Load Reports" to view restaurant
+                  closing data.
                 </CardContent>
               </Card>
             )}
@@ -463,24 +572,33 @@ export default function DayClosingPage() {
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                   <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                      <CardTitle className="text-sm font-medium">Total Room Revenue</CardTitle>
+                      <CardTitle className="text-sm font-medium">
+                        Total Room Revenue
+                      </CardTitle>
                       <DollarSign className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
-                      <div className="text-2xl font-bold">{formatPrice(roomSummary.summary.totalRevenue)}</div>
+                      <div className="text-2xl font-bold">
+                        {formatPrice(roomSummary.summary.totalRevenue)}
+                      </div>
                       <p className="text-xs text-muted-foreground mt-1">
-                        Net (Excl. GST): {formatPrice(roomSummary.summary.netRevenue)}
+                        Net (Excl. GST):{" "}
+                        {formatPrice(roomSummary.summary.netRevenue)}
                       </p>
                     </CardContent>
                   </Card>
 
                   <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                      <CardTitle className="text-sm font-medium">Checkout Revenue</CardTitle>
+                      <CardTitle className="text-sm font-medium">
+                        Checkout Revenue
+                      </CardTitle>
                       <Receipt className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
-                      <div className="text-2xl font-bold">{formatPrice(roomSummary.summary.totalCheckoutRevenue)}</div>
+                      <div className="text-2xl font-bold">
+                        {formatPrice(roomSummary.summary.totalCheckoutRevenue)}
+                      </div>
                       <p className="text-xs text-muted-foreground mt-1">
                         From completed checkouts
                       </p>
@@ -489,11 +607,15 @@ export default function DayClosingPage() {
 
                   <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                      <CardTitle className="text-sm font-medium">Advances Collected</CardTitle>
+                      <CardTitle className="text-sm font-medium">
+                        Advances Collected
+                      </CardTitle>
                       <Coins className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
-                      <div className="text-2xl font-bold">{formatPrice(roomSummary.summary.totalAdvanceCollected)}</div>
+                      <div className="text-2xl font-bold">
+                        {formatPrice(roomSummary.summary.totalAdvanceCollected)}
+                      </div>
                       <p className="text-xs text-muted-foreground mt-1">
                         From bookings created today
                       </p>
@@ -502,11 +624,15 @@ export default function DayClosingPage() {
 
                   <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                      <CardTitle className="text-sm font-medium">Rooms Checked Out</CardTitle>
+                      <CardTitle className="text-sm font-medium">
+                        Rooms Checked Out
+                      </CardTitle>
                       <BedDouble className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
-                      <div className="text-2xl font-bold">{roomSummary.summary.totalRoomBookings}</div>
+                      <div className="text-2xl font-bold">
+                        {roomSummary.summary.totalRoomBookings}
+                      </div>
                       <p className="text-xs text-muted-foreground mt-1">
                         {roomSummary.summary.totalRoomsOccupied} distinct rooms
                       </p>
@@ -522,16 +648,30 @@ export default function DayClosingPage() {
                     </CardHeader>
                     <CardContent className="space-y-2 text-sm">
                       <div className="flex justify-between">
-                        <span className="text-muted-foreground">Checkout Revenue:</span>
-                        <span className="font-semibold">{formatPrice(roomSummary.summary.totalCheckoutRevenue)}</span>
+                        <span className="text-muted-foreground">
+                          Checkout Revenue:
+                        </span>
+                        <span className="font-semibold">
+                          {formatPrice(
+                            roomSummary.summary.totalCheckoutRevenue,
+                          )}
+                        </span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-muted-foreground">CGST collected (9%):</span>
-                        <span className="font-semibold text-amber-800">{formatPrice(roomSummary.summary.totalCgst)}</span>
+                        <span className="text-muted-foreground">
+                          CGST collected (9%):
+                        </span>
+                        <span className="font-semibold text-amber-800">
+                          {formatPrice(roomSummary.summary.totalCgst)}
+                        </span>
                       </div>
                       <div className="flex justify-between border-b pb-2">
-                        <span className="text-muted-foreground">SGST collected (9%):</span>
-                        <span className="font-semibold text-amber-800">{formatPrice(roomSummary.summary.totalSgst)}</span>
+                        <span className="text-muted-foreground">
+                          SGST collected (9%):
+                        </span>
+                        <span className="font-semibold text-amber-800">
+                          {formatPrice(roomSummary.summary.totalSgst)}
+                        </span>
                       </div>
                       <div className="flex justify-between pt-1 text-base font-bold text-indigo-900">
                         <span>Total Room Taxes (GST):</span>
@@ -546,37 +686,78 @@ export default function DayClosingPage() {
                     </CardHeader>
                     <CardContent className="space-y-4">
                       <div className="space-y-2 border-b pb-3">
-                        <p className="text-xs font-semibold text-indigo-600 uppercase tracking-wider">At Checkout</p>
+                        <p className="text-xs font-semibold text-indigo-600 uppercase tracking-wider">
+                          At Checkout
+                        </p>
                         <div className="grid grid-cols-3 gap-2 text-center">
                           <div className="bg-gray-50 p-2 rounded">
-                            <p className="text-xs text-muted-foreground">Cash</p>
-                            <p className="font-bold text-sm">{formatPrice(roomSummary.paymentBreakdown.checkout.cash.amount)}</p>
+                            <p className="text-xs text-muted-foreground">
+                              Cash
+                            </p>
+                            <p className="font-bold text-sm">
+                              {formatPrice(
+                                roomSummary.paymentBreakdown.checkout.cash
+                                  .amount,
+                              )}
+                            </p>
                           </div>
                           <div className="bg-gray-50 p-2 rounded">
-                            <p className="text-xs text-muted-foreground">Card</p>
-                            <p className="font-bold text-sm">{formatPrice(roomSummary.paymentBreakdown.checkout.card.amount)}</p>
+                            <p className="text-xs text-muted-foreground">
+                              Card
+                            </p>
+                            <p className="font-bold text-sm">
+                              {formatPrice(
+                                roomSummary.paymentBreakdown.checkout.card
+                                  .amount,
+                              )}
+                            </p>
                           </div>
                           <div className="bg-gray-50 p-2 rounded">
                             <p className="text-xs text-muted-foreground">UPI</p>
-                            <p className="font-bold text-sm">{formatPrice(roomSummary.paymentBreakdown.checkout.upi.amount)}</p>
+                            <p className="font-bold text-sm">
+                              {formatPrice(
+                                roomSummary.paymentBreakdown.checkout.upi
+                                  .amount,
+                              )}
+                            </p>
                           </div>
                         </div>
                       </div>
 
                       <div className="space-y-2">
-                        <p className="text-xs font-semibold text-green-600 uppercase tracking-wider">Advances Collected</p>
+                        <p className="text-xs font-semibold text-green-600 uppercase tracking-wider">
+                          Advances Collected
+                        </p>
                         <div className="grid grid-cols-3 gap-2 text-center">
                           <div className="bg-gray-50 p-2 rounded">
-                            <p className="text-xs text-muted-foreground">Cash</p>
-                            <p className="font-bold text-sm">{formatPrice(roomSummary.paymentBreakdown.advance.cash.amount)}</p>
+                            <p className="text-xs text-muted-foreground">
+                              Cash
+                            </p>
+                            <p className="font-bold text-sm">
+                              {formatPrice(
+                                roomSummary.paymentBreakdown.advance.cash
+                                  .amount,
+                              )}
+                            </p>
                           </div>
                           <div className="bg-gray-50 p-2 rounded">
-                            <p className="text-xs text-muted-foreground">Card</p>
-                            <p className="font-bold text-sm">{formatPrice(roomSummary.paymentBreakdown.advance.card.amount)}</p>
+                            <p className="text-xs text-muted-foreground">
+                              Card
+                            </p>
+                            <p className="font-bold text-sm">
+                              {formatPrice(
+                                roomSummary.paymentBreakdown.advance.card
+                                  .amount,
+                              )}
+                            </p>
                           </div>
                           <div className="bg-gray-50 p-2 rounded">
                             <p className="text-xs text-muted-foreground">UPI</p>
-                            <p className="font-bold text-sm">{formatPrice(roomSummary.paymentBreakdown.advance.upi.amount)}</p>
+                            <p className="font-bold text-sm">
+                              {formatPrice(
+                                roomSummary.paymentBreakdown.advance.upi.amount,
+                              )}
+                            </p>
                           </div>
                         </div>
                       </div>
@@ -606,27 +787,42 @@ export default function DayClosingPage() {
                         <TableBody>
                           {roomSummary.roomBookings.length === 0 ? (
                             <TableRow>
-                              <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
+                              <TableCell
+                                colSpan={7}
+                                className="text-center text-muted-foreground py-8"
+                              >
                                 No checkouts recorded on this date.
                               </TableCell>
                             </TableRow>
                           ) : (
                             roomSummary.roomBookings.map((booking) => (
                               <TableRow key={booking.id}>
-                                <TableCell className="font-medium">Room {booking.roomNumber}</TableCell>
+                                <TableCell className="font-medium">
+                                  Room {booking.roomNumber}
+                                </TableCell>
                                 <TableCell>{booking.customerName}</TableCell>
                                 <TableCell>{booking.roomType}</TableCell>
-                                <TableCell className="font-semibold">{formatPrice(booking.totalAmount)}</TableCell>
+                                <TableCell className="font-semibold">
+                                  {formatPrice(booking.totalAmount)}
+                                </TableCell>
                                 <TableCell className="text-amber-850">
-                                  {booking.isGstApplicable ? formatPrice(booking.cgstAmount + booking.sgstAmount) : "Excl. GST"}
+                                  {booking.isGstApplicable
+                                    ? formatPrice(
+                                        booking.cgstAmount + booking.sgstAmount,
+                                      )
+                                    : "Excl. GST"}
                                 </TableCell>
                                 <TableCell>
                                   <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-indigo-55 text-indigo-700 uppercase">
-                                    {booking.paymentMethod?.toUpperCase() || 'CASH'}
+                                    {booking.paymentMethod?.toUpperCase() ||
+                                      "CASH"}
                                   </span>
                                 </TableCell>
                                 <TableCell className="text-muted-foreground">
-                                  {format(new Date(booking.checkOutTime), "HH:mm")}
+                                  {format(
+                                    new Date(booking.checkOutTime),
+                                    "HH:mm",
+                                  )}
                                 </TableCell>
                               </TableRow>
                             ))
@@ -658,24 +854,34 @@ export default function DayClosingPage() {
                         <TableBody>
                           {roomSummary.advances.length === 0 ? (
                             <TableRow>
-                              <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
+                              <TableCell
+                                colSpan={6}
+                                className="text-center text-muted-foreground py-8"
+                              >
                                 No advance payments collected today.
                               </TableCell>
                             </TableRow>
                           ) : (
                             roomSummary.advances.map((advance) => (
                               <TableRow key={advance.id}>
-                                <TableCell className="font-medium">Room {advance.roomNumber}</TableCell>
+                                <TableCell className="font-medium">
+                                  Room {advance.roomNumber}
+                                </TableCell>
                                 <TableCell>{advance.customerName}</TableCell>
                                 <TableCell>{advance.roomType}</TableCell>
-                                <TableCell className="font-bold text-green-700">{formatPrice(advance.advanceAmount)}</TableCell>
+                                <TableCell className="font-bold text-green-700">
+                                  {formatPrice(advance.advanceAmount)}
+                                </TableCell>
                                 <TableCell>
                                   <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-green-55 text-green-700 uppercase">
                                     {advance.paymentMethod?.toUpperCase()}
                                   </span>
                                 </TableCell>
                                 <TableCell className="text-muted-foreground">
-                                  {format(new Date(advance.createdAt), "HH:mm:ss")}
+                                  {format(
+                                    new Date(advance.createdAt),
+                                    "HH:mm:ss",
+                                  )}
                                 </TableCell>
                               </TableRow>
                             ))
@@ -689,7 +895,8 @@ export default function DayClosingPage() {
             ) : (
               <Card>
                 <CardContent className="py-12 text-center text-muted-foreground">
-                  Select a date and click "Load Reports" to view room day closing data.
+                  Select a date and click "Load Reports" to view room day
+                  closing data.
                 </CardContent>
               </Card>
             )}
