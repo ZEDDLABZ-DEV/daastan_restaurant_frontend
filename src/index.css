@@ -113,6 +113,29 @@
   display: none;  /* Chrome, Safari and Opera */
 }
 
+/* React DayPicker Selected & Active Day Contrast Fix */
+.rdp-selected,
+.rdp-selected .rdp-day_button,
+.rdp-selected button,
+.rdp-day_selected,
+[aria-selected="true"],
+[aria-selected="true"] button {
+  background-color: #0f172a !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  border-radius: 8px !important;
+  opacity: 1 !important;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.2) !important;
+}
+
+.rdp-selected:hover,
+.rdp-selected .rdp-day_button:hover,
+.rdp-selected button:hover,
+[aria-selected="true"]:hover {
+  background-color: #1e293b !important;
+  color: #ffffff !important;
+}
+
 /* React Datepicker Custom Styles */
 .react-datepicker {
   font-family: inherit !important;

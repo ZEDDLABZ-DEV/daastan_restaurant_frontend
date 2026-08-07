@@ -31,7 +31,7 @@ function Calendar({
         day: "h-9 w-9 text-center text-sm p-0 relative flex items-center justify-center",
         day_button: "h-8 w-8 rounded-lg flex items-center justify-center hover:bg-accent hover:text-accent-foreground transition-all cursor-pointer font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
         today: "text-primary font-bold bg-primary/10 border-2 border-primary/20",
-        selected: "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground focus:bg-primary focus:text-primary-foreground rounded-lg font-bold shadow-md shadow-primary/20",
+        selected: "!bg-slate-900 !text-white hover:!bg-slate-800 hover:!text-white focus:!bg-slate-900 focus:!text-white rounded-lg font-bold shadow-md shadow-slate-900/20",
         outside: "day-outside text-muted-foreground opacity-30 pointer-events-none",
         disabled: "text-muted-foreground opacity-20 pointer-events-none",
         hidden: "invisible",
