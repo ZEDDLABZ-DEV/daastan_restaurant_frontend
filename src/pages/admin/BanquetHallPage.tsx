@@ -712,6 +712,16 @@ export default function BanquetHallPage() {
     }));
   };
 
+  const handleAddPresetServiceRow = (name: string, price: string) => {
+    setCustomizationForm((prev) => ({
+      ...prev,
+      additionalServices: [
+        ...prev.additionalServices.filter((s) => s.name.trim() !== ""),
+        { name, price },
+      ],
+    }));
+  };
+
   const handleRemoveServiceRow = (index: number) => {
     setCustomizationForm((prev) => ({
       ...prev,
@@ -3783,7 +3793,97 @@ export default function BanquetHallPage() {
               </DialogDescription>
             </DialogHeader>
 
-            <div className="space-y-4 py-4">
+            <div className="space-y-4 py-3">
+              {/* Quick Requirement & Expense Presets */}
+              <div className="space-y-2.5 bg-accent/5 p-3.5 rounded-xl border border-accent/10">
+                <Label className="text-xs font-bold text-foreground block">
+                  Quick Requirement & Expense Presets:
+                </Label>
+
+                <div className="space-y-2">
+                  <div>
+                    <span className="text-[11px] font-bold text-primary flex items-center gap-1 mb-1">
+                      <Users className="h-3.5 w-3.5 text-primary" /> Staffing
+                      Expenses:
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {[
+                        { label: "Extra Waiter Staff", defaultPrice: "500" },
+                        { label: "Security & Bouncers", defaultPrice: "1000" },
+                        { label: "Bartender / Bar Staff", defaultPrice: "800" },
+                        {
+                          label: "Housekeeping & Cleaning",
+                          defaultPrice: "400",
+                        },
+                        {
+                          label: "Event Captain / Supervisor",
+                          defaultPrice: "1200",
+                        },
+                      ].map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() =>
+                            setExpenseForm({
+                              description: preset.label,
+                              price: preset.defaultPrice,
+                            })
+                          }
+                          className="text-[11px] px-2 py-1 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 transition-all font-semibold border border-primary/20 cursor-pointer"
+                        >
+                          + {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className="text-[11px] font-bold text-indigo-600 flex items-center gap-1 mb-1">
+                      <DollarSign className="h-3.5 w-3.5 text-indigo-600" />{" "}
+                      Other Expenses:
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {[
+                        {
+                          label: "Vintage Champagne / Drinks",
+                          defaultPrice: "2500",
+                        },
+                        {
+                          label: "DJ & Sound System Rental",
+                          defaultPrice: "3500",
+                        },
+                        {
+                          label: "Stage & Lighting Effects",
+                          defaultPrice: "2000",
+                        },
+                        {
+                          label: "Flower Extras & Stage Decor",
+                          defaultPrice: "1500",
+                        },
+                        {
+                          label: "Generator Backup & Fuel",
+                          defaultPrice: "1800",
+                        },
+                      ].map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() =>
+                            setExpenseForm({
+                              description: preset.label,
+                              price: preset.defaultPrice,
+                            })
+                          }
+                          className="text-[11px] px-2 py-1 rounded-lg bg-indigo-500/10 text-indigo-600 hover:bg-indigo-500/20 transition-all font-semibold border border-indigo-500/20 cursor-pointer"
+                        >
+                          + {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               <div className="grid grid-cols-3 gap-2 items-end">
                 <div className="col-span-2">
                   <Label
@@ -3801,7 +3901,7 @@ export default function BanquetHallPage() {
                         description: e.target.value,
                       })
                     }
-                    placeholder="e.g. Vintage Champagne Bottles"
+                    placeholder="e.g. Vintage Champagne / Waiter Charges"
                   />
                 </div>
                 <div>
