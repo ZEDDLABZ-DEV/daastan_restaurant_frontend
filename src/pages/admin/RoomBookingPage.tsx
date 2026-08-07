@@ -10,6 +10,7 @@ import {
   CheckCircle,
   CheckSquare,
   ChevronDown,
+  Clock,
   Coffee,
   CreditCard,
   Eye,
@@ -256,6 +257,14 @@ export default function RoomBookingPage() {
   const [changeRoomDialogOpen, setChangeRoomDialogOpen] = useState(false);
   const [targetRoomId, setTargetRoomId] = useState("");
   const [submittingRoomChange, setSubmittingRoomChange] = useState(false);
+
+  // Extend Stay State
+  const [extendStayDialogOpen, setExtendStayDialogOpen] = useState(false);
+  const [extendBooking, setExtendBooking] = useState<any | null>(null);
+  const [extendType, setExtendType] = useState<"LATE_CHECKOUT" | "NEXT_DAY">("LATE_CHECKOUT");
+  const [lateCheckoutTime, setLateCheckoutTime] = useState<string>("18:00");
+  const [additionalNights, setAdditionalNights] = useState<number>(1);
+  const [submittingExtension, setSubmittingExtension] = useState(false);
 
   // Fingerprint Scanning simulation state
   const [fingerprintScanning, setFingerprintScanning] = useState(false);
@@ -680,6 +689,63 @@ export default function RoomBookingPage() {
       toast.error(error.response?.data?.error || "Failed to change room");
     } finally {
       setSubmittingRoomChange(false);
+    }
+  };
+
+  const handleOpenExtendStay = (booking: any) => {
+    setExtendBooking(booking);
+    setExtendType("LATE_CHECKOUT");
+    setLateCheckoutTime("18:00");
+    setAdditionalNights(1);
+    setExtendStayDialogOpen(true);
+  };
+
+  const handleConfirmExtendStay = async () => {
+    if (!extendBooking) return;
+    setSubmittingExtension(true);
+    try {
+      let baseDate = extendBooking.checkOutTime
+        ? new Date(extendBooking.checkOutTime)
+        : new Date();
+      if (baseDate < new Date()) {
+        baseDate = new Date();
+      }
+      let newCheckOutDate = new Date(baseDate);
+      let newTotalAmount = Number(extendBooking.totalAmount || 0);
+
+      const roomNightlyRate = extendBooking.room?.type?.id
+        ? getSelectedRoomPricing(extendBooking.room.type.id.toString()) || 0
+        : Number(extendBooking.room?.type?.basePrice || 0);
+
+      if (extendType === "LATE_CHECKOUT") {
+        const [hours, minutes] = lateCheckoutTime.split(":").map(Number);
+        newCheckOutDate.setHours(hours, minutes, 0, 0);
+        // No extra charge
+      } else {
+        newCheckOutDate.setDate(newCheckOutDate.getDate() + additionalNights);
+        newCheckOutDate.setHours(12, 0, 0, 0);
+        newTotalAmount += roomNightlyRate * additionalNights;
+      }
+
+      await roomsApi.updateRoomBooking(extendBooking.id, {
+        checkOutTime: newCheckOutDate.toISOString(),
+        totalAmount: newTotalAmount,
+        notes: `${extendBooking.notes || ""}\n[Stay Extended on ${new Date().toLocaleDateString()}: ${extendType === "LATE_CHECKOUT" ? "Late Checkout (No Charge)" : `+${additionalNights} Night(s) (+₹${roomNightlyRate * additionalNights})`}]`.trim(),
+      });
+
+      toast.success(
+        extendType === "LATE_CHECKOUT"
+          ? "Stay extended with Late Checkout (No Extra Charge)!"
+          : `Stay extended by ${additionalNights} Night(s) (+₹${formatPrice(roomNightlyRate * additionalNights)})!`,
+      );
+      setExtendStayDialogOpen(false);
+      setViewBookingDialogOpen(false);
+      fetchData();
+    } catch (error) {
+      console.error("Error extending stay:", error);
+      toast.error("Failed to extend stay");
+    } finally {
+      setSubmittingExtension(false);
     }
   };
 
@@ -1423,7 +1489,7 @@ export default function RoomBookingPage() {
                           ) : room.status === "OCCUPIED" || activeBooking ? (
                             isCheckoutPending ? (
                               <Badge className="bg-amber-100 text-amber-900 border border-amber-300 font-bold flex items-center gap-1">
-                                <AlertCircle className="h-3 w-3 text-amber-600 shrink-0" />
+                                <AlertCircle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
                                 CHECKOUT PENDING
                               </Badge>
                             ) : (
@@ -1655,6 +1721,20 @@ export default function RoomBookingPage() {
                                 >
                                   <CheckCircle className="h-3.5 w-3.5 mr-1" />
                                   Checkout
+                                </Button>
+                              )}
+                              {isAuthenticated && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="flex-1 min-w-[95px] border-amber-300 text-amber-900 hover:bg-amber-50"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleOpenExtendStay(activeBooking);
+                                  }}
+                                >
+                                  <Clock className="h-3.5 w-3.5 mr-1 text-amber-600" />
+                                  Extend Stay
                                 </Button>
                               )}
                               {isAuthenticated && (
@@ -3276,6 +3356,18 @@ export default function RoomBookingPage() {
                     Change Room
                   </Button>
                 )}
+                {selectedBooking?.status === "ACTIVE" && isAuthenticated && (
+                  <Button
+                    variant="outline"
+                    className="border-amber-400 text-amber-900 hover:bg-amber-50 flex items-center gap-1.5 font-medium"
+                    onClick={() => {
+                      handleOpenExtendStay(selectedBooking);
+                    }}
+                  >
+                    <Clock className="h-4 w-4 text-amber-600" />
+                    Extend Stay
+                  </Button>
+                )}
               </div>
               <Button
                 variant="outline"
@@ -3372,6 +3464,221 @@ export default function RoomBookingPage() {
                 {submittingRoomChange
                   ? "Transferring..."
                   : "Confirm Room Transfer"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Extend Stay Dialog */}
+        <Dialog
+          open={extendStayDialogOpen}
+          onOpenChange={setExtendStayDialogOpen}
+        >
+          <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="text-xl font-bold flex items-center gap-2 text-indigo-950">
+                <Clock className="h-5 w-5 text-indigo-600" />
+                Extend Guest Stay
+              </DialogTitle>
+              <DialogDescription className="text-xs">
+                Extend stay duration for Room{" "}
+                {extendBooking?.room?.roomNumber || "N/A"} (
+                {extendBooking?.customerName})
+              </DialogDescription>
+            </DialogHeader>
+
+            {extendBooking && (
+              <div className="space-y-4 py-2">
+                {/* Summary Info */}
+                <div className="bg-indigo-50/60 border border-indigo-100 p-3 rounded-lg text-xs space-y-1.5">
+                  <div className="flex justify-between font-semibold text-indigo-950">
+                    <span>Guest: {extendBooking.customerName}</span>
+                    <span>
+                      Room {extendBooking.room?.roomNumber || "N/A"} (
+                      {extendBooking.room?.type?.name || "Standard"})
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-gray-600">
+                    <span>
+                      Check-in: {formatDateTime(extendBooking.checkInTime)}
+                    </span>
+                    <span>
+                      Check-out:{" "}
+                      {formatDateTime(
+                        extendBooking.checkOutTime || new Date(),
+                      )}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-indigo-700 font-medium pt-1 border-t border-indigo-100/70">
+                    <span>
+                      Stay Charge: {formatPrice(extendBooking.totalAmount)}
+                    </span>
+                    <span>
+                      Nightly Rate:{" "}
+                      {formatPrice(
+                        extendBooking.room?.type?.id
+                          ? getSelectedRoomPricing(
+                              extendBooking.room.type.id.toString(),
+                            ) || 0
+                          : extendBooking.room?.type?.basePrice || 0,
+                      )}
+                      /night
+                    </span>
+                  </div>
+                </div>
+
+                {/* Extension Options Selection */}
+                <div className="space-y-3">
+                  <Label className="text-xs font-semibold text-gray-700 uppercase tracking-wider block">
+                    Choose Extension Type
+                  </Label>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {/* Option 1: Late Checkout */}
+                    <div
+                      onClick={() => setExtendType("LATE_CHECKOUT")}
+                      className={`cursor-pointer border-2 rounded-xl p-3 transition-all flex flex-col justify-between space-y-2 ${
+                        extendType === "LATE_CHECKOUT"
+                          ? "border-indigo-600 bg-indigo-50/50 shadow-sm"
+                          : "border-gray-200 hover:border-indigo-300 bg-white"
+                      }`}
+                    >
+                      <div className="flex justify-between items-start">
+                        <div className="font-bold text-indigo-950 flex items-center gap-1.5 text-xs">
+                          <Clock className="h-4 w-4 text-indigo-600" />
+                          Late Checkout
+                        </div>
+                        <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 text-[10px] font-semibold">
+                          NO CHARGE
+                        </Badge>
+                      </div>
+                      <p className="text-[11px] text-gray-600">
+                        Extend checkout by hours today. No extra cost added.
+                      </p>
+                    </div>
+
+                    {/* Option 2: Next Day (+Nights) */}
+                    <div
+                      onClick={() => setExtendType("NEXT_DAY")}
+                      className={`cursor-pointer border-2 rounded-xl p-3 transition-all flex flex-col justify-between space-y-2 ${
+                        extendType === "NEXT_DAY"
+                          ? "border-indigo-600 bg-indigo-50/50 shadow-sm"
+                          : "border-gray-200 hover:border-indigo-300 bg-white"
+                      }`}
+                    >
+                      <div className="flex justify-between items-start">
+                        <div className="font-bold text-indigo-950 flex items-center gap-1.5 text-xs">
+                          <Calendar className="h-4 w-4 text-indigo-600" />
+                          Next Day
+                        </div>
+                        <Badge className="bg-amber-100 text-amber-900 border-amber-300 text-[10px] font-semibold">
+                          CHARGED
+                        </Badge>
+                      </div>
+                      <p className="text-[11px] text-gray-600">
+                        Extend stay by additional night(s). Nightly rate added.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Option Configuration Details */}
+                  {extendType === "LATE_CHECKOUT" ? (
+                    <div className="bg-gray-50 border border-gray-200 rounded-lg p-3 space-y-2">
+                      <Label className="text-xs font-semibold text-gray-800">
+                        Select Extended Checkout Time Today
+                      </Label>
+                      <div className="flex items-center gap-2">
+                        <Input
+                          type="time"
+                          value={lateCheckoutTime}
+                          onChange={(e) => setLateCheckoutTime(e.target.value)}
+                          className="w-40 h-9 text-sm"
+                        />
+                        <span className="text-xs text-gray-500">
+                          (Standard is 12:00 PM)
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="bg-gray-50 border border-gray-200 rounded-lg p-3 space-y-2">
+                      <Label className="text-xs font-semibold text-gray-800">
+                        Number of Additional Nights
+                      </Label>
+                      <div className="flex items-center gap-3">
+                        <Select
+                          value={additionalNights.toString()}
+                          onValueChange={(val) =>
+                            setAdditionalNights(parseInt(val))
+                          }
+                        >
+                          <SelectTrigger className="w-36 h-9 text-sm">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="1">+1 Night</SelectItem>
+                            <SelectItem value="2">+2 Nights</SelectItem>
+                            <SelectItem value="3">+3 Nights</SelectItem>
+                            <SelectItem value="4">+4 Nights</SelectItem>
+                            <SelectItem value="5">+5 Nights</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <div className="text-xs font-semibold text-emerald-700">
+                          Additional Charge: +
+                          {formatPrice(
+                            (extendBooking.room?.type?.id
+                              ? getSelectedRoomPricing(
+                                  extendBooking.room.type.id.toString(),
+                                ) || 0
+                              : extendBooking.room?.type?.basePrice || 0) *
+                              additionalNights,
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Price Summary Preview */}
+                  <div className="p-3 bg-indigo-950 text-white rounded-lg flex justify-between items-center text-sm font-semibold">
+                    <span>Updated Stay Total:</span>
+                    <span className="text-base font-bold text-emerald-400">
+                      {formatPrice(
+                        Number(extendBooking.totalAmount || 0) +
+                          (extendType === "NEXT_DAY"
+                            ? (extendBooking.room?.type?.id
+                                ? getSelectedRoomPricing(
+                                    extendBooking.room.type.id.toString(),
+                                  ) || 0
+                                : extendBooking.room?.type?.basePrice || 0) *
+                              additionalNights
+                            : 0),
+                      )}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <DialogFooter className="flex justify-end gap-2 mt-2">
+              <Button
+                variant="outline"
+                onClick={() => setExtendStayDialogOpen(false)}
+                disabled={submittingExtension}
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={handleConfirmExtendStay}
+                disabled={submittingExtension}
+                className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold"
+              >
+                {submittingExtension ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                    Updating...
+                  </>
+                ) : (
+                  "Confirm Extension"
+                )}
               </Button>
             </DialogFooter>
           </DialogContent>
