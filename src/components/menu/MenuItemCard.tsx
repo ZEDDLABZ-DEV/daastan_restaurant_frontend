@@ -21,6 +21,7 @@ interface MenuItemCardProps {
   isSelected?: boolean;
   onSelect?: (item: MenuItem, isSelected: boolean) => void;
   selectionMode?: boolean;
+  hideEdit?: boolean;
 }
 
 export function MenuItemCard({ 
@@ -30,7 +31,8 @@ export function MenuItemCard({
   delay = 0,
   isSelected = false,
   onSelect,
-  selectionMode = false
+  selectionMode = false,
+  hideEdit = false
 }: MenuItemCardProps) {
   const defaultImage = "https://placehold.co/600x400/213555/e0f4ff?text=No+Image";
   
@@ -88,7 +90,7 @@ export function MenuItemCard({
               </Badge>
             )}
             
-            {!selectionMode && (
+            {!selectionMode && !hideEdit && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="secondary" size="icon" className="h-8 w-8 rounded-full backdrop-blur-sm bg-secondary/80">
@@ -178,7 +180,7 @@ export function MenuItemCard({
             )}
           </div>
           
-          {!selectionMode && (
+          {!selectionMode && !hideEdit && (
             <Button variant="ghost" size="sm" onClick={() => onEdit(item)}>
               <Edit className="h-3.5 w-3.5 mr-1" />
               Edit

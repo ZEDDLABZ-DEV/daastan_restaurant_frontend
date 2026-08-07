@@ -2698,6 +2698,11 @@ export default function RoomBookingPage() {
             open={orderMenuOpen}
             onOpenChange={setOrderMenuOpen}
             roomId={selectedRoomForOrder.id}
+            includedMeals={
+              bookings.find(b => b.roomId === selectedRoomForOrder.id && (b.status === 'ACTIVE' || b.status === 'CONFIRMED' || b.status === 'RESERVED'))?.mealsIncluded
+                ? bookings.find(b => b.roomId === selectedRoomForOrder.id && (b.status === 'ACTIVE' || b.status === 'CONFIRMED' || b.status === 'RESERVED'))?.includedMeals
+                : []
+            }
             onOrderPlaced={() => {
               toast.success(`Food ordered successfully for Room ${selectedRoomForOrder.roomNumber}!`);
               fetchData();

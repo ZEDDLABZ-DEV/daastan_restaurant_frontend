@@ -3,6 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
 import { MenuItemCard } from '../menu/MenuItemCard';
 import { menusApi } from '../../lib/api/menus';
 import { itemsApi } from '../../lib/api/items';
+import { roomsApi } from '../../lib/api/rooms';
 import { cartApi, CartItem } from '../../lib/api/cart';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -15,22 +16,46 @@ interface OrderMenuModalProps {
   tableId?: number;
   roomId?: number;
   menuId?: string;
+  includedMeals?: string[];
   onOrderPlaced: () => void;
 }
 
-export default function OrderMenuModal({ open, onOpenChange, tableId, roomId, menuId, onOrderPlaced }: OrderMenuModalProps) {
+export default function OrderMenuModal({ open, onOpenChange, tableId, roomId, menuId, includedMeals, onOrderPlaced }: OrderMenuModalProps) {
   const [items, setItems] = useState<any[]>([]);
   const [search, setSearch] = useState('');
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartTotal, setCartTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [placingOrder, setPlacingOrder] = useState(false);
+  const [activeIncludedMeals, setActiveIncludedMeals] = useState<string[]>(includedMeals || []);
 
   useEffect(() => {
     if (!open) return;
+    setSearch('');
     fetchMenuItems();
     fetchCart();
-  }, [open, menuId, tableId, roomId]);
+    if (roomId) {
+      fetchRoomBookingDetails();
+    }
+  }, [open, menuId, tableId, roomId, includedMeals]);
+
+  const fetchRoomBookingDetails = async () => {
+    if (includedMeals && includedMeals.length > 0) {
+      setActiveIncludedMeals(includedMeals);
+      return;
+    }
+    try {
+      const activeBookings = await roomsApi.getRoomBookings('ACTIVE');
+      const booking = activeBookings.find((b: any) => b.roomId === roomId);
+      if (booking && booking.mealsIncluded && Array.isArray(booking.includedMeals) && booking.includedMeals.length > 0) {
+        setActiveIncludedMeals(booking.includedMeals);
+      } else {
+        setActiveIncludedMeals([]);
+      }
+    } catch (err) {
+      setActiveIncludedMeals([]);
+    }
+  };
 
   const fetchMenuItems = async () => {
     setLoading(true);
@@ -41,11 +66,9 @@ export default function OrderMenuModal({ open, onOpenChange, tableId, roomId, me
           menuItems = await itemsApi.getByMenuId(menuId);
         } catch (menuErr) {
           console.log('Menu-specific items not available, fetching all items');
-          // fallback: fetch all items if menu-specific endpoint fails
           menuItems = await itemsApi.getAll();
         }
       } else {
-        // fallback: fetch all items
         menuItems = await itemsApi.getAll();
       }
       setItems(Array.isArray(menuItems) ? menuItems : []);
@@ -122,19 +145,51 @@ export default function OrderMenuModal({ open, onOpenChange, tableId, roomId, me
     }
   };
 
-  const filteredItems = items.filter(item =>
-    item.isAvailable && item.name.toLowerCase().includes(search.toLowerCase())
-  );
+  const trimmedSearch = search.trim().toLowerCase();
+
+  const filteredItems = items.filter(item => {
+    if (!item.isAvailable) return false;
+
+    if (trimmedSearch.length > 0) {
+      return (
+        item.name.toLowerCase().includes(trimmedSearch) ||
+        (item.category?.name && item.category.name.toLowerCase().includes(trimmedSearch)) ||
+        (item.subcategory && item.subcategory.toLowerCase().includes(trimmedSearch)) ||
+        (item.tags && item.tags.some((tag: string) => tag.toLowerCase().includes(trimmedSearch)))
+      );
+    }
+
+    if (activeIncludedMeals.length > 0) {
+      return activeIncludedMeals.some(meal => {
+        const m = meal.toLowerCase();
+        return (
+          item.name.toLowerCase().includes(m) ||
+          (item.category?.name && item.category.name.toLowerCase().includes(m)) ||
+          (item.subcategory && item.subcategory.toLowerCase().includes(m)) ||
+          (item.tags && item.tags.some((tag: string) => tag.toLowerCase().includes(m)))
+        );
+      });
+    }
+
+    return false;
+  });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-5xl w-full p-0 overflow-hidden">
         <DialogHeader className="p-6 border-b">
-          <DialogTitle>New Order - {roomId ? 'Room' : 'Table'} {roomId || tableId}</DialogTitle>
+          <DialogTitle className="flex items-center justify-between">
+            <span>New Order - {roomId ? 'Room' : 'Table'} {roomId || tableId}</span>
+            {activeIncludedMeals.length > 0 && (
+              <span className="text-xs font-normal text-indigo-700 bg-indigo-50 border border-indigo-100 px-2.5 py-1 rounded-full">
+                Included Meals: {activeIncludedMeals.map(m => m.charAt(0).toUpperCase() + m.slice(1)).join(', ')}
+              </span>
+            )}
+          </DialogTitle>
         </DialogHeader>
         <div className="flex flex-col md:flex-row h-[70vh]">
           {/* Menu Items */}
-          <div className="flex-1 p-6 overflow-auto border-r bg-white">
+          <div className="flex-1 p-6 overflow-auto border-r bg-white flex flex-col">
             <Input
               placeholder="Search menu items..."
               value={search}
@@ -146,10 +201,24 @@ export default function OrderMenuModal({ open, onOpenChange, tableId, roomId, me
                 <div className="text-gray-400">Loading menu items...</div>
               </div>
             ) : filteredItems.length === 0 ? (
-              <div className="flex items-center justify-center h-full">
-                <div className="text-center text-gray-400">
-                  <p className="text-lg mb-2">No items found</p>
-                  <p className="text-sm">Try adjusting your search</p>
+              <div className="flex items-center justify-center flex-1">
+                <div className="text-center text-gray-400 max-w-sm px-4">
+                  {trimmedSearch.length > 0 ? (
+                    <>
+                      <p className="text-lg font-semibold mb-1 text-gray-600">No items found</p>
+                      <p className="text-sm">Try adjusting your search query</p>
+                    </>
+                  ) : activeIncludedMeals.length > 0 ? (
+                    <>
+                      <p className="text-lg font-semibold mb-1 text-indigo-900">Included Meals: {activeIncludedMeals.map(m => m.charAt(0).toUpperCase() + m.slice(1)).join(', ')}</p>
+                      <p className="text-sm text-gray-500">No menu items automatically matched "{activeIncludedMeals.join(', ')}". Type in the search box above to search all items.</p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-lg font-semibold mb-1 text-gray-700">Search Menu Items</p>
+                      <p className="text-sm text-gray-500">Items are shown on search. Type item name or category in search box above to find items.</p>
+                    </>
+                  )}
                 </div>
               </div>
             ) : (
@@ -162,6 +231,7 @@ export default function OrderMenuModal({ open, onOpenChange, tableId, roomId, me
                       onDelete={() => {}}
                       selectionMode={false}
                       onSelect={() => {}}
+                      hideEdit={true}
                     />
                     <button
                       className="absolute bottom-4 right-4 bg-primary text-white rounded-full p-2 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity hover:bg-primary/90 z-10"
