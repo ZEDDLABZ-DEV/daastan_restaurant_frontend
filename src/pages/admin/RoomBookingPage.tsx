@@ -353,6 +353,16 @@ export default function RoomBookingPage() {
     return false;
   };
 
+  const isWithinLastThreeDays = (booking: any) => {
+    const rawDate = booking.checkOutTime || booking.checkInTime;
+    if (!rawDate) return true;
+    const bookingDate = new Date(rawDate);
+    const threeDaysAgo = new Date();
+    threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
+    threeDaysAgo.setHours(0, 0, 0, 0);
+    return bookingDate >= threeDaysAgo;
+  };
+
   const calculateInvoiceBill = (booking: any) => {
     if (!booking)
       return {
@@ -1695,13 +1705,23 @@ export default function RoomBookingPage() {
 
           {/* Generated Bills Tab */}
           <TabsContent value="bills" className="space-y-4">
+            <div className="flex items-center justify-between bg-indigo-50/60 border border-indigo-100 p-3 rounded-lg text-xs text-indigo-900">
+              <span className="font-semibold flex items-center gap-1.5">
+                <Calendar className="h-4 w-4 text-indigo-600" />
+                Showing Bills from the Last 3 Days
+              </span>
+              <span className="text-[11px] text-indigo-700 bg-white px-2 py-0.5 rounded border border-indigo-200 font-medium">
+                {bookings.filter(isWithinLastThreeDays).length} Bills Found
+              </span>
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {getFilteredAndSortedBookings(bookings).length === 0 ? (
+              {getFilteredAndSortedBookings(bookings.filter(isWithinLastThreeDays)).length === 0 ? (
                 <div className="col-span-full text-center py-12 text-muted-foreground bg-gray-50 rounded-lg border border-dashed">
-                  No room booking bills found matching search criteria.
+                  No room booking bills generated in the last 3 days matching search criteria.
                 </div>
               ) : (
-                getFilteredAndSortedBookings(bookings).map((booking) => {
+                getFilteredAndSortedBookings(bookings.filter(isWithinLastThreeDays)).map((booking) => {
                   const invoice = calculateInvoiceBill(booking);
                   return (
                     <Card
