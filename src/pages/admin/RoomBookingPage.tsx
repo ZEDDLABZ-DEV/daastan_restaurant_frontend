@@ -941,7 +941,6 @@ export default function RoomBookingPage() {
             <TabsTrigger value="rooms">Room status</TabsTrigger>
             <TabsTrigger value="upcoming-bookings">Upcoming bookings</TabsTrigger>
             <TabsTrigger value="bills">Bills</TabsTrigger>
-            <TabsTrigger value="food-ordering">Food ordering</TabsTrigger>
             <TabsTrigger value="checklist">Room Checklist</TabsTrigger>
           </TabsList>
 
@@ -1073,6 +1072,34 @@ export default function RoomBookingPage() {
                               <CreditCard className="h-4 w-4 text-indigo-600 shrink-0" />
                               <span>Total: {formatPrice(activeBooking.totalAmount)}</span>
                             </div>
+
+                            {/* Food orders list for this room if any */}
+                            {activeBooking.foodOrders && activeBooking.foodOrders.length > 0 && (
+                              <div className="mt-2.5 p-2 bg-indigo-50/70 border border-indigo-100 rounded-lg space-y-1 text-xs">
+                                <div className="flex justify-between items-center font-semibold text-indigo-900">
+                                  <span className="flex items-center gap-1">
+                                    <Coffee className="h-3.5 w-3.5 text-indigo-600" />
+                                    Food Orders ({activeBooking.foodOrders.length}):
+                                  </span>
+                                  <span>
+                                    {formatPrice(activeBooking.foodOrders.reduce((sum: number, o: any) => sum + Number(o.total), 0))}
+                                  </span>
+                                </div>
+                                <div className="space-y-1 max-h-[100px] overflow-y-auto pr-1 text-[11px] text-gray-600">
+                                  {activeBooking.foodOrders.map((order: any) => (
+                                    <div key={order.id} className="border-t border-indigo-100/60 pt-1 flex justify-between items-start">
+                                      <div>
+                                        <span className="font-medium text-gray-800">Order #{order.id}</span>
+                                        <span className="text-[10px] text-gray-500 block">
+                                          {order.orderItems.map((i: any) => `${i.quantity}x ${i.item?.name}`).join(', ')}
+                                        </span>
+                                      </div>
+                                      <span className="font-semibold text-indigo-700">{formatPrice(order.total)}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
                           </div>
                         ) : reservedBooking ? (
                           <div className="p-3 bg-purple-50 rounded-lg border border-purple-100 text-xs text-purple-900 space-y-1">
@@ -1418,67 +1445,6 @@ export default function RoomBookingPage() {
                             <Eye className="h-3.5 w-3.5 mr-1" />
                             Details
                           </Button>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  );
-                })
-              )}
-            </div>
-          </TabsContent>
-
-          <TabsContent value="food-ordering" className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {bookings.filter(isActiveToday).filter(b => b.foodOrders && b.foodOrders.length > 0).length === 0 ? (
-                <div className="col-span-full text-center py-12 text-muted-foreground bg-gray-50 rounded-lg border border-dashed">
-                  No food orders placed for currently booked rooms.
-                </div>
-              ) : (
-                bookings.filter(isActiveToday).filter(b => b.foodOrders && b.foodOrders.length > 0).map((booking) => {
-                  const foodTotal = booking.foodOrders?.reduce((sum, order) => sum + Number(order.total), 0) || 0;
-                  return (
-                    <Card key={booking.id} className="border-indigo-100 bg-indigo-50/10">
-                      <CardHeader className="pb-3">
-                        <div className="flex justify-between items-start">
-                          <div>
-                            <CardTitle className="text-lg text-indigo-900">
-                              Room {booking.room.roomNumber}
-                            </CardTitle>
-                            <CardDescription className="text-xs">
-                              Guest: {booking.customerName}
-                            </CardDescription>
-                          </div>
-                          <Badge variant="outline" className="bg-indigo-50 text-indigo-700 border-indigo-200">
-                            {booking.foodOrders?.length} Orders
-                          </Badge>
-                        </div>
-                      </CardHeader>
-                      <CardContent className="space-y-4">
-                        <div className="space-y-2.5 max-h-[220px] overflow-y-auto pr-1">
-                          {booking.foodOrders?.map((order) => (
-                            <div key={order.id} className="text-xs border-b pb-2 last:border-0 last:pb-0">
-                              <div className="flex justify-between font-semibold text-gray-700 mb-1">
-                                <span>Order #{order.id} {order.billNumber ? `(${order.billNumber})` : ''}</span>
-                                <span className="text-indigo-600">{formatPrice(order.total)}</span>
-                              </div>
-                              <div className="flex justify-between text-gray-500 text-[10px] mb-1.5">
-                                <span>{formatDateTime(order.orderTime)}</span>
-                                <span className="font-semibold uppercase">{order.status}</span>
-                              </div>
-                              <div className="pl-2 border-l border-indigo-100 text-[11px] text-gray-600 space-y-0.5">
-                                {order.orderItems.map((item) => (
-                                  <div key={item.id} className="flex justify-between">
-                                    <span>{item.quantity}x {item.item?.name}</span>
-                                    <span>{formatPrice(Number(item.price) * item.quantity)}</span>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                        <div className="flex justify-between font-bold text-sm border-t pt-2.5 text-indigo-900">
-                          <span>Total Food Bills:</span>
-                          <span>{formatPrice(foodTotal)}</span>
                         </div>
                       </CardContent>
                     </Card>
