@@ -17,7 +17,10 @@ import {
   Briefcase,
   Coffee,
   CheckSquare,
-  RefreshCw
+  RefreshCw,
+  Printer,
+  ArrowRight,
+  ArrowLeft
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -190,6 +193,7 @@ export default function RoomBookingPage() {
   const [checkoutBooking, setCheckoutBooking] = useState<any | null>(null);
   const [checkoutPaymentMethod, setCheckoutPaymentMethod] = useState('CASH');
   const [checkoutNotes, setCheckoutNotes] = useState('');
+  const [checkoutStep, setCheckoutStep] = useState<1 | 2>(1);
 
   // Change Room State
   const [changeRoomDialogOpen, setChangeRoomDialogOpen] = useState(false);
@@ -512,7 +516,19 @@ export default function RoomBookingPage() {
     setCheckoutBooking(booking);
     setCheckoutPaymentMethod('CASH');
     setCheckoutNotes('');
+    setCheckoutStep(1);
     setCheckoutConfirmOpen(true);
+  };
+
+  const handlePrintBillInCheckout = () => {
+    if (!checkoutBooking) return;
+    const bookingToPrint = {
+      ...checkoutBooking,
+      status: 'COMPLETED',
+      foodOrders: checkoutBooking.foodOrders || []
+    };
+    generateRoomBookingReceipt(bookingToPrint, bookingPrefix, corporateBookingPrefix);
+    toast.success('Bill sent to printer!');
   };
 
   const handleConfirmCheckout = async () => {
@@ -2449,185 +2465,250 @@ export default function RoomBookingPage() {
 
         {/* Checkout Confirmation & Generated Bill Dialog */}
         <Dialog open={checkoutConfirmOpen} onOpenChange={setCheckoutConfirmOpen}>
-          <DialogContent className="max-w-md">
+          <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle className="text-xl font-bold flex items-center gap-2">
-                <Receipt className="h-5 w-5 text-indigo-600" />
-                Checkout Bill Confirmation
+              <DialogTitle className="text-xl font-bold flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  {checkoutStep === 1 ? (
+                    <Receipt className="h-5 w-5 text-indigo-600" />
+                  ) : (
+                    <CreditCard className="h-5 w-5 text-green-600" />
+                  )}
+                  {checkoutStep === 1 ? 'Checkout Bill Confirmation' : 'Payment Details'}
+                </div>
+                <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${checkoutStep === 1 ? 'text-indigo-700 bg-indigo-50 border border-indigo-100' : 'text-emerald-700 bg-emerald-50 border border-emerald-100'}`}>
+                  Step {checkoutStep} of 2
+                </span>
               </DialogTitle>
             </DialogHeader>
+
             {checkoutBooking && (
-              <div className="space-y-4 py-2">
-                <div className="border border-indigo-100 bg-indigo-50/50 rounded-lg p-3 space-y-2 text-sm">
-                  <div className="flex justify-between">
-                    <span className="font-semibold text-gray-750">Guest Name:</span>
-                    <span className="font-medium text-gray-900">{checkoutBooking.customerName}</span>
-                  </div>
-                  {checkoutBooking.bookingType === 'CORPORATE' && (
-                    <>
-                      <div className="flex justify-between border-t border-indigo-100/50 pt-1.5 mt-1.5">
-                        <span className="font-semibold text-gray-750">Company Name:</span>
-                        <span className="font-medium text-gray-900">{checkoutBooking.companyName || 'N/A'}</span>
+              <>
+                {checkoutStep === 1 ? (
+                  /* Step 1: Bill Breakdown & Print Bill (No Payment Selection) */
+                  <div className="space-y-4 py-2">
+                    <div className="border border-indigo-100 bg-indigo-50/50 rounded-lg p-3 space-y-2 text-sm">
+                      <div className="flex justify-between">
+                        <span className="font-semibold text-gray-750">Guest Name:</span>
+                        <span className="font-medium text-gray-900">{checkoutBooking.customerName}</span>
+                      </div>
+                      {checkoutBooking.bookingType === 'CORPORATE' && (
+                        <>
+                          <div className="flex justify-between border-t border-indigo-100/50 pt-1.5 mt-1.5">
+                            <span className="font-semibold text-gray-750">Company Name:</span>
+                            <span className="font-medium text-gray-900">{checkoutBooking.companyName || 'N/A'}</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="font-semibold text-gray-750">Company GSTIN:</span>
+                            <span className="font-medium text-indigo-800 font-semibold">{checkoutBooking.companyGST || 'N/A'}</span>
+                          </div>
+                          {checkoutBooking.companyNumber && (
+                            <div className="flex justify-between">
+                              <span className="font-semibold text-gray-750">Company Phone:</span>
+                              <span className="font-medium text-gray-900">{checkoutBooking.companyNumber}</span>
+                            </div>
+                          )}
+                        </>
+                      )}
+                      <div className="flex justify-between border-t border-indigo-100/50 pt-1.5">
+                        <span className="font-semibold text-gray-755">Room Number:</span>
+                        <span className="font-medium text-indigo-700 font-bold">Room {checkoutBooking.room?.roomNumber || 'N/A'}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="font-semibold text-gray-750">Company GSTIN:</span>
-                        <span className="font-medium text-indigo-800 font-semibold">{checkoutBooking.companyGST || 'N/A'}</span>
+                        <span className="font-semibold text-gray-755">Stay Duration:</span>
+                        <span className="font-medium text-gray-950">
+                          {new Date(checkoutBooking.checkInTime).toLocaleDateString()} - {new Date().toLocaleDateString()}
+                        </span>
                       </div>
-                      {checkoutBooking.companyNumber && (
-                        <div className="flex justify-between">
-                          <span className="font-semibold text-gray-750">Company Phone:</span>
-                          <span className="font-medium text-gray-900">{checkoutBooking.companyNumber}</span>
-                        </div>
-                      )}
-                    </>
-                  )}
-                  <div className="flex justify-between border-t border-indigo-100/50 pt-1.5">
-                    <span className="font-semibold text-gray-755">Room Number:</span>
-                    <span className="font-medium text-indigo-700 font-bold">Room {checkoutBooking.room?.roomNumber || 'N/A'}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="font-semibold text-gray-755">Stay Duration:</span>
-                    <span className="font-medium text-gray-950">
-                      {new Date(checkoutBooking.checkInTime).toLocaleDateString()} - {new Date().toLocaleDateString()}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <h4 className="font-semibold text-sm text-gray-800 border-b pb-1">Bill Breakdown</h4>
-
-                  <div className="space-y-1.5 text-sm">
-                    {/* Room charge */}
-                    <div className="flex justify-between text-gray-600">
-                      <span>Room Base Charge:</span>
-                      <span>{formatPrice(calculateInvoiceBill(checkoutBooking).roomBase)}</span>
                     </div>
 
-                    {/* Extra Bedding charge */}
-                    {checkoutBooking.hasExtraBedding && (
-                      <div className="flex justify-between text-gray-600">
-                        <span>Extra Bedding ({checkoutBooking.extraBeddingCount}x):</span>
-                        <span>{formatPrice(calculateInvoiceBill(checkoutBooking).extraBedding)}</span>
-                      </div>
-                    )}
+                    <div className="space-y-2">
+                      <h4 className="font-semibold text-sm text-gray-800 border-b pb-1">Bill Breakdown</h4>
 
-                    {/* Taxes */}
-                    {checkoutBooking.isGstApplicable && (
-                      <>
-                        {checkoutBooking.bookingType === 'CORPORATE' ? (
-                          <div className="bg-amber-50/50 border border-amber-150 rounded-lg p-2.5 space-y-1.5 my-2 text-xs text-amber-900">
-                            <div className="flex justify-between font-medium">
-                              <span>Room Stay Subtotal (Excl. GST):</span>
-                              <span>{formatPrice(calculateInvoiceBill(checkoutBooking).roomBase)}</span>
-                            </div>
-                            <div className="flex justify-between">
-                              <span>CGST (9%):</span>
-                              <span>{formatPrice(calculateInvoiceBill(checkoutBooking).gst / 2)}</span>
-                            </div>
-                            <div className="flex justify-between">
-                              <span>SGST (9%):</span>
-                              <span>{formatPrice(calculateInvoiceBill(checkoutBooking).gst / 2)}</span>
-                            </div>
-                            <div className="flex justify-between font-bold border-t border-amber-200/50 pt-1 mt-1">
-                              <span>Total GST (18%):</span>
-                              <span>{formatPrice(calculateInvoiceBill(checkoutBooking).gst)}</span>
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="flex justify-between text-amber-700 font-medium">
-                            <span>GST (18% included):</span>
-                            <span>{formatPrice(calculateInvoiceBill(checkoutBooking).gst)}</span>
+                      <div className="space-y-1.5 text-sm">
+                        {/* Room charge */}
+                        <div className="flex justify-between text-gray-600">
+                          <span>Room Base Charge:</span>
+                          <span>{formatPrice(calculateInvoiceBill(checkoutBooking).roomBase)}</span>
+                        </div>
+
+                        {/* Extra Bedding charge */}
+                        {checkoutBooking.hasExtraBedding && (
+                          <div className="flex justify-between text-gray-600">
+                            <span>Extra Bedding ({checkoutBooking.extraBeddingCount}x):</span>
+                            <span>{formatPrice(calculateInvoiceBill(checkoutBooking).extraBedding)}</span>
                           </div>
                         )}
-                      </>
-                    )}
 
-                    {/* Food orders list if any */}
-                    {checkoutBooking.foodOrders && checkoutBooking.foodOrders.length > 0 && (
-                      <div className="space-y-1 border-t border-dashed pt-1.5 mt-1.5">
-                        <span className="text-xs font-semibold text-gray-500 block font-bold">Food & Beverages:</span>
-                        {checkoutBooking.foodOrders.map((order: any) => (
-                          <div key={order.id} className="text-xs text-gray-650 pl-2">
-                            <div className="flex justify-between font-medium">
-                              <span>Order #{order.id} {order.billNumber ? `(${order.billNumber})` : ''}:</span>
-                              <span>{formatPrice(order.total)}</span>
-                            </div>
-                            <div className="pl-2 text-[11px] text-gray-500">
-                              {order.orderItems.map((item: any) => (
-                                <div key={item.id} className="flex justify-between">
-                                  <span>{item.quantity}x {item.item?.name}</span>
-                                  <span>{formatPrice(Number(item.price) * item.quantity)}</span>
+                        {/* Taxes */}
+                        {checkoutBooking.isGstApplicable && (
+                          <>
+                            {checkoutBooking.bookingType === 'CORPORATE' ? (
+                              <div className="bg-amber-50/50 border border-amber-150 rounded-lg p-2.5 space-y-1.5 my-2 text-xs text-amber-900">
+                                <div className="flex justify-between font-medium">
+                                  <span>Room Stay Subtotal (Excl. GST):</span>
+                                  <span>{formatPrice(calculateInvoiceBill(checkoutBooking).roomBase)}</span>
                                 </div>
-                              ))}
+                                <div className="flex justify-between">
+                                  <span>CGST (9%):</span>
+                                  <span>{formatPrice(calculateInvoiceBill(checkoutBooking).gst / 2)}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span>SGST (9%):</span>
+                                  <span>{formatPrice(calculateInvoiceBill(checkoutBooking).gst / 2)}</span>
+                                </div>
+                                <div className="flex justify-between font-bold border-t border-amber-200/50 pt-1 mt-1">
+                                  <span>Total GST (18%):</span>
+                                  <span>{formatPrice(calculateInvoiceBill(checkoutBooking).gst)}</span>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="flex justify-between text-amber-700 font-medium">
+                                <span>GST (18% included):</span>
+                                <span>{formatPrice(calculateInvoiceBill(checkoutBooking).gst)}</span>
+                              </div>
+                            )}
+                          </>
+                        )}
+
+                        {/* Food orders list if any */}
+                        {checkoutBooking.foodOrders && checkoutBooking.foodOrders.length > 0 && (
+                          <div className="space-y-1 border-t border-dashed pt-1.5 mt-1.5">
+                            <span className="text-xs font-semibold text-gray-500 block font-bold">Food & Beverages:</span>
+                            {checkoutBooking.foodOrders.map((order: any) => (
+                              <div key={order.id} className="text-xs text-gray-650 pl-2">
+                                <div className="flex justify-between font-medium">
+                                  <span>Order #{order.id} {order.billNumber ? `(${order.billNumber})` : ''}:</span>
+                                  <span>{formatPrice(order.total)}</span>
+                                </div>
+                                <div className="pl-2 text-[11px] text-gray-500">
+                                  {order.orderItems.map((item: any) => (
+                                    <div key={item.id} className="flex justify-between">
+                                      <span>{item.quantity}x {item.item?.name}</span>
+                                      <span>{formatPrice(Number(item.price) * item.quantity)}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            ))}
+                            <div className="flex justify-between text-indigo-700 font-medium text-xs pt-1 border-t border-indigo-50 border-dotted pl-2">
+                              <span>Food Subtotal:</span>
+                              <span>{formatPrice(calculateInvoiceBill(checkoutBooking).foodOrdersTotal)}</span>
                             </div>
                           </div>
-                        ))}
-                        <div className="flex justify-between text-indigo-700 font-medium text-xs pt-1 border-t border-indigo-50 border-dotted pl-2">
-                          <span>Food Subtotal:</span>
-                          <span>{formatPrice(calculateInvoiceBill(checkoutBooking).foodOrdersTotal)}</span>
+                        )}
+
+                        {/* Total Bill */}
+                        <div className="flex justify-between font-bold text-gray-800 border-t pt-1.5 text-base">
+                          <span>Total Invoice Amount:</span>
+                          <span>{formatPrice(calculateInvoiceBill(checkoutBooking).totalInvoice)}</span>
+                        </div>
+
+                        {/* Advance Deducted */}
+                        {checkoutBooking.advanceAmount > 0 && (
+                          <div className="flex justify-between text-green-700 font-semibold bg-green-50 px-2 py-1 rounded">
+                            <span>Advance Paid ({checkoutBooking.paymentMethod}):</span>
+                            <span>-{formatPrice(Number(checkoutBooking.advanceAmount))}</span>
+                          </div>
+                        )}
+
+                        {/* Net Outstanding Balance */}
+                        <div className="flex justify-between font-extrabold text-indigo-900 border-t-2 border-double pt-1.5 text-lg">
+                          <span>Net Outstanding:</span>
+                          <span>{formatPrice(calculateInvoiceBill(checkoutBooking).netOutstanding)}</span>
                         </div>
                       </div>
-                    )}
-
-                    {/* Total Bill */}
-                    <div className="flex justify-between font-bold text-gray-800 border-t pt-1.5 text-base">
-                      <span>Total Invoice Amount:</span>
-                      <span>{formatPrice(calculateInvoiceBill(checkoutBooking).totalInvoice)}</span>
                     </div>
-
-                    {/* Advance Deducted */}
-                    {checkoutBooking.advanceAmount > 0 && (
-                      <div className="flex justify-between text-green-700 font-semibold bg-green-50 px-2 py-1 rounded">
-                        <span>Advance Paid ({checkoutBooking.paymentMethod}):</span>
-                        <span>-{formatPrice(Number(checkoutBooking.advanceAmount))}</span>
+                  </div>
+                ) : (
+                  /* Step 2: Payment Details & Complete Checkout */
+                  <div className="space-y-4 py-2">
+                    <div className="bg-indigo-50/70 border border-indigo-100 p-4 rounded-xl space-y-2">
+                      <div className="flex justify-between items-center text-sm">
+                        <span className="text-gray-600 font-medium">Guest & Room:</span>
+                        <span className="font-bold text-indigo-950">{checkoutBooking.customerName} • Room {checkoutBooking.room?.roomNumber}</span>
                       </div>
-                    )}
+                      <div className="flex justify-between items-center border-t border-indigo-100 pt-2 text-base">
+                        <span className="font-semibold text-gray-700">Net Outstanding to Pay:</span>
+                        <span className="text-xl font-extrabold text-indigo-900">{formatPrice(calculateInvoiceBill(checkoutBooking).netOutstanding)}</span>
+                      </div>
+                    </div>
 
-                    {/* Net Outstanding Balance */}
-                    <div className="flex justify-between font-extrabold text-indigo-900 border-t-2 border-double pt-1.5 text-lg">
-                      <span>Net Outstanding:</span>
-                      <span>{formatPrice(calculateInvoiceBill(checkoutBooking).netOutstanding)}</span>
+                    <div className="space-y-3">
+                      <div className="space-y-2">
+                        <Label className="text-sm font-semibold">Select Checkout Payment Method</Label>
+                        <div className="flex gap-2">
+                          {['CASH', 'CARD', 'UPI'].map((method) => (
+                            <Button
+                              key={method}
+                              type="button"
+                              variant={checkoutPaymentMethod === method ? 'default' : 'outline'}
+                              className="flex-1 font-semibold"
+                              onClick={() => setCheckoutPaymentMethod(method)}
+                            >
+                              {method}
+                            </Button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label className="text-sm font-semibold">Checkout Notes (Optional)</Label>
+                        <Input
+                          placeholder="e.g. guest checked out without issues..."
+                          value={checkoutNotes}
+                          onChange={(e) => setCheckoutNotes(e.target.value)}
+                        />
+                      </div>
                     </div>
                   </div>
-                </div>
-
-                {/* Final Checkout Payment Configuration */}
-                <div className="space-y-3 border-t pt-3">
-                  <div className="space-y-2">
-                    <Label className="text-sm font-semibold">Select Checkout Payment Method</Label>
-                    <div className="flex gap-2">
-                      {['CASH', 'CARD', 'UPI'].map((method) => (
-                        <Button
-                          key={method}
-                          type="button"
-                          variant={checkoutPaymentMethod === method ? 'default' : 'outline'}
-                          className="flex-1"
-                          onClick={() => setCheckoutPaymentMethod(method)}
-                        >
-                          {method}
-                        </Button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label className="text-sm font-semibold">Checkout Notes (Optional)</Label>
-                    <Input
-                      placeholder="e.g. guest checked out without issues..."
-                      value={checkoutNotes}
-                      onChange={(e) => setCheckoutNotes(e.target.value)}
-                    />
-                  </div>
-                </div>
-              </div>
+                )}
+              </>
             )}
-            <DialogFooter className="mt-4">
-              <Button variant="outline" onClick={() => setCheckoutConfirmOpen(false)}>
-                Cancel
-              </Button>
-              <Button onClick={handleConfirmCheckout} className="bg-green-600 hover:bg-green-700 text-white">
-                Confirm & Checkout
-              </Button>
+
+            <DialogFooter className="mt-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+              {checkoutStep === 1 ? (
+                <>
+                  <Button variant="outline" onClick={() => setCheckoutConfirmOpen(false)}>
+                    Cancel
+                  </Button>
+                  <div className="flex items-center gap-2 w-full sm:w-auto">
+                    <Button
+                      variant="outline"
+                      className="border-indigo-600 text-indigo-600 hover:bg-indigo-50 flex items-center gap-1.5 flex-1 sm:flex-none"
+                      onClick={handlePrintBillInCheckout}
+                    >
+                      <Printer className="h-4 w-4" />
+                      Print Bill
+                    </Button>
+                    <Button
+                      onClick={() => setCheckoutStep(2)}
+                      className="bg-indigo-600 hover:bg-indigo-700 text-white flex items-center gap-1.5 flex-1 sm:flex-none font-medium"
+                    >
+                      Next: Payment
+                      <ArrowRight className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <Button
+                    variant="outline"
+                    onClick={() => setCheckoutStep(1)}
+                    className="flex items-center gap-1.5"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                    Back to Bill
+                  </Button>
+                  <Button
+                    onClick={handleConfirmCheckout}
+                    className="bg-green-600 hover:bg-green-700 text-white font-semibold flex items-center gap-1.5"
+                  >
+                    <CheckCircle className="h-4 w-4" />
+                    Confirm & Checkout
+                  </Button>
+                </>
+              )}
             </DialogFooter>
           </DialogContent>
         </Dialog>
