@@ -939,7 +939,6 @@ export default function RoomBookingPage() {
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList>
             <TabsTrigger value="rooms">Room status</TabsTrigger>
-            <TabsTrigger value="active-bookings">Active bookings</TabsTrigger>
             <TabsTrigger value="upcoming-bookings">Upcoming bookings</TabsTrigger>
             <TabsTrigger value="bills">Bills</TabsTrigger>
             <TabsTrigger value="food-ordering">Food ordering</TabsTrigger>
@@ -947,7 +946,7 @@ export default function RoomBookingPage() {
           </TabsList>
 
           {/* Search and Sort Filter Bar */}
-          {(activeTab === 'active-bookings' || activeTab === 'upcoming-bookings' || activeTab === 'bills') && (
+          {(activeTab === 'rooms' || activeTab === 'upcoming-bookings' || activeTab === 'bills') && (
             <div className="flex flex-col sm:flex-row gap-4 justify-between items-center bg-white p-4 rounded-lg border shadow-sm my-4">
               <div className="relative flex-1 w-full max-w-md">
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
@@ -979,218 +978,228 @@ export default function RoomBookingPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {rooms
                 .filter((room) => {
-                  if (room.status === 'AVAILABLE') {
-                    return isRoomChecklistCompleted(room);
+                  if (searchQuery.trim()) {
+                    const q = searchQuery.toLowerCase();
+                    const activeBooking = bookings.find(b => (b.room?.id === room.id || b.roomId === room.id) && isActiveToday(b));
+                    const reservedBooking = bookings.find(b => (b.room?.id === room.id || b.roomId === room.id) && (b.status === 'CONFIRMED' || b.status === 'RESERVED' || isUpcoming(b)));
+                    
+                    const matchesRoomNumber = room.roomNumber.toLowerCase().includes(q);
+                    const matchesRoomType = room.type?.name?.toLowerCase().includes(q);
+                    const matchesActiveGuest = activeBooking && (
+                      activeBooking.customerName.toLowerCase().includes(q) ||
+                      activeBooking.customerPhone.includes(q) ||
+                      (activeBooking.companyName && activeBooking.companyName.toLowerCase().includes(q)) ||
+                      formatBookingNumber(activeBooking.id, activeBooking.bookingType).toLowerCase().includes(q)
+                    );
+                    const matchesReservedGuest = reservedBooking && (
+                      reservedBooking.customerName.toLowerCase().includes(q) ||
+                      reservedBooking.customerPhone.includes(q)
+                    );
+
+                    return matchesRoomNumber || matchesRoomType || matchesActiveGuest || matchesReservedGuest;
                   }
                   return true;
                 })
-                .map((room) => (
-                <Card 
-                  key={room.id}
-                  className="cursor-pointer hover:shadow-md transition-all duration-250 border hover:border-indigo-200 active:scale-[0.98]"
-                  onClick={() => handleRoomCardClick(room)}
-                >
-                  <CardHeader>
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <CardTitle className="text-lg">
-                          Room {room.roomNumber}
-                        </CardTitle>
-                        <CardDescription>
-                          {room.type?.name || 'Unknown Type'}
-                        </CardDescription>
-                      </div>
-                      {room.status === 'AVAILABLE' ? (
-                        isRoomChecklistCompleted(room) ? (
-                          <Badge variant="default" className="bg-emerald-600 hover:bg-emerald-700">AVAILABLE</Badge>
+                .map((room) => {
+                  const activeBooking = bookings.find(b => (b.room?.id === room.id || b.roomId === room.id) && isActiveToday(b));
+                  const reservedBooking = bookings.find(b => (b.room?.id === room.id || b.roomId === room.id) && (b.status === 'CONFIRMED' || b.status === 'RESERVED' || isUpcoming(b)));
+
+                  return (
+                    <Card 
+                      key={room.id}
+                      className="hover:shadow-md transition-all duration-250 border hover:border-indigo-200"
+                    >
+                      <CardHeader className="pb-3">
+                        <div className="flex justify-between items-start">
+                          <div>
+                            <CardTitle className="text-lg font-bold text-gray-900">
+                              Room {room.roomNumber}
+                            </CardTitle>
+                            {activeBooking ? (
+                              <CardDescription className="text-xs">
+                                <span className="font-semibold text-indigo-650 block">
+                                  Booking #: {formatBookingNumber(activeBooking.id, activeBooking.bookingType)}
+                                </span>
+                                {room.type?.name || 'Standard Room'} • {activeBooking.bookingType}
+                              </CardDescription>
+                            ) : (
+                              <CardDescription className="text-xs">
+                                {room.type?.name || 'Standard Room'}
+                              </CardDescription>
+                            )}
+                          </div>
+                          {room.status === 'AVAILABLE' ? (
+                            isRoomChecklistCompleted(room) ? (
+                              <Badge variant="default" className="bg-emerald-600 hover:bg-emerald-700">AVAILABLE</Badge>
+                            ) : (
+                              <Badge className="bg-amber-100 text-amber-800 border border-amber-200 hover:bg-amber-100 font-semibold">
+                                DIRTY
+                              </Badge>
+                            )
+                          ) : room.status === 'RESERVED' || reservedBooking ? (
+                            <Badge className="bg-purple-100 text-purple-800 border border-purple-300 font-semibold flex items-center gap-1">
+                              <Calendar className="h-3 w-3 text-purple-600" />
+                              RESERVED
+                            </Badge>
+                          ) : room.status === 'OCCUPIED' || activeBooking ? (
+                            <Badge className="bg-rose-100 text-rose-800 border border-rose-200 font-semibold">
+                              OCCUPIED
+                            </Badge>
+                          ) : (
+                            <Badge variant="secondary">{room.status}</Badge>
+                          )}
+                        </div>
+                      </CardHeader>
+                      <CardContent className="space-y-3">
+                        {activeBooking ? (
+                          <div className="space-y-2 text-sm bg-gray-50/70 p-3 rounded-lg border border-gray-100">
+                            <div className="flex items-center gap-2">
+                              <User className="h-4 w-4 text-muted-foreground shrink-0" />
+                              <span className="font-medium text-gray-900 truncate">{activeBooking.customerName}</span>
+                            </div>
+                            <div className="flex items-center gap-2 text-gray-600">
+                              <Phone className="h-4 w-4 text-muted-foreground shrink-0" />
+                              <span>{activeBooking.customerPhone}</span>
+                            </div>
+                            <div className="flex items-center gap-2 text-gray-600">
+                              <Users className="h-4 w-4 text-muted-foreground shrink-0" />
+                              <span>{activeBooking.occupancy} people</span>
+                            </div>
+                            <div className="flex items-center gap-2 text-gray-600 text-xs">
+                              <Calendar className="h-4 w-4 text-muted-foreground shrink-0" />
+                              <span>Check-in: {formatDateTime(activeBooking.checkInTime)}</span>
+                            </div>
+                            <div className="flex items-center gap-2 pt-1 border-t border-gray-200/60 font-semibold text-indigo-900">
+                              <CreditCard className="h-4 w-4 text-indigo-600 shrink-0" />
+                              <span>Total: {formatPrice(activeBooking.totalAmount)}</span>
+                            </div>
+                          </div>
+                        ) : reservedBooking ? (
+                          <div className="p-3 bg-purple-50 rounded-lg border border-purple-100 text-xs text-purple-900 space-y-1">
+                            <div className="font-semibold flex items-center gap-1.5 text-purple-900">
+                              <Calendar className="h-4 w-4 text-purple-600" />
+                              Reserved for: {reservedBooking.customerName}
+                            </div>
+                            <div className="text-[11px] text-purple-750">
+                              Phone: {reservedBooking.customerPhone} • {reservedBooking.occupancy} guests
+                            </div>
+                            <div className="text-[11px] text-purple-750 font-medium">
+                              Expected Check-in: {formatDateTime(reservedBooking.checkInTime)}
+                            </div>
+                          </div>
                         ) : (
-                          <Badge className="bg-amber-100 text-amber-800 border border-amber-200 hover:bg-amber-100 font-semibold">
-                            DIRTY
-                          </Badge>
-                        )
-                      ) : room.status === 'RESERVED' ? (
-                        <Badge className="bg-purple-100 text-purple-800 border border-purple-300 font-semibold flex items-center gap-1">
-                          <Calendar className="h-3 w-3 text-purple-600" />
-                          RESERVED
-                        </Badge>
-                      ) : room.status === 'OCCUPIED' ? (
-                        <Badge className="bg-rose-100 text-rose-800 border border-rose-200 font-semibold">
-                          OCCUPIED
-                        </Badge>
-                      ) : (
-                        <Badge variant="secondary">{room.status}</Badge>
-                      )}
-                    </div>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    <div className="flex items-center gap-2">
-                      <BedDouble className="h-4 w-4 text-muted-foreground" />
-                      <span className="text-sm">{room.type?.name || 'Unknown Type'}</span>
-                    </div>
-
-                    {/* Reservation Details Banner if Room is Reserved */}
-                    {(() => {
-                      const reservedBooking = bookings.find(b => (b.room?.id === room.id || b.roomId === room.id) && (b.status === 'CONFIRMED' || b.status === 'RESERVED' || isUpcoming(b)));
-                      if (!reservedBooking) return null;
-                      return (
-                        <div className="mt-2 p-2 bg-purple-50 rounded-md border border-purple-100 text-xs text-purple-900 space-y-1">
-                          <div className="font-semibold flex items-center gap-1 text-purple-800">
-                            <Calendar className="h-3.5 w-3.5 text-purple-600" />
-                            Reserved: {reservedBooking.customerName}
+                          <div className="flex items-center gap-2 text-sm text-gray-600 py-1">
+                            <BedDouble className="h-4 w-4 text-muted-foreground" />
+                            <span>{room.type?.name || 'Standard Room'}</span>
                           </div>
-                          <div className="text-[11px] text-purple-700">
-                            Check-in: {formatDateTime(reservedBooking.checkInTime)}
-                          </div>
-                        </div>
-                      );
-                    })()}
+                        )}
 
-                    {/* Room Checklist Progress */}
-                    <div className="mt-3 pt-3 border-t border-dashed space-y-1">
-                      <div className="flex justify-between items-center text-xs text-muted-foreground">
-                        <span>Checklist Categories:</span>
-                        <span className="font-semibold text-gray-750 text-[11px]">
-                          {(() => {
-                            const categories = getChecklistCategories();
-                            const total = categories.length;
-                            const checkedCount = categories.filter(cat => getChecklistItemState(room, cat).checked).length;
-                            const doubleCheckedCount = categories.filter(cat => getChecklistItemState(room, cat).doubleChecked).length;
-                            return `${checkedCount}/${total} checked (${doubleCheckedCount} verified)`;
-                          })()}
-                        </span>
-                      </div>
-                      <div className="w-full bg-gray-200 rounded-full h-1.5 overflow-hidden">
-                        <div 
-                          className="bg-indigo-600 h-1.5 rounded-full transition-all duration-300"
-                          style={{
-                            width: `${
-                              getChecklistCategories().length > 0 
-                                ? (getChecklistCategories().filter(cat => getChecklistItemState(room, cat).checked).length / getChecklistCategories().length) * 100 
-                                : 0
-                            }%`
-                          }}
-                        />
-                      </div>
-                    </div>
-
-                    {/* Order Food quick button for occupied rooms */}
-                    {room.status === 'OCCUPIED' && isAuthenticated && (
-                      <div className="mt-3 pt-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="w-full border-indigo-200 text-indigo-700 hover:bg-indigo-50 flex items-center justify-center gap-1.5 h-8 text-xs font-medium"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedRoomForOrder(room);
-                            setOrderMenuOpen(true);
-                          }}
-                        >
-                          <Coffee className="h-3.5 w-3.5 text-indigo-600" />
-                          Order Food
-                        </Button>
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </TabsContent>
-
-          <TabsContent value="active-bookings" className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {getFilteredAndSortedBookings(bookings.filter(isActiveToday)).length === 0 ? (
-                <div className="col-span-full text-center py-12 text-muted-foreground bg-gray-50 rounded-lg border border-dashed">
-                  No active bookings found matching search criteria.
-                </div>
-              ) : (
-                getFilteredAndSortedBookings(bookings.filter(isActiveToday)).map((booking) => (
-                  <Card key={booking.id}>
-                    <CardHeader>
-                      <div className="flex justify-between items-start">
-                        <div>
-                          <CardTitle className="text-lg">
-                            Room {booking.room.roomNumber}
-                          </CardTitle>
-                          <CardDescription>
-                            <span className="font-semibold text-indigo-600 block mb-0.5">
-                              Booking #: {formatBookingNumber(booking.id, booking.bookingType)}
+                        {/* Checklist progress */}
+                        <div className="mt-3 pt-2.5 border-t border-dashed space-y-1">
+                          <div className="flex justify-between items-center text-xs text-muted-foreground">
+                            <span>Checklist Categories:</span>
+                            <span className="font-semibold text-gray-750 text-[11px]">
+                              {(() => {
+                                const categories = getChecklistCategories();
+                                const total = categories.length;
+                                const checkedCount = categories.filter(cat => getChecklistItemState(room, cat).checked).length;
+                                const doubleCheckedCount = categories.filter(cat => getChecklistItemState(room, cat).doubleChecked).length;
+                                return `${checkedCount}/${total} checked (${doubleCheckedCount} verified)`;
+                              })()}
                             </span>
-                            {booking.room.type?.name || 'Unknown Type'} • {booking.bookingType}
-                          </CardDescription>
+                          </div>
+                          <div className="w-full bg-gray-200 rounded-full h-1.5 overflow-hidden">
+                            <div 
+                              className="bg-indigo-600 h-1.5 rounded-full transition-all duration-300"
+                              style={{
+                                width: `${
+                                  getChecklistCategories().length > 0 
+                                    ? (getChecklistCategories().filter(cat => getChecklistItemState(room, cat).checked).length / getChecklistCategories().length) * 100 
+                                    : 0
+                                }%`
+                              }}
+                            />
+                          </div>
                         </div>
-                        <Badge variant="default">
-                          {booking.status}
-                        </Badge>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="space-y-3">
-                      <div className="space-y-2">
-                        <div className="flex items-center gap-2">
-                          <User className="h-4 w-4 text-muted-foreground" />
-                          <span className="text-sm">{booking.customerName}</span>
+                      </CardContent>
+                      <CardContent className="pt-0">
+                        <div className="flex flex-wrap gap-2">
+                          {activeBooking ? (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openViewBooking(activeBooking);
+                                }}
+                                className="flex-1 min-w-[70px]"
+                              >
+                                <Eye className="h-3.5 w-3.5 mr-1" />
+                                View
+                              </Button>
+                              {isAuthenticated && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openCheckoutConfirm(activeBooking);
+                                  }}
+                                  className="flex-1 min-w-[80px]"
+                                >
+                                  <CheckCircle className="h-3.5 w-3.5 mr-1" />
+                                  Checkout
+                                </Button>
+                              )}
+                              {isAuthenticated && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="flex-1 min-w-[90px] border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedRoomForOrder(room);
+                                    setOrderMenuOpen(true);
+                                  }}
+                                >
+                                  <Coffee className="h-3.5 w-3.5 mr-1 text-indigo-600" />
+                                  Order Food
+                                </Button>
+                              )}
+                            </>
+                          ) : reservedBooking ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openViewBooking(reservedBooking);
+                              }}
+                              className="w-full"
+                            >
+                              <Eye className="h-3.5 w-3.5 mr-1" />
+                              View Reservation Details
+                            </Button>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleRoomCardClick(room);
+                              }}
+                              className="w-full border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                            >
+                              <Plus className="h-3.5 w-3.5 mr-1" />
+                              Book / Check-in Room
+                            </Button>
+                          )}
                         </div>
-                        <div className="flex items-center gap-2">
-                          <Phone className="h-4 w-4 text-muted-foreground" />
-                          <span className="text-sm">{booking.customerPhone}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Users className="h-4 w-4 text-muted-foreground" />
-                          <span className="text-sm">{booking.occupancy} people</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Calendar className="h-4 w-4 text-muted-foreground" />
-                          <span className="text-sm">
-                            Check-in: {formatDateTime(booking.checkInTime)}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <CreditCard className="h-4 w-4 text-muted-foreground" />
-                          <span className="text-sm font-medium">
-                            {formatPrice(booking.totalAmount)}
-                          </span>
-                        </div>
-                      </div>
-                    </CardContent>
-                    <CardContent className="pt-0">
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => openViewBooking(booking)}
-                        >
-                          <Eye className="h-4 w-4 mr-1" />
-                          View
-                        </Button>
-                        {isAuthenticated && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => openCheckoutConfirm(booking)}
-                          >
-                            <CheckCircle className="h-4 w-4 mr-1" />
-                            Checkout
-                          </Button>
-                        )}
-                        {isAuthenticated && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="border-indigo-200 text-indigo-700 hover:bg-indigo-50"
-                            onClick={() => {
-                              setSelectedRoomForOrder(booking.room);
-                              setOrderMenuOpen(true);
-                            }}
-                          >
-                            <Coffee className="h-4 w-4 mr-1" />
-                            Order Food
-                          </Button>
-                        )}
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))
-              )}
+                      </CardContent>
+                    </Card>
+                  );
+                })}
             </div>
           </TabsContent>
 
