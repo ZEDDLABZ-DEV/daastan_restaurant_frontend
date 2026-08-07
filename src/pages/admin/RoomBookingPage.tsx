@@ -48,6 +48,8 @@ interface RoomType {
   id: number;
   name: string;
   description?: string;
+  basePrice?: number;
+  maxOccupancy?: number;
 }
 
 interface Room {
@@ -1002,11 +1004,12 @@ export default function RoomBookingPage() {
                 .map((room) => {
                   const activeBooking = bookings.find(b => (b.room?.id === room.id || b.roomId === room.id) && isActiveToday(b));
                   const reservedBooking = bookings.find(b => (b.room?.id === room.id || b.roomId === room.id) && (b.status === 'CONFIRMED' || b.status === 'RESERVED' || isUpcoming(b)));
+                  const roomPrice = room.type?.id ? getSelectedRoomPricing(room.type.id.toString()) : room.type?.basePrice;
 
                   return (
                     <Card 
                       key={room.id}
-                      className="hover:shadow-md transition-all duration-250 border hover:border-indigo-200"
+                      className="hover:shadow-md transition-all duration-250 border hover:border-indigo-200 flex flex-col justify-between"
                     >
                       <CardHeader className="pb-3">
                         <div className="flex justify-between items-start">
@@ -1049,7 +1052,7 @@ export default function RoomBookingPage() {
                           )}
                         </div>
                       </CardHeader>
-                      <CardContent className="space-y-3">
+                      <CardContent className="space-y-3 flex-1 flex flex-col justify-between">
                         {activeBooking ? (
                           <div className="space-y-2 text-sm bg-gray-50/70 p-3 rounded-lg border border-gray-100">
                             <div className="flex items-center gap-2">
@@ -1114,10 +1117,51 @@ export default function RoomBookingPage() {
                               Expected Check-in: {formatDateTime(reservedBooking.checkInTime)}
                             </div>
                           </div>
+                        ) : isRoomChecklistCompleted(room) ? (
+                          <div className="space-y-2.5 bg-emerald-50/50 p-3.5 rounded-lg border border-emerald-100 text-xs">
+                            <div className="flex justify-between items-center">
+                              <span className="font-semibold text-emerald-950 flex items-center gap-1.5">
+                                <BedDouble className="h-4 w-4 text-emerald-700 shrink-0" />
+                                {room.type?.name || 'Standard Room'}
+                              </span>
+                              {!!roomPrice && roomPrice > 0 && (
+                                <span className="font-bold text-emerald-900 bg-white px-2 py-0.5 rounded border border-emerald-200 text-xs">
+                                  {formatPrice(roomPrice)}/night
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center justify-between text-gray-600 text-[11px] pt-1 border-t border-emerald-100">
+                              <span className="flex items-center gap-1">
+                                <Users className="h-3.5 w-3.5 text-gray-500" />
+                                Max: {room.type?.maxOccupancy || 2} Guests
+                              </span>
+                              <span className="text-emerald-700 font-medium bg-emerald-100/70 px-1.5 py-0.5 rounded text-[10px]">
+                                Ready for Guest
+                              </span>
+                            </div>
+                          </div>
                         ) : (
-                          <div className="flex items-center gap-2 text-sm text-gray-600 py-1">
-                            <BedDouble className="h-4 w-4 text-muted-foreground" />
-                            <span>{room.type?.name || 'Standard Room'}</span>
+                          <div className="space-y-2.5 bg-amber-50/50 p-3.5 rounded-lg border border-amber-200/80 text-xs">
+                            <div className="flex justify-between items-center">
+                              <span className="font-semibold text-amber-950 flex items-center gap-1.5">
+                                <BedDouble className="h-4 w-4 text-amber-700 shrink-0" />
+                                {room.type?.name || 'Standard Room'}
+                              </span>
+                              {!!roomPrice && roomPrice > 0 && (
+                                <span className="font-bold text-amber-900 bg-white px-2 py-0.5 rounded border border-amber-200 text-xs">
+                                  {formatPrice(roomPrice)}/night
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center justify-between text-amber-900 text-[11px] pt-1 border-t border-amber-200/60">
+                              <span className="flex items-center gap-1">
+                                <Users className="h-3.5 w-3.5 text-amber-700" />
+                                Max: {room.type?.maxOccupancy || 2} Guests
+                              </span>
+                              <span className="text-amber-800 font-semibold bg-amber-100 px-1.5 py-0.5 rounded text-[10px]">
+                                Housekeeping Pending
+                              </span>
+                            </div>
                           </div>
                         )}
 
