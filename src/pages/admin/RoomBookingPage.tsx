@@ -9,6 +9,7 @@ import {
   Check,
   CheckCircle,
   CheckSquare,
+  ChevronDown,
   Coffee,
   CreditCard,
   Eye,
@@ -49,6 +50,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import {
@@ -361,6 +368,78 @@ export default function RoomBookingPage() {
     threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
     threeDaysAgo.setHours(0, 0, 0, 0);
     return bookingDate >= threeDaysAgo;
+  };
+
+  const PrintBillDropdownButton = ({
+    booking,
+    variant = "outline",
+    className = "border-indigo-600 text-indigo-700 hover:bg-indigo-50 flex items-center justify-center gap-1.5 h-8 text-xs font-medium",
+    size = "sm"
+  }: {
+    booking: any;
+    variant?: "outline" | "default" | "secondary" | "ghost";
+    className?: string;
+    size?: "default" | "sm" | "lg" | "icon";
+  }) => {
+    const handlePrint = (type: 'COMBINED' | 'ROOM_ONLY' | 'FOOD_ONLY') => {
+      if (!booking) return;
+      const bookingToPrint = {
+        ...booking,
+        status: "COMPLETED",
+        foodOrders: booking.foodOrders || [],
+      };
+      generateRoomBookingReceipt(
+        bookingToPrint,
+        bookingPrefix,
+        corporateBookingPrefix,
+        type
+      );
+      toast.success(`${type === 'COMBINED' ? 'Combined' : type === 'ROOM_ONLY' ? 'Room Stay' : 'Food & Beverage'} bill sent to printer!`);
+    };
+
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant={variant} size={size} className={className}>
+            <Printer className="h-3.5 w-3.5" />
+            Print Bill
+            <ChevronDown className="h-3 w-3 opacity-60 ml-0.5" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56">
+          <DropdownMenuItem
+            onClick={() => handlePrint('COMBINED')}
+            className="cursor-pointer text-xs font-medium flex items-center gap-2 py-2"
+          >
+            <Receipt className="h-4 w-4 text-indigo-600 shrink-0" />
+            <div className="flex flex-col">
+              <span>Combined Bill</span>
+              <span className="text-[10px] text-gray-500 font-normal">Room Stay + Food & Beverages</span>
+            </div>
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={() => handlePrint('ROOM_ONLY')}
+            className="cursor-pointer text-xs font-medium flex items-center gap-2 py-2"
+          >
+            <BedDouble className="h-4 w-4 text-emerald-600 shrink-0" />
+            <div className="flex flex-col">
+              <span>Room Bill Only</span>
+              <span className="text-[10px] text-gray-500 font-normal">Room Stay & Extra Bedding</span>
+            </div>
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={() => handlePrint('FOOD_ONLY')}
+            className="cursor-pointer text-xs font-medium flex items-center gap-2 py-2"
+          >
+            <Coffee className="h-4 w-4 text-amber-600 shrink-0" />
+            <div className="flex flex-col">
+              <span>Food Bill Only</span>
+              <span className="text-[10px] text-gray-500 font-normal">Food & Beverage Orders</span>
+            </div>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
   };
 
   const calculateInvoiceBill = (booking: any) => {
@@ -1844,26 +1923,7 @@ export default function RoomBookingPage() {
                       </CardContent>
                       <CardContent className="pt-0">
                         <div className="flex gap-2">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="flex-1 border-indigo-600 text-indigo-700 hover:bg-indigo-50 flex items-center justify-center gap-1.5 h-8 text-xs font-medium"
-                            onClick={() => {
-                              const bookingToPrint = {
-                                ...booking,
-                                status: "COMPLETED",
-                                foodOrders: booking.foodOrders || [],
-                              };
-                              generateRoomBookingReceipt(
-                                bookingToPrint,
-                                bookingPrefix,
-                                corporateBookingPrefix,
-                              );
-                            }}
-                          >
-                            <Printer className="h-3.5 w-3.5" />
-                            Print Bill
-                          </Button>
+                          <PrintBillDropdownButton booking={booking} />
                           <Button
                             size="sm"
                             variant="outline"
@@ -3797,14 +3857,11 @@ export default function RoomBookingPage() {
                     Cancel
                   </Button>
                   <div className="flex items-center gap-2 w-full sm:w-auto">
-                    <Button
-                      variant="outline"
-                      className="border-indigo-600 text-indigo-600 hover:bg-indigo-50 flex items-center gap-1.5 flex-1 sm:flex-none"
-                      onClick={handlePrintBillInCheckout}
-                    >
-                      <Printer className="h-4 w-4" />
-                      Print Bill
-                    </Button>
+                    <PrintBillDropdownButton
+                      booking={checkoutBooking}
+                      size="default"
+                      className="border-indigo-600 text-indigo-600 hover:bg-indigo-50 flex items-center gap-1.5 flex-1 sm:flex-none h-9 text-sm font-medium"
+                    />
                     <Button
                       onClick={() => setCheckoutStep(2)}
                       className="bg-indigo-600 hover:bg-indigo-700 text-white flex items-center gap-1.5 flex-1 sm:flex-none font-medium"

@@ -648,7 +648,8 @@ export function ReceiptGenerator({
 export const generateRoomBookingReceipt = (
   booking: any,
   bookingPrefix = "DN-",
-  corporateBookingPrefix = "CORP-"
+  corporateBookingPrefix = "CORP-",
+  billType: 'COMBINED' | 'ROOM_ONLY' | 'FOOD_ONLY' = 'COMBINED'
 ) => {
   const printWindow = window.open("", "_blank", "width=800,height=900");
   if (!printWindow) return;
@@ -664,6 +665,7 @@ export const generateRoomBookingReceipt = (
     const checkInDateStr = new Date(booking.checkInTime).toLocaleString('en-IN');
     const checkIn = new Date(booking.checkInTime);
     const checkOut = new Date(booking.checkOutTime || (Date.now() + 24 * 60 * 60 * 1000));
+    const checkOutDateStr = checkOut.toLocaleString('en-IN');
     const diffTime = Math.abs(checkOut.getTime() - checkIn.getTime());
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) || 1;
     
@@ -863,35 +865,103 @@ export const generateRoomBookingReceipt = (
                   NO. OF PERSONS: <span class="underline-field" style="width: calc(100% - 140px);">${booking.occupancy || ''}</span>
                 </td>
               </tr>
-              <tr>
-                <td>
-                  NO. OF NIGHTS: <span class="underline-field" style="width: calc(100% - 130px);">${diffDays}</span>
-                </td>
-                <td>
-                  BREAKFAST INCLUDED: <span class="underline-field" style="width: calc(100% - 170px);">${isBreakfastIncluded ? 'YES' : 'NO'}</span>
-                </td>
-              </tr>
-            </table>
-          </div>
+    <html>
+      <head>
+        <title>Check-in Card - ${bookingNumber}</title>
+        <style>
+          @page { size: A4; margin: 1.5cm; }
+          body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 20px; font-size: 13px; line-height: 1.5; color: #1e293b; }
+          .header { text-align: center; border-bottom: 2px solid #1e1b4b; padding-bottom: 15px; margin-bottom: 20px; }
+          .hotel-name { font-size: 22px; font-weight: 800; color: #1e1b4b; letter-spacing: 1px; }
+          .hotel-sub { font-size: 11px; color: #64748b; margin-top: 2px; }
+          .card-title { font-size: 16px; font-weight: 700; color: #4f46e5; text-transform: uppercase; margin-top: 10px; letter-spacing: 0.5px; }
+          .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px; }
+          .box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 12px; }
+          .box-title { font-weight: 700; font-size: 12px; color: #1e1b4b; text-transform: uppercase; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; margin-bottom: 8px; }
+          .row { display: flex; justify-content: space-between; margin-bottom: 6px; }
+          .row:last-child { margin-bottom: 0; }
+          .label { color: #64748b; font-weight: 500; }
+          .val { font-weight: 600; color: #0f172a; }
+          .terms { font-size: 10px; color: #64748b; border: 1px solid #e2e8f0; padding: 10px; border-radius: 6px; margin-top: 20px; background: #fff; }
+          .signatures { display: flex; justify-content: space-between; margin-top: 40px; padding-top: 10px; }
+          .sig-line { border-top: 1px dashed #64748b; width: 40%; text-align: center; font-size: 11px; font-weight: 600; color: #334155; padding-top: 5px; }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <div class="hotel-name">DASTAN HOTEL & RESTAURANT</div>
+          <div class="hotel-sub">NH-58, Delhi-Dehradun Highway, Meerut | Contact: +91 9876543210</div>
+          <div class="card-title">GUEST CHECK-IN REGISTRATION CARD</div>
+          <div style="font-size: 12px; font-weight: bold; margin-top: 4px;">Booking Reference: ${bookingNumber}</div>
+        </div>
 
-          <script>
-            window.onload = function() {
-              setTimeout(function() {
-                window.print();
-              }, 500);
-            }
-          </script>
-        </body>
-      </html>
+        <div class="grid-2">
+          <div class="box">
+            <div class="box-title">Guest Profile</div>
+            <div class="row"><span class="label">Guest Name:</span><span class="val">${booking.customerName}</span></div>
+            <div class="row"><span class="label">Contact Phone:</span><span class="val">${booking.customerPhone}</span></div>
+            <div class="row"><span class="label">Email Address:</span><span class="val">${booking.customerEmail || 'N/A'}</span></div>
+            <div class="row"><span class="label">ID Type & Number:</span><span class="val">${booking.idProofType ? `${booking.idProofType}: ${booking.idProofNumber}` : 'Verified'}</span></div>
+            <div class="row"><span class="label">Total Guests:</span><span class="val">${booking.occupancy} Adult(s)</span></div>
+          </div>
+          <div class="box">
+            <div class="box-title">Stay & Room Details</div>
+            <div class="row"><span class="label">Room Assigned:</span><span class="val" style="color: #4f46e5; font-weight: 700;">Room ${booking.room?.roomNumber || 'N/A'}</span></div>
+            <div class="row"><span class="label">Category:</span><span class="val">${booking.room?.type?.name || 'Standard'}</span></div>
+            <div class="row"><span class="label">Check-in Time:</span><span class="val">${checkInDateStr}</span></div>
+            <div class="row"><span class="label">Expected Check-out:</span><span class="val">${checkOutDateStr}</span></div>
+            <div class="row"><span class="label">Booking Type:</span><span class="val">${booking.bookingType}</span></div>
+          </div>
+        </div>
+
+        ${booking.bookingType === 'CORPORATE' ? `
+        <div class="box" style="margin-bottom: 15px; background: #eef2ff;">
+          <div class="box-title" style="color: #312e81;">Corporate Billing Information</div>
+          <div class="grid-2" style="margin-bottom: 0;">
+            <div>
+              <div class="row"><span class="label">Company Name:</span><span class="val">${booking.companyName || 'N/A'}</span></div>
+              <div class="row"><span class="label">GST Number:</span><span class="val">${booking.companyGST || 'N/A'}</span></div>
+            </div>
+            <div>
+              <div class="row"><span class="label">Company Phone:</span><span class="val">${booking.companyNumber || 'N/A'}</span></div>
+              <div class="row"><span class="label">Billing Mode:</span><span class="val">Corporate Direct</span></div>
+            </div>
+          </div>
+        </div>
+        ` : ''}
+
+        <div class="box" style="margin-bottom: 15px;">
+          <div class="box-title">Financial Summary at Check-in</div>
+          <div class="row"><span class="label">Room Rate per Night:</span><span class="val">₹${Number(booking.totalAmount || 0).toFixed(2)}</span></div>
+          ${booking.hasExtraBedding ? `<div class="row"><span class="label">Extra Bedding (${booking.extraBeddingCount}x):</span><span class="val">₹${(Number(booking.extraBeddingCount || 0) * 500).toFixed(2)}</span></div>` : ''}
+          <div class="row"><span class="label">Advance Deposit Received:</span><span class="val" style="color: #16a34a;">₹${Number(booking.advanceAmount || 0).toFixed(2)} (${booking.paymentMethod || 'CASH'})</span></div>
+        </div>
+
+        <div class="terms">
+          <strong>Hotel Rules & Policies:</strong><br/>
+          1. Standard check-out time is 12:00 PM. Extension subject to room availability.<br/>
+          2. Visitors are not allowed in guest rooms after 10:00 PM without prior registration.<br/>
+          3. Hazardous goods, illegal substances, and smoking inside non-smoking rooms are strictly prohibited.<br/>
+          4. Management is not responsible for loss of cash or valuables left unattended in the room.
+        </div>
+
+        <div class="signatures">
+          <div class="sig-line">Guest Signature</div>
+          <div class="sig-line">Front Desk Receptionist</div>
+        </div>
+
+        <script>
+          window.onload = function() { setTimeout(function() { window.print(); }, 500); };
+        </script>
+      </body>
+    </html>
     `);
     printWindow.document.close();
     return;
   }
 
-  // Otherwise, Print Checkout Invoice
   const checkInTime = new Date(booking.checkInTime).toLocaleString('en-IN');
   const checkOutTime = booking.checkOutTime ? new Date(booking.checkOutTime).toLocaleString('en-IN') : 'Not checked out';
-  
   const extraBeddingCost = 500;
   const extraBedding = booking.hasExtraBedding ? Number(booking.extraBeddingCount || 0) * extraBeddingCost : 0;
   const roomSubtotal = Number(booking.totalAmount || 0);
@@ -901,169 +971,44 @@ export const generateRoomBookingReceipt = (
   const foodOrdersTotal = booking.foodOrders
     ? booking.foodOrders.reduce((sum: number, order: any) => sum + Number(order.total), 0)
     : 0;
-  const totalInvoice = roomSubtotal + foodOrdersTotal;
-  const netOutstanding = Math.max(0, totalInvoice - Number(booking.advanceAmount || 0));
+
+  let invoiceTitle = 'Checkout Invoice (Combined)';
+  if (billType === 'ROOM_ONLY') invoiceTitle = 'Room Stay Invoice';
+  else if (billType === 'FOOD_ONLY') invoiceTitle = 'Food & Beverages Invoice';
+
+  const showRoomSection = billType === 'COMBINED' || billType === 'ROOM_ONLY';
+  const showFoodSection = billType === 'COMBINED' || billType === 'FOOD_ONLY';
+
+  const totalInvoice = (showRoomSection ? roomSubtotal : 0) + (showFoodSection ? foodOrdersTotal : 0);
+  const advanceDeduction = showRoomSection ? Number(booking.advanceAmount || 0) : 0;
+  const netOutstanding = Math.max(0, totalInvoice - advanceDeduction);
 
   printWindow.document.write(`
     <html>
       <head>
-        <title>Room Booking Invoice - ${bookingNumber}</title>
+        <title>${invoiceTitle} - ${bookingNumber}</title>
         <style>
-          @page {
-            size: A4;
-            margin: 1.5cm;
-          }
-          body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            margin: 0;
-            padding: 20px;
-            font-size: 14px;
-            line-height: 1.5;
-            color: #333;
-          }
-          .logo-container {
-            text-align: center;
-            margin-bottom: 15px;
-          }
-          .logo-container img {
-            max-height: 70px;
-          }
-          .header {
-            text-align: center;
-            border-bottom: 3px double #1e1b4b;
-            padding-bottom: 20px;
-            margin-bottom: 30px;
-          }
-          .hotel-details {
-            font-size: 12px;
-            color: #4b5563;
-            margin-bottom: 15px;
-          }
-          .receipt-title {
-            font-size: 20px;
-            font-weight: 700;
-            color: #4f46e5;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            margin-top: 10px;
-          }
-          .booking-id {
-            font-size: 15px;
-            font-weight: bold;
-            color: #1f2937;
-            margin-top: 5px;
-          }
-          .grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 20px;
-            margin-bottom: 25px;
-          }
-          .section {
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            padding: 15px;
-          }
-          .section-title {
-            font-weight: 700;
-            font-size: 14px;
-            color: #1e1b4b;
-            text-transform: uppercase;
-            border-bottom: 2px solid #e2e8f0;
-            padding-bottom: 6px;
-            margin-bottom: 12px;
-            letter-spacing: 0.5px;
-          }
-          .row {
-            display: flex;
-            justify-content: space-between;
-            margin-bottom: 8px;
-            font-size: 13px;
-          }
-          .row:last-child {
-            margin-bottom: 0;
-          }
-          .label {
-            color: #64748b;
-            font-weight: 500;
-          }
-          .value {
-            font-weight: 600;
-            color: #0f172a;
-          }
-          .corporate-info {
-            background-color: #eef2ff;
-            border: 1px solid #e0e7ff;
-            padding: 15px;
-            border-radius: 8px;
-            margin-bottom: 25px;
-          }
-          .corporate-info .section-title {
-            color: #312e81;
-            border-bottom-color: #c7d2fe;
-          }
-          .table-container {
-            margin-bottom: 25px;
-          }
-          table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 13px;
-          }
-          th {
-            background-color: #1e1b4b;
-            color: white;
-            text-align: left;
-            padding: 10px;
-            font-weight: 600;
-          }
-          td {
-            padding: 10px;
-            border-bottom: 1px solid #e2e8f0;
-          }
-          tr:nth-child(even) td {
-            background-color: #f8fafc;
-          }
-          .totals-section {
-            margin-top: 20px;
-            border-top: 2px solid #0f172a;
-            padding-top: 15px;
-            width: 50%;
-            margin-left: auto;
-          }
-          .total-row {
-            font-size: 15px;
-            font-weight: 750;
-            color: #0f172a;
-            padding: 6px 0;
-          }
-          .grand-total {
-            font-size: 18px;
-            font-weight: 850;
-            color: #4f46e5;
-            border-top: 2px double #4f46e5;
-            margin-top: 5px;
-            padding-top: 8px;
-          }
-          .footer {
-            text-align: center;
-            margin-top: 40px;
-            padding-top: 20px;
-            border-top: 1px solid #e2e8f0;
-            color: #64748b;
-            font-size: 12px;
-          }
-          .food-orders {
-            margin-top: 10px;
-          }
-          .food-order-header {
-            font-weight: bold;
-            color: #4f46e5;
-            margin-top: 8px;
-            border-bottom: 1px dashed #cbd5e1;
-            padding-bottom: 2px;
-          }
+          @page { size: A4; margin: 1.5cm; }
+          body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 20px; font-size: 14px; line-height: 1.5; color: #333; }
+          .logo-container { text-align: center; margin-bottom: 15px; }
+          .logo-container img { max-height: 70px; }
+          .header { text-align: center; border-bottom: 3px double #1e1b4b; padding-bottom: 20px; margin-bottom: 30px; }
+          .hotel-details { font-size: 12px; color: #4b5563; margin-bottom: 15px; }
+          .receipt-title { font-size: 20px; font-weight: 700; color: #4f46e5; text-transform: uppercase; letter-spacing: 1px; margin-top: 10px; }
+          .booking-id { font-size: 15px; font-weight: bold; color: #1f2937; margin-top: 5px; }
+          .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 25px; }
+          .section { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 15px; }
+          .section-title { font-weight: 700; font-size: 14px; color: #1e1b4b; text-transform: uppercase; border-bottom: 2px solid #e2e8f0; padding-bottom: 6px; margin-bottom: 12px; letter-spacing: 0.5px; }
+          .row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 13px; }
+          .label { color: #64748b; font-weight: 500; }
+          .value { font-weight: 600; color: #0f172a; }
+          table { width: 100%; border-collapse: collapse; font-size: 13px; }
+          th { background-color: #1e1b4b; color: white; text-align: left; padding: 10px; font-weight: 600; }
+          td { padding: 10px; border-bottom: 1px solid #e2e8f0; }
+          .totals-section { margin-top: 20px; border-top: 2px solid #0f172a; padding-top: 15px; width: 50%; margin-left: auto; }
+          .total-row { font-size: 15px; font-weight: 750; color: #0f172a; padding: 6px 0; }
+          .grand-total { font-size: 18px; font-weight: 850; color: #4f46e5; border-top: 2px double #4f46e5; margin-top: 5px; padding-top: 8px; }
+          .footer { text-align: center; margin-top: 40px; padding-top: 20px; border-top: 1px solid #e2e8f0; color: #64748b; font-size: 12px; }
         </style>
       </head>
       <body>
@@ -1071,11 +1016,10 @@ export const generateRoomBookingReceipt = (
           <img src="${logoUrl}" alt="Dastan Hotel Logo" />
         </div>
         <div class="header">
-          <div class="hotel-details">
-            NH-58, Delhi-Dehradun Highway, Meerut, Uttar Pradesh - 250001<br>
+          <div class="hotel-details">NH-58, Delhi-Dehradun Highway, Meerut, Uttar Pradesh - 250001<br>
             Phone: +91 9876543210 | Email: contact@dastan.com | GSTIN: 09AAACD1234F1Z0
           </div>
-          <div class="receipt-title">Checkout Invoice</div>
+          <div class="receipt-title">${invoiceTitle}</div>
           <div class="booking-id">Booking ID: ${bookingNumber}</div>
           <div style="font-size: 12px; color: #64748b; margin-top: 4px;">Date: ${new Date().toLocaleDateString('en-IN')}</div>
         </div>
@@ -1083,145 +1027,59 @@ export const generateRoomBookingReceipt = (
         <div class="grid">
           <div class="section">
             <div class="section-title">Guest Details</div>
-            <div class="row">
-              <span class="label">Name:</span>
-              <span class="value">${booking.customerName}</span>
-            </div>
-            <div class="row">
-              <span class="label">Phone:</span>
-              <span class="value">${booking.customerPhone}</span>
-            </div>
-            ${booking.customerEmail ? `
-            <div class="row">
-              <span class="label">Email:</span>
-              <span class="value">${booking.customerEmail}</span>
-            </div>
-            ` : ''}
-            <div class="row">
-              <span class="label">Occupancy:</span>
-              <span class="value">${booking.occupancy} Guests</span>
-            </div>
+            <div class="row"><span class="label">Name:</span><span class="value">${booking.customerName}</span></div>
+            <div class="row"><span class="label">Phone:</span><span class="value">${booking.customerPhone}</span></div>
           </div>
-
           <div class="section">
-            <div class="section-title">Stay details</div>
-            <div class="row">
-              <span class="label">Room Number:</span>
-              <span class="value" style="color:#4f46e5; font-size:15px;">Room ${booking.room?.roomNumber || 'N/A'}</span>
-            </div>
-            <div class="row">
-              <span class="label">Room Type:</span>
-              <span class="value">${booking.room?.type?.name || 'N/A'}</span>
-            </div>
-            <div class="row">
-              <span class="label">Check-in:</span>
-              <span class="value">${checkInTime}</span>
-            </div>
-            <div class="row">
-              <span class="label">Check-out:</span>
-              <span class="value">${checkOutTime}</span>
-            </div>
+            <div class="section-title">Stay Details</div>
+            <div class="row"><span class="label">Room Number:</span><span class="value">Room ${booking.room?.roomNumber || 'N/A'}</span></div>
+            <div class="row"><span class="label">Check-in:</span><span class="value">${checkInTime}</span></div>
+            <div class="row"><span class="label">Check-out:</span><span class="value">${checkOutTime}</span></div>
           </div>
         </div>
 
-        ${booking.bookingType === 'CORPORATE' ? `
-        <div class="corporate-info">
-          <div class="section-title">Corporate Information</div>
-          <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 0;">
-            <div>
-              <div class="row"><span class="label">Company Name:</span><span class="value">${booking.companyName || 'N/A'}</span></div>
-              <div class="row"><span class="label">Company GST:</span><span class="value">${booking.companyGST || 'N/A'}</span></div>
-            </div>
-            <div>
-              <div class="row"><span class="label">Contact Number:</span><span class="value">${booking.companyNumber || 'N/A'}</span></div>
-              <div class="row"><span class="label">Account Type:</span><span class="value">Corporate Billable</span></div>
-            </div>
-          </div>
-        </div>
-        ` : ''}
-
+        ${showRoomSection ? `
         <div class="table-container">
-          <div class="section-title">Charges Breakdown</div>
+          <div class="section-title">Room Charges Breakdown</div>
           <table>
-            <thead>
-              <tr>
-                <th>Description</th>
-                <th style="text-align: right;">Amount</th>
-              </tr>
-            </thead>
+            <thead><tr><th>Description</th><th style="text-align: right;">Amount</th></tr></thead>
             <tbody>
-              <tr>
-                <td>Room Rent / Stay Charges (Excl. GST)</td>
-                <td style="text-align: right;">₹${roomBaseExclGst.toFixed(2)}</td>
-              </tr>
-              ${booking.hasExtraBedding ? `
-              <tr>
-                <td>Extra Bedding Charge (${booking.extraBeddingCount}x)</td>
-                <td style="text-align: right;">₹${extraBedding.toFixed(2)}</td>
-              </tr>
-              ` : ''}
-              ${booking.isGstApplicable ? (
-                booking.bookingType === 'CORPORATE' ? `
-                <tr>
-                  <td>Central GST (CGST @ 9%)</td>
-                  <td style="text-align: right;">₹${(gst / 2).toFixed(2)}</td>
-                </tr>
-                <tr>
-                  <td>State GST (SGST @ 9%)</td>
-                  <td style="text-align: right;">₹${(gst / 2).toFixed(2)}</td>
-                </tr>
-                ` : `
-                <tr>
-                  <td>Goods & Services Tax (GST 18% inclusive)</td>
-                  <td style="text-align: right;">₹${gst.toFixed(2)}</td>
-                </tr>
-                `
-              ) : ''}
+              <tr><td>Room Rent / Stay Charges (Excl. GST)</td><td style="text-align: right;">₹${roomBaseExclGst.toFixed(2)}</td></tr>
+              ${booking.hasExtraBedding ? `<tr><td>Extra Bedding Charge (${booking.extraBeddingCount}x)</td><td style="text-align: right;">₹${extraBedding.toFixed(2)}</td></tr>` : ''}
+              ${booking.isGstApplicable ? `<tr><td>Goods & Services Tax (GST 18%)</td><td style="text-align: right;">₹${gst.toFixed(2)}</td></tr>` : ''}
             </tbody>
           </table>
-        </div>
+        </div>` : ''}
 
-        ${booking.foodOrders && booking.foodOrders.length > 0 ? `
-        <div class="table-container food-orders">
+        ${showFoodSection ? `
+        <div class="table-container food-orders" style="margin-top: 25px;">
           <div class="section-title">Food & Beverages Bills</div>
           <table>
-            <thead>
-              <tr>
-                <th>Order / Item Details</th>
-                <th style="text-align: center; width: 60px;">Qty</th>
-                <th style="text-align: right; width: 100px;">Price</th>
-                <th style="text-align: right; width: 120px;">Total</th>
-              </tr>
-            </thead>
+            <thead><tr><th>Order / Item Details</th><th style="text-align: center;">Qty</th><th style="text-align: right;">Price</th><th style="text-align: right;">Total</th></tr></thead>
             <tbody>
-              ${booking.foodOrders.map((order: any) => `
-                <tr style="background-color: #f1f5f9; font-weight: bold;">
-                  <td colspan="3" style="color: #4f46e5; font-size: 13px;">Order #${order.id} ${order.billNumber ? `(${order.billNumber})` : ''}</td>
-                  <td style="text-align: right; color: #4f46e5; font-size: 13px;">₹${Number(order.total).toFixed(2)}</td>
-                </tr>
+              ${booking.foodOrders && booking.foodOrders.length > 0 ? booking.foodOrders.map((order: any) => `
+                <tr style="background-color: #f1f5f9;"><td colspan="4" style="font-weight: bold; color: #4f46e5;">Order #${order.id} - ₹${Number(order.total).toFixed(2)}</td></tr>
                 ${order.orderItems.map((item: any) => `
                   <tr>
-                    <td style="padding-left: 20px; color: #475569; font-size: 12px;">${item.item?.name || 'Unknown Item'}</td>
-                    <td style="text-align: center; color: #475569; font-size: 12px;">${item.quantity}</td>
-                    <td style="text-align: right; color: #475569; font-size: 12px;">₹${Number(item.price).toFixed(2)}</td>
-                    <td style="text-align: right; color: #475569; font-size: 12px; font-weight: 600;">₹${(Number(item.price) * item.quantity).toFixed(2)}</td>
-                  </tr>
-                `).join('')}
-              `).join('')}
+                    <td style="padding-left: 20px;">${item.item?.name}</td>
+                    <td style="text-align: center;">${item.quantity}</td>
+                    <td style="text-align: right;">₹${Number(item.price).toFixed(2)}</td>
+                    <td style="text-align: right; font-weight: 600;">₹${(Number(item.price) * item.quantity).toFixed(2)}</td>
+                  </tr>`).join('')}
+              `).join('') : `<tr><td colspan="4" style="text-align: center; color: #64748b;">No food orders.</td></tr>`}
             </tbody>
           </table>
-        </div>
-        ` : ''}
+        </div>` : ''}
 
         <div class="totals-section">
           <div class="row total-row">
             <span class="label">Subtotal:</span>
             <span class="value">₹${totalInvoice.toFixed(2)}</span>
           </div>
-          ${Number(booking.advanceAmount) > 0 ? `
+          ${advanceDeduction > 0 ? `
           <div class="row total-row" style="color: #16a34a;">
             <span class="label" style="color: #16a34a;">Advance Paid (${booking.paymentMethod || 'CASH'}):</span>
-            <span class="value">-₹${Number(booking.advanceAmount).toFixed(2)}</span>
+            <span class="value">-₹${advanceDeduction.toFixed(2)}</span>
           </div>
           ` : ''}
           <div class="row total-row grand-total">
@@ -1229,13 +1087,6 @@ export const generateRoomBookingReceipt = (
             <span class="value">₹${netOutstanding.toFixed(2)}</span>
           </div>
         </div>
-
-        ${booking.notes ? `
-        <div class="section" style="margin-top: 30px;">
-          <div class="section-title">Special Instructions / Notes</div>
-          <div style="font-size: 12px; white-space: pre-wrap;">${booking.notes}</div>
-        </div>
-        ` : ''}
 
         <div class="footer">
           <div style="font-weight: bold; margin-bottom: 5px;">Thank you for staying at DASTAN HOTEL & RESTAURANT!</div>
