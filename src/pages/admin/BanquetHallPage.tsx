@@ -75,6 +75,7 @@ export default function BanquetHallPage() {
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(
     new Date(),
   );
+  const [activeMainTab, setActiveMainTab] = useState<string>("calendar");
   const [calendarMonth, setCalendarMonth] = useState<Date>(new Date());
   const [halls, setHalls] = useState<BanquetHall[]>([]);
   const [bookings, setBookings] = useState<BanquetBooking[]>([]);
@@ -1217,16 +1218,16 @@ export default function BanquetHallPage() {
             </p>
           </div>
           <div className="flex gap-2.5">
+            <Button
+              variant="outline"
+              onClick={() => setActiveMainTab("halls")}
+              className="border-primary/20 hover:bg-primary/5 hover:text-primary transition-all"
+            >
+              <Building2 className="mr-2 h-4.5 w-4.5 text-primary" />
+              Halls Configuration
+            </Button>
+
             <Dialog open={showHallDialog} onOpenChange={setShowHallDialog}>
-              <DialogTrigger asChild>
-                <Button
-                  variant="outline"
-                  className="border-primary/20 hover:bg-primary/5 hover:text-primary transition-all"
-                >
-                  <Building2 className="mr-2 h-4.5 w-4.5 text-primary" />
-                  Add Banquet Hall
-                </Button>
-              </DialogTrigger>
               <DialogContent className="sm:max-w-[500px] border-accent/25 shadow-2xl backdrop-blur-md">
                 <DialogHeader>
                   <DialogTitle className="text-2xl font-bold">
@@ -2084,7 +2085,7 @@ export default function BanquetHallPage() {
         </div>
 
         {/* Tabs */}
-        <Tabs defaultValue="calendar" className="w-full print:hidden">
+        <Tabs value={activeMainTab} onValueChange={setActiveMainTab} className="w-full print:hidden">
           <TabsList className="grid w-full grid-cols-5 p-1 bg-accent/15 rounded-xl border border-accent/10">
             <TabsTrigger
               value="calendar"
@@ -2898,8 +2899,25 @@ export default function BanquetHallPage() {
           {/* Halls Configuration */}
           <TabsContent
             value="halls"
-            className="mt-6 focus-visible:outline-none"
+            className="mt-6 focus-visible:outline-none space-y-4"
           >
+            <div className="flex justify-between items-center bg-accent/5 p-4 rounded-xl border border-accent/10">
+              <div>
+                <h3 className="text-lg font-bold text-foreground flex items-center gap-2">
+                  <Building2 className="h-5 w-5 text-primary" /> Banquet Halls List & Setup
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Configure venue capacities, flat rates, and active banquet halls.
+                </p>
+              </div>
+              <Button
+                onClick={() => setShowHallDialog(true)}
+                className="bg-primary hover:bg-primary/90 text-white font-bold flex items-center gap-2 shadow-md shadow-primary/20"
+              >
+                <Plus className="h-4.5 w-4.5" /> Add Banquet Hall
+              </Button>
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {halls.map((hall) => (
                 <Card
