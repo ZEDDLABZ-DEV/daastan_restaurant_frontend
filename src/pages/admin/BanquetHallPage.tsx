@@ -2086,7 +2086,7 @@ export default function BanquetHallPage() {
 
         {/* Tabs */}
         <Tabs value={activeMainTab} onValueChange={setActiveMainTab} className="w-full print:hidden">
-          <TabsList className="grid w-full grid-cols-5 p-1 bg-accent/15 rounded-xl border border-accent/10">
+          <TabsList className="grid w-full grid-cols-4 p-1 bg-accent/15 rounded-xl border border-accent/10">
             <TabsTrigger
               value="calendar"
               className="flex items-center gap-2 rounded-lg py-2.5 transition-all"
@@ -2124,13 +2124,6 @@ export default function BanquetHallPage() {
                   {pendingPayments.length}
                 </span>
               )}
-            </TabsTrigger>
-            <TabsTrigger
-              value="halls"
-              className="flex items-center gap-2 rounded-lg py-2.5 transition-all"
-            >
-              <Building2 className="h-4.5 w-4.5" />
-              Halls Configuration
             </TabsTrigger>
           </TabsList>
 
