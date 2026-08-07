@@ -8,6 +8,7 @@ import {
   Clock,
   CreditCard,
   DollarSign,
+  Download,
   FileText,
   Fingerprint,
   Loader2,
@@ -88,6 +89,8 @@ export default function BanquetHallPage() {
   const [showHallDialog, setShowHallDialog] = useState(false);
   const [showFingerprintDialog, setShowFingerprintDialog] = useState(false);
   const [showExpenseDialog, setShowExpenseDialog] = useState(false);
+  const [selectedBookingDetails, setSelectedBookingDetails] =
+    useState<BanquetBooking | null>(null);
 
   // Fingerprint validation states
   const [selectedBookingForFingerprint, setSelectedBookingForFingerprint] =
@@ -2081,6 +2084,234 @@ export default function BanquetHallPage() {
                 </form>
               </DialogContent>
             </Dialog>
+
+            {/* Booking Details Modal */}
+            <Dialog
+              open={!!selectedBookingDetails}
+              onOpenChange={(open) => !open && setSelectedBookingDetails(null)}
+            >
+              <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto border-accent/25 shadow-2xl backdrop-blur-md">
+                {selectedBookingDetails && (
+                  <>
+                    <DialogHeader>
+                      <div className="flex items-center justify-between pr-6">
+                        <div>
+                          <DialogTitle className="text-2xl font-bold text-foreground">
+                            {selectedBookingDetails.customerName}
+                          </DialogTitle>
+                          <DialogDescription className="text-sm font-semibold text-primary">
+                            {selectedBookingDetails.eventType} &bull;{" "}
+                            {selectedBookingDetails.hall?.name}
+                          </DialogDescription>
+                        </div>
+                        {getStatusBadge(selectedBookingDetails.status)}
+                      </div>
+                    </DialogHeader>
+
+                    <div className="space-y-5 py-2">
+                      {/* Guest & Event Info */}
+                      <div className="grid grid-cols-2 gap-4 bg-accent/5 p-4 rounded-xl border border-accent/10">
+                        <div>
+                          <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">
+                            Guest & Contact Info
+                          </h4>
+                          <p className="text-sm font-bold text-foreground">
+                            {selectedBookingDetails.customerName}
+                          </p>
+                          <p className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
+                            <Phone className="h-3.5 w-3.5" />{" "}
+                            {selectedBookingDetails.customerPhone || "N/A"}
+                          </p>
+                          <p className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
+                            <Mail className="h-3.5 w-3.5" />{" "}
+                            {selectedBookingDetails.customerEmail || "N/A"}
+                          </p>
+                        </div>
+
+                        <div>
+                          <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">
+                            Event Schedule & Venue
+                          </h4>
+                          <p className="text-sm font-bold text-foreground">
+                            {selectedBookingDetails.hall?.name}
+                          </p>
+                          <p className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
+                            <CalendarIcon className="h-3.5 w-3.5 text-primary" />
+                            {formatBookingRange(selectedBookingDetails)}
+                          </p>
+                          <p className="text-xs text-muted-foreground mt-1">
+                            Guest Count:{" "}
+                            <span className="font-bold text-foreground">
+                              {selectedBookingDetails.guestCount || 0} People
+                            </span>
+                          </p>
+                          <p className="text-xs text-muted-foreground mt-1">
+                            Manager:{" "}
+                            <span className="font-bold text-foreground">
+                              {selectedBookingDetails.eventManager?.name ||
+                                "Unassigned"}
+                            </span>
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Financial Summary */}
+                      <div className="bg-primary/5 p-4 rounded-xl border border-primary/10 space-y-3">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-primary">
+                          Financial Summary
+                        </h4>
+                        <div className="grid grid-cols-3 gap-3 text-center">
+                          <div className="bg-background p-3 rounded-lg border border-accent/10">
+                            <p className="text-[11px] text-muted-foreground font-semibold">
+                              Total Event Amount
+                            </p>
+                            <p className="text-lg font-black text-foreground">
+                              ₹
+                              {Number(
+                                selectedBookingDetails.totalAmount || 0,
+                              ).toFixed(2)}
+                            </p>
+                          </div>
+                          <div className="bg-background p-3 rounded-lg border border-accent/10">
+                            <p className="text-[11px] text-muted-foreground font-semibold">
+                              Advance Payment
+                            </p>
+                            <p className="text-lg font-black text-emerald-600">
+                              ₹
+                              {Number(
+                                selectedBookingDetails.advancePayment || 0,
+                              ).toFixed(2)}
+                            </p>
+                          </div>
+                          <div className="bg-background p-3 rounded-lg border border-accent/10">
+                            <p className="text-[11px] text-muted-foreground font-semibold">
+                              Balance Due
+                            </p>
+                            <p className="text-lg font-black text-rose-600">
+                              ₹
+                              {Math.max(
+                                0,
+                                (selectedBookingDetails.totalAmount || 0) -
+                                  (selectedBookingDetails.advancePayment || 0) -
+                                  (selectedBookingDetails.discountAmount || 0),
+                              ).toFixed(2)}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Manager Discount Ratio Edit inside modal */}
+                        <div className="flex items-center justify-between pt-2 border-t border-accent/10">
+                          <span className="text-xs font-semibold text-muted-foreground">
+                            Manager Discount Ratio (₹):
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <Input
+                              type="number"
+                              disabled={
+                                selectedBookingDetails.status === "COMPLETED"
+                              }
+                              placeholder="0"
+                              value={selectedBookingDetails.discountAmount || 0}
+                              onChange={async (e) => {
+                                const val = parseFloat(e.target.value) || 0;
+                                try {
+                                  await banquetApi.updateBooking(
+                                    selectedBookingDetails.id,
+                                    { discountAmount: val },
+                                  );
+                                  toast.success("Discount amount updated!");
+                                  setSelectedBookingDetails({
+                                    ...selectedBookingDetails,
+                                    discountAmount: val,
+                                  });
+                                  loadData();
+                                } catch (err: any) {
+                                  toast.error(
+                                    err.response?.data?.error ||
+                                      "Failed to update discount",
+                                  );
+                                }
+                              }}
+                              className="h-8 text-xs w-28 text-right"
+                            />
+                            <span className="text-xs font-bold text-emerald-600">
+                              ₹{selectedBookingDetails.discountAmount || 0} Off
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Shared Menu PDF */}
+                      {selectedBookingDetails.menuPdfUrl && (
+                        <div className="p-3 bg-accent/5 rounded-xl border border-accent/10 flex items-center justify-between">
+                          <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                            <FileText className="h-4 w-4 text-primary" /> Shared
+                            Menu PDF Attached
+                          </span>
+                          <a
+                            href={selectedBookingDetails.menuPdfUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-xs font-bold text-primary hover:underline flex items-center gap-1"
+                          >
+                            <Download className="h-3.5 w-3.5" /> View / Download PDF
+                          </a>
+                        </div>
+                      )}
+
+                      {/* Notes */}
+                      {selectedBookingDetails.notes && (
+                        <div className="p-3 bg-accent/5 rounded-xl border border-accent/10 space-y-1">
+                          <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                            Specifications & Notes
+                          </p>
+                          <p className="text-xs text-foreground italic">
+                            {selectedBookingDetails.notes}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Footer Actions: Log Expense & Close Event */}
+                    <DialogFooter className="flex items-center justify-between gap-3 pt-2">
+                      <Button
+                        variant="outline"
+                        onClick={() => setSelectedBookingDetails(null)}
+                      >
+                        Close
+                      </Button>
+
+                      {selectedBookingDetails.status === "CONFIRMED" && (
+                        <div className="flex gap-2">
+                          <Button
+                            variant="outline"
+                            onClick={() => {
+                              const b = selectedBookingDetails;
+                              setSelectedBookingDetails(null);
+                              setSelectedBookingForExpense(b);
+                              setShowExpenseDialog(true);
+                            }}
+                            className="border-primary/20 hover:bg-primary/5 hover:text-primary transition-all text-xs font-bold"
+                          >
+                            Log Expense
+                          </Button>
+                          <Button
+                            onClick={() => {
+                              const b = selectedBookingDetails;
+                              setSelectedBookingDetails(null);
+                              openEventClosingModal(b);
+                            }}
+                            className="bg-primary hover:bg-primary/95 text-white text-xs font-bold"
+                          >
+                            Close Event
+                          </Button>
+                        </div>
+                      )}
+                    </DialogFooter>
+                  </>
+                )}
+              </DialogContent>
+            </Dialog>
           </div>
         </div>
 
@@ -2663,34 +2894,37 @@ export default function BanquetHallPage() {
                       return (
                         <div
                           key={booking.id}
-                          className="p-5 border border-accent/10 rounded-2xl bg-background/50 hover:bg-background/80 transition-all shadow-sm hover:shadow-md relative overflow-hidden group"
+                          onClick={() => setSelectedBookingDetails(booking)}
+                          className="p-5 border border-accent/15 rounded-2xl bg-background/70 hover:bg-background transition-all shadow-sm hover:shadow-md relative overflow-hidden group cursor-pointer"
                         >
                           <div className="absolute top-0 left-0 w-1.5 h-full bg-emerald-500" />
-                          <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-center">
+                          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-center">
+                            {/* Guest & Event Info */}
                             <div className="space-y-1">
-                              <h4 className="font-bold text-base text-foreground group-hover:text-primary transition-colors">
+                              <h4 className="font-extrabold text-lg text-foreground group-hover:text-primary transition-colors">
                                 {booking.customerName}
                               </h4>
-                              <p className="text-xs text-muted-foreground flex items-center gap-1">
-                                <Phone className="h-3 w-3" />{" "}
+                              <p className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
+                                <Phone className="h-3.5 w-3.5" />{" "}
                                 {booking.customerPhone}
                               </p>
-                              <p className="text-xs text-primary font-semibold">
+                              <p className="text-sm font-semibold text-primary">
                                 {booking.eventType}
                               </p>
                             </div>
 
+                            {/* Hall & Schedule Info */}
                             <div className="space-y-1">
-                              <p className="text-xs font-semibold text-foreground">
+                              <p className="text-base font-bold text-foreground">
                                 {booking.hall?.name}
                               </p>
-                              <p className="text-[10px] text-muted-foreground flex items-center gap-1">
-                                <Clock className="h-3 w-3" />
+                              <p className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+                                <Clock className="h-3.5 w-3.5 text-primary" />
                                 {formatBookingRange(booking)}
                               </p>
-                              <p className="text-xs text-muted-foreground font-semibold mt-1">
+                              <p className="text-xs font-semibold text-muted-foreground mt-0.5">
                                 Advance Paid:{" "}
-                                <span className="text-emerald-600">
+                                <span className="text-sm font-bold text-emerald-600">
                                   ₹
                                   {Number(booking.advancePayment || 0).toFixed(
                                     2,
@@ -2699,84 +2933,19 @@ export default function BanquetHallPage() {
                               </p>
                             </div>
 
-                            <div className="space-y-2">
-                              {/* Live discount configurations */}
+                            {/* Total Amount & Status Badge */}
+                            <div className="flex items-center justify-between lg:justify-end gap-4 text-right">
+                              <span className="text-xs font-bold text-primary hover:underline lg:hidden">
+                                View Details &rarr;
+                              </span>
                               <div>
-                                <Label className="text-[10px] font-bold text-muted-foreground">
-                                  Manager Discount Ratio
-                                </Label>
-                                <div className="flex items-center gap-2 mt-1">
-                                  <Input
-                                    type="number"
-                                    disabled={
-                                      !canEdit || booking.status === "COMPLETED"
-                                    }
-                                    placeholder="Discount Amount (₹)"
-                                    value={booking.discountAmount || 0}
-                                    onChange={async (e) => {
-                                      const val =
-                                        parseFloat(e.target.value) || 0;
-                                      try {
-                                        await banquetApi.updateBooking(
-                                          booking.id,
-                                          {
-                                            discountAmount: val,
-                                          },
-                                        );
-                                        toast.success(
-                                          "Discount amount updated!",
-                                        );
-                                        loadData();
-                                      } catch (err: any) {
-                                        toast.error(
-                                          err.response?.data?.error ||
-                                            "Failed to update discount",
-                                        );
-                                      }
-                                    }}
-                                    className="h-8 text-xs max-w-[120px]"
-                                  />
-                                  <span className="text-xs font-semibold text-muted-foreground">
-                                    ₹{booking.discountAmount} Off
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-
-                            <div className="flex flex-col gap-2 items-end justify-center">
-                              <div className="text-right">
-                                <p className="font-extrabold text-base text-foreground">
+                                <p className="font-black text-2xl text-foreground">
                                   ₹{Number(booking.totalAmount || 0).toFixed(2)}
                                 </p>
-                                {getStatusBadge(booking.status)}
-                              </div>
-
-                              {booking.status === "CONFIRMED" && (
-                                <div className="flex gap-2.5 mt-2">
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() => {
-                                      setSelectedBookingForExpense(booking);
-                                      setShowExpenseDialog(true);
-                                    }}
-                                    disabled={!canEdit}
-                                    className="border-primary/20 hover:bg-primary/5 hover:text-primary transition-all text-xs"
-                                  >
-                                    Log Expense
-                                  </Button>
-                                  <Button
-                                    size="sm"
-                                    onClick={() =>
-                                      openEventClosingModal(booking)
-                                    }
-                                    disabled={!canEdit}
-                                    className="bg-primary hover:bg-primary/95 text-white text-xs font-semibold"
-                                  >
-                                    Close Event
-                                  </Button>
+                                <div className="mt-1 flex justify-end">
+                                  {getStatusBadge(booking.status)}
                                 </div>
-                              )}
+                              </div>
                             </div>
                           </div>
                         </div>
