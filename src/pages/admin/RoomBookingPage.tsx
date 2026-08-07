@@ -374,14 +374,14 @@ export default function RoomBookingPage() {
     booking,
     variant = "outline",
     className = "border-indigo-600 text-indigo-700 hover:bg-indigo-50 flex items-center justify-center gap-1.5 h-8 text-xs font-medium",
-    size = "sm"
+    size = "sm",
   }: {
     booking: any;
     variant?: "outline" | "default" | "secondary" | "ghost";
     className?: string;
     size?: "default" | "sm" | "lg" | "icon";
   }) => {
-    const handlePrint = (type: 'COMBINED' | 'ROOM_ONLY' | 'FOOD_ONLY') => {
+    const handlePrint = (type: "COMBINED" | "ROOM_ONLY" | "FOOD_ONLY") => {
       if (!booking) return;
       const bookingToPrint = {
         ...booking,
@@ -392,9 +392,11 @@ export default function RoomBookingPage() {
         bookingToPrint,
         bookingPrefix,
         corporateBookingPrefix,
-        type
+        type,
       );
-      toast.success(`${type === 'COMBINED' ? 'Combined' : type === 'ROOM_ONLY' ? 'Room Stay' : 'Food & Beverage'} bill sent to printer!`);
+      toast.success(
+        `${type === "COMBINED" ? "Combined" : type === "ROOM_ONLY" ? "Room Stay" : "Food & Beverage"} bill sent to printer!`,
+      );
     };
 
     return (
@@ -408,33 +410,39 @@ export default function RoomBookingPage() {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
           <DropdownMenuItem
-            onClick={() => handlePrint('COMBINED')}
+            onClick={() => handlePrint("COMBINED")}
             className="cursor-pointer text-xs font-medium flex items-center gap-2 py-2"
           >
             <Receipt className="h-4 w-4 text-indigo-600 shrink-0" />
             <div className="flex flex-col">
               <span>Combined Bill</span>
-              <span className="text-[10px] text-gray-500 font-normal">Room Stay + Food & Beverages</span>
+              <span className="text-[10px] text-gray-500 font-normal">
+                Room Stay + Food & Beverages
+              </span>
             </div>
           </DropdownMenuItem>
           <DropdownMenuItem
-            onClick={() => handlePrint('ROOM_ONLY')}
+            onClick={() => handlePrint("ROOM_ONLY")}
             className="cursor-pointer text-xs font-medium flex items-center gap-2 py-2"
           >
             <BedDouble className="h-4 w-4 text-emerald-600 shrink-0" />
             <div className="flex flex-col">
               <span>Room Bill Only</span>
-              <span className="text-[10px] text-gray-500 font-normal">Room Stay & Extra Bedding</span>
+              <span className="text-[10px] text-gray-500 font-normal">
+                Room Stay & Extra Bedding
+              </span>
             </div>
           </DropdownMenuItem>
           <DropdownMenuItem
-            onClick={() => handlePrint('FOOD_ONLY')}
+            onClick={() => handlePrint("FOOD_ONLY")}
             className="cursor-pointer text-xs font-medium flex items-center gap-2 py-2"
           >
             <Coffee className="h-4 w-4 text-amber-600 shrink-0" />
             <div className="flex flex-col">
               <span>Food Bill Only</span>
-              <span className="text-[10px] text-gray-500 font-normal">Food & Beverage Orders</span>
+              <span className="text-[10px] text-gray-500 font-normal">
+                Food & Beverage Orders
+              </span>
             </div>
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -719,7 +727,11 @@ export default function RoomBookingPage() {
   };
 
   const openCheckoutConfirm = (booking: any) => {
-    setCheckoutBooking(booking);
+    const currentCheckoutTime = new Date().toISOString();
+    setCheckoutBooking({
+      ...booking,
+      checkOutTime: currentCheckoutTime,
+    });
     setCheckoutPaymentMethod("CASH");
     setCheckoutNotes("");
     setCheckoutStep(1);
@@ -1795,12 +1807,17 @@ export default function RoomBookingPage() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {getFilteredAndSortedBookings(bookings.filter(isWithinLastThreeDays)).length === 0 ? (
+              {getFilteredAndSortedBookings(
+                bookings.filter(isWithinLastThreeDays),
+              ).length === 0 ? (
                 <div className="col-span-full text-center py-12 text-muted-foreground bg-gray-50 rounded-lg border border-dashed">
-                  No room booking bills generated in the last 3 days matching search criteria.
+                  No room booking bills generated in the last 3 days matching
+                  search criteria.
                 </div>
               ) : (
-                getFilteredAndSortedBookings(bookings.filter(isWithinLastThreeDays)).map((booking) => {
+                getFilteredAndSortedBookings(
+                  bookings.filter(isWithinLastThreeDays),
+                ).map((booking) => {
                   const invoice = calculateInvoiceBill(booking);
                   return (
                     <Card
@@ -3087,9 +3104,11 @@ export default function RoomBookingPage() {
                         Check-out
                       </span>
                       <span className="font-semibold text-gray-905">
-                        {selectedBooking.checkOutTime
-                          ? formatDateTime(selectedBooking.checkOutTime)
-                          : "Not Checked Out"}
+                        {selectedBooking.status === "ACTIVE"
+                          ? `${formatDateTime(new Date().toISOString())} (Current Time)`
+                          : selectedBooking.checkOutTime
+                            ? formatDateTime(selectedBooking.checkOutTime)
+                            : "Not Checked Out"}
                       </span>
                     </div>
                   </div>
