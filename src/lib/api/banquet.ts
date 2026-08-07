@@ -196,6 +196,7 @@ export const banquetApi = {
   },
 
   updateBooking: async (id: number, bookingData: {
+    hallId?: number;
     customerName?: string;
     customerEmail?: string;
     customerPhone?: string;
@@ -218,6 +219,8 @@ export const banquetApi = {
     discountAmount?: number;
     fingerprintAuthVerified?: boolean;
     menuPdfUrl?: string | null;
+    pricePerPerson?: number;
+    finalPrice?: number;
   }): Promise<{ booking: BanquetBooking; triggerPrint: boolean; invoiceData: any }> => {
     const response = await apiClient.put(`/banquets/bookings/${id}`, bookingData);
     return response.data;
