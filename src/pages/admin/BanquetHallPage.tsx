@@ -341,6 +341,14 @@ export default function BanquetHallPage() {
     return isNaN(d.getTime()) ? dateTimeStr : d.toISOString();
   };
 
+  const isBookingDetailsFilled = (b: BanquetBooking) => {
+    const hasManager = Boolean(b.eventManagerId || b.eventManager?.id);
+    const hasGuestCount = Boolean(b.guestCount && b.guestCount > 0);
+    const hasCustomerName = Boolean(b.customerName && b.customerName.trim().length > 0);
+    const hasPhone = Boolean(b.customerPhone && b.customerPhone.trim().length > 0);
+    return hasManager && hasGuestCount && hasCustomerName && hasPhone;
+  };
+
   const handleBookingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -2465,37 +2473,63 @@ export default function BanquetHallPage() {
                             </div>
 
                             <div className="flex justify-end gap-2.5">
-                              <Button
-                                variant="outline"
-                                size="icon"
-                                disabled={!canEdit}
-                                onClick={() => openEditInquiryModal(booking)}
-                                title="Update Inquiry Data"
-                                className="border-indigo-500/20 text-indigo-600 hover:bg-indigo-500/10 rounded-xl"
-                              >
-                                <Pencil className="h-4.5 w-4.5" />
-                              </Button>
+                              {!isBookingDetailsFilled(booking) ? (
+                                <>
+                                  <Button
+                                    onClick={() => openEditInquiryModal(booking)}
+                                    disabled={!canEdit}
+                                    className="bg-indigo-600 hover:bg-indigo-500 text-white flex items-center gap-1.5 font-bold shadow-md shadow-indigo-600/10 py-1.5"
+                                  >
+                                    <Pencil className="h-4.5 w-4.5" />
+                                    Update Details
+                                  </Button>
+                                  <Button
+                                    variant="outline"
+                                    size="icon"
+                                    disabled={!canEdit}
+                                    onClick={() => handleDeleteBooking(booking)}
+                                    title="Delete Inquiry"
+                                    className="border-rose-500/20 text-rose-500 hover:bg-rose-500/10 rounded-xl"
+                                  >
+                                    <Trash2 className="h-4.5 w-4.5" />
+                                  </Button>
+                                </>
+                              ) : (
+                                <>
+                                  <Button
+                                    variant="outline"
+                                    size="icon"
+                                    disabled={!canEdit}
+                                    onClick={() => openEditInquiryModal(booking)}
+                                    title="Update Inquiry Data"
+                                    className="border-indigo-500/20 text-indigo-600 hover:bg-indigo-500/10 rounded-xl"
+                                  >
+                                    <Pencil className="h-4.5 w-4.5" />
+                                  </Button>
 
-                              <Button
-                                onClick={() =>
-                                  openConfirmCustomizationModal(booking)
-                                }
-                                disabled={!canEdit}
-                                className="bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1.5 font-bold shadow-md shadow-emerald-600/10 py-1.5"
-                              >
-                                <Fingerprint className="h-4.5 w-4.5 animate-pulse" />{" "}
-                                Confirm Booking
-                              </Button>
+                                  <Button
+                                    onClick={() =>
+                                      openConfirmCustomizationModal(booking)
+                                    }
+                                    disabled={!canEdit}
+                                    className="bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1.5 font-bold shadow-md shadow-emerald-600/10 py-1.5"
+                                  >
+                                    <Fingerprint className="h-4.5 w-4.5 animate-pulse" />{" "}
+                                    Confirm Booking
+                                  </Button>
 
-                              <Button
-                                variant="outline"
-                                size="icon"
-                                disabled={!canEdit}
-                                onClick={() => handleDeleteBooking(booking)}
-                                className="border-rose-500/20 text-rose-500 hover:bg-rose-500/10 rounded-xl"
-                              >
-                                <Trash2 className="h-4.5 w-4.5" />
-                              </Button>
+                                  <Button
+                                    variant="outline"
+                                    size="icon"
+                                    disabled={!canEdit}
+                                    onClick={() => handleDeleteBooking(booking)}
+                                    title="Delete Inquiry"
+                                    className="border-rose-500/20 text-rose-500 hover:bg-rose-500/10 rounded-xl"
+                                  >
+                                    <Trash2 className="h-4.5 w-4.5" />
+                                  </Button>
+                                </>
+                              )}
                             </div>
                           </div>
                         </div>
