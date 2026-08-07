@@ -2025,7 +2025,7 @@ export default function RoomBookingPage() {
 
         {/* View Booking Dialog */}
         <Dialog open={viewBookingDialogOpen} onOpenChange={setViewBookingDialogOpen}>
-          <DialogContent className="max-w-2xl">
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Booking Details</DialogTitle>
             </DialogHeader>
@@ -2334,7 +2334,7 @@ export default function RoomBookingPage() {
 
         {/* Edit Booking Dialog */}
         <Dialog open={editBookingDialogOpen} onOpenChange={setEditBookingDialogOpen}>
-          <DialogContent className="max-w-2xl">
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Edit Booking</DialogTitle>
             </DialogHeader>
