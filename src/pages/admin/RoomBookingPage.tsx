@@ -1358,6 +1358,10 @@ export default function RoomBookingPage() {
                       (b.room?.id === room.id || b.roomId === room.id) &&
                       isActiveToday(b),
                   );
+                  const isCheckoutPending =
+                    activeBooking &&
+                    activeBooking.checkOutTime &&
+                    new Date(activeBooking.checkOutTime) < new Date();
                   const reservedBooking = bookings.find(
                     (b) =>
                       (b.room?.id === room.id || b.roomId === room.id) &&
@@ -1417,9 +1421,16 @@ export default function RoomBookingPage() {
                               RESERVED
                             </Badge>
                           ) : room.status === "OCCUPIED" || activeBooking ? (
-                            <Badge className="bg-rose-100 text-rose-800 border border-rose-200 font-semibold">
-                              OCCUPIED
-                            </Badge>
+                            isCheckoutPending ? (
+                              <Badge className="bg-amber-100 text-amber-900 border border-amber-300 font-bold flex items-center gap-1">
+                                <AlertCircle className="h-3 w-3 text-amber-600 shrink-0" />
+                                CHECKOUT PENDING
+                              </Badge>
+                            ) : (
+                              <Badge className="bg-rose-100 text-rose-800 border border-rose-200 font-semibold">
+                                OCCUPIED
+                              </Badge>
+                            )
                           ) : (
                             <Badge variant="secondary">{room.status}</Badge>
                           )}
@@ -1449,6 +1460,12 @@ export default function RoomBookingPage() {
                                 {formatDateTime(activeBooking.checkInTime)}
                               </span>
                             </div>
+                            {isCheckoutPending && (
+                              <div className="flex items-center gap-1.5 bg-amber-50 border border-amber-200 text-amber-900 text-xs px-2.5 py-1.5 rounded-md font-medium mt-1">
+                                <AlertCircle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                                <span>Checkout Overdue (Pending)</span>
+                              </div>
+                            )}
                             <div className="flex items-center gap-2 pt-1 border-t border-gray-200/60 font-semibold text-indigo-900">
                               <CreditCard className="h-4 w-4 text-indigo-600 shrink-0" />
                               <span>
