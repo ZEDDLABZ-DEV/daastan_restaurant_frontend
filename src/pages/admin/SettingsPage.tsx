@@ -1,15 +1,44 @@
+import {
+  Bell,
+  Calendar,
+  Database,
+  Palette,
+  Plus,
+  Receipt,
+  Settings,
+  Shield,
+  Trash2,
+  Utensils,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
 import { AdminLayout } from "../../components/layout/AdminLayout";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "../../components/ui/card";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../../components/ui/select";
 import { Switch } from "../../components/ui/switch";
-import { Settings, Database, Bell, Shield, Palette, Receipt, Utensils, Trash2, Plus } from "lucide-react";
-import { settingsApi, GstSettings } from "../../lib/api/settings";
-import { toast } from "sonner";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "../../components/ui/tabs";
+import { GstSettings, settingsApi } from "../../lib/api/settings";
 
 export default function SettingsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -20,7 +49,7 @@ export default function SettingsPage() {
   // GST Settings state
   const [gstSettings, setGstSettings] = useState<GstSettings>({
     isGstApplicable: false,
-    gstPercentage: 0
+    gstPercentage: 0,
   });
   const [gstPercentageInput, setGstPercentageInput] = useState<string>("");
   const [loadingGst, setLoadingGst] = useState(false);
@@ -28,8 +57,14 @@ export default function SettingsPage() {
 
   // Booking Prefix state
   const [bookingPrefix, setBookingPrefix] = useState<string>("DN-");
-  const [corporateBookingPrefix, setCorporateBookingPrefix] = useState<string>("CORP-");
+  const [corporateBookingPrefix, setCorporateBookingPrefix] =
+    useState<string>("CORP-");
   const [savingPrefix, setSavingPrefix] = useState(false);
+
+  // Default Bill History Filter state
+  const [defaultBillFilterMode, setDefaultBillFilterMode] =
+    useState<string>("TODAY");
+  const [savingBillFilter, setSavingBillFilter] = useState(false);
 
   // Dining Packages state
   interface DiningPackage {
@@ -40,7 +75,7 @@ export default function SettingsPage() {
   const [diningPackages, setDiningPackages] = useState<DiningPackage[]>([
     { name: "Standard Plate Menu", pricePerPerson: 15 },
     { name: "Premium Silver Buffet", pricePerPerson: 35 },
-    { name: "Imperial Royal Gold Buffet", pricePerPerson: 55 }
+    { name: "Imperial Royal Gold Buffet", pricePerPerson: 55 },
   ]);
   const [newPackageName, setNewPackageName] = useState("");
   const [newPackagePrice, setNewPackagePrice] = useState("");
@@ -64,7 +99,8 @@ export default function SettingsPage() {
         setGstPercentageInput(settings.gstPercentage.toString());
 
         try {
-          const prefixSetting = await settingsApi.getSetting("roomBookingPrefix");
+          const prefixSetting =
+            await settingsApi.getSetting("roomBookingPrefix");
           if (prefixSetting && prefixSetting.value) {
             setBookingPrefix(prefixSetting.value.prefix || "DN-");
           }
@@ -73,16 +109,36 @@ export default function SettingsPage() {
         }
 
         try {
-          const corpPrefixSetting = await settingsApi.getSetting("corporateBookingPrefix");
+          const corpPrefixSetting = await settingsApi.getSetting(
+            "corporateBookingPrefix",
+          );
           if (corpPrefixSetting && corpPrefixSetting.value) {
-            setCorporateBookingPrefix(corpPrefixSetting.value.prefix || "CORP-");
+            setCorporateBookingPrefix(
+              corpPrefixSetting.value.prefix || "CORP-",
+            );
           }
         } catch {
-          console.log("No custom corporate room booking prefix found, using default");
+          console.log(
+            "No custom corporate room booking prefix found, using default",
+          );
+        }
+
+        try {
+          const filterSetting =
+            await settingsApi.getSetting("defaultBillFilter");
+          if (
+            filterSetting &&
+            filterSetting.value &&
+            filterSetting.value.mode
+          ) {
+            setDefaultBillFilterMode(filterSetting.value.mode);
+          }
+        } catch {
+          console.log("No custom default bill filter setting found");
         }
       } catch (error) {
-        console.error('Error loading GST settings:', error);
-        toast.error('Failed to load GST settings');
+        console.error("Error loading GST settings:", error);
+        toast.error("Failed to load GST settings");
       } finally {
         setLoadingGst(false);
       }
@@ -102,18 +158,38 @@ export default function SettingsPage() {
       }
     };
 
-    if (currentTab === 'pos') {
+    if (currentTab === "pos") {
       loadSettings();
-    } else if (currentTab === 'banquet') {
+    } else if (currentTab === "banquet") {
       loadDiningPackages();
     }
   }, [currentTab]);
+
+  const handleSaveBillFilterSetting = async () => {
+    try {
+      setSavingBillFilter(true);
+      await settingsApi.updateSetting(
+        "defaultBillFilter",
+        { mode: defaultBillFilterMode },
+        "Default bill history filter mode for Room Booking Bills tab",
+      );
+      toast.success("Default bill history filter saved successfully");
+    } catch {
+      toast.error("Failed to save bill filter setting");
+    } finally {
+      setSavingBillFilter(false);
+    }
+  };
 
   // Save dining packages settings
   const handleSaveDiningPackages = async () => {
     try {
       setSavingPackages(true);
-      await settingsApi.updateSetting("diningPackages", diningPackages, "Banquet dining packages and default prices");
+      await settingsApi.updateSetting(
+        "diningPackages",
+        diningPackages,
+        "Banquet dining packages and default prices",
+      );
       toast.success("Dining packages saved successfully");
     } catch (error) {
       console.error("Error saving dining packages:", error);
@@ -135,21 +211,25 @@ export default function SettingsPage() {
     }
 
     // Check if package name already exists
-    if (diningPackages.some(pkg => pkg.name.toLowerCase() === newPackageName.trim().toLowerCase())) {
+    if (
+      diningPackages.some(
+        (pkg) => pkg.name.toLowerCase() === newPackageName.trim().toLowerCase(),
+      )
+    ) {
       toast.error("A package with this name already exists");
       return;
     }
 
-    setDiningPackages(prev => [
+    setDiningPackages((prev) => [
       ...prev,
-      { name: newPackageName.trim(), pricePerPerson: price }
+      { name: newPackageName.trim(), pricePerPerson: price },
     ]);
     setNewPackageName("");
     setNewPackagePrice("");
   };
 
   const handleRemoveDiningPackage = (index: number) => {
-    setDiningPackages(prev => prev.filter((_, i) => i !== index));
+    setDiningPackages((prev) => prev.filter((_, i) => i !== index));
   };
 
   // Handle GST settings update
@@ -157,10 +237,10 @@ export default function SettingsPage() {
     try {
       setSavingGst(true);
       await settingsApi.updateGstSettings(gstSettings);
-      toast.success('GST settings updated successfully');
+      toast.success("GST settings updated successfully");
     } catch (error) {
-      console.error('Error updating GST settings:', error);
-      toast.error('Failed to update GST settings');
+      console.error("Error updating GST settings:", error);
+      toast.error("Failed to update GST settings");
     } finally {
       setSavingGst(false);
     }
@@ -170,12 +250,20 @@ export default function SettingsPage() {
   const handlePrefixUpdate = async () => {
     try {
       setSavingPrefix(true);
-      await settingsApi.updateSetting("roomBookingPrefix", { prefix: bookingPrefix }, "Prefix format for individual room booking serial numbers");
-      await settingsApi.updateSetting("corporateBookingPrefix", { prefix: corporateBookingPrefix }, "Prefix format for corporate room booking serial numbers");
-      toast.success('Room Booking Prefixes updated successfully');
+      await settingsApi.updateSetting(
+        "roomBookingPrefix",
+        { prefix: bookingPrefix },
+        "Prefix format for individual room booking serial numbers",
+      );
+      await settingsApi.updateSetting(
+        "corporateBookingPrefix",
+        { prefix: corporateBookingPrefix },
+        "Prefix format for corporate room booking serial numbers",
+      );
+      toast.success("Room Booking Prefixes updated successfully");
     } catch (error) {
-      console.error('Error updating booking prefix:', error);
-      toast.error('Failed to update booking prefix settings');
+      console.error("Error updating booking prefix:", error);
+      toast.error("Failed to update booking prefix settings");
     } finally {
       setSavingPrefix(false);
     }
@@ -183,10 +271,12 @@ export default function SettingsPage() {
 
   // Handle GST toggle
   const handleGstToggle = (checked: boolean) => {
-    const defaultPercentage = checked ? (parseFloat(gstPercentageInput) || 18) : 0;
+    const defaultPercentage = checked
+      ? parseFloat(gstPercentageInput) || 18
+      : 0;
     setGstSettings({
       isGstApplicable: checked,
-      gstPercentage: defaultPercentage
+      gstPercentage: defaultPercentage,
     });
     if (checked) {
       setGstPercentageInput(defaultPercentage.toString());
@@ -197,17 +287,17 @@ export default function SettingsPage() {
   const handleGstPercentageChange = (value: string) => {
     setGstPercentageInput(value);
     if (value === "") {
-      setGstSettings(prev => ({
+      setGstSettings((prev) => ({
         ...prev,
-        gstPercentage: 0
+        gstPercentage: 0,
       }));
       return;
     }
     const numValue = parseFloat(value);
     if (!isNaN(numValue) && numValue >= 0 && numValue <= 100) {
-      setGstSettings(prev => ({
+      setGstSettings((prev) => ({
         ...prev,
-        gstPercentage: numValue
+        gstPercentage: numValue,
       }));
     }
   };
@@ -217,10 +307,16 @@ export default function SettingsPage() {
       <div className="space-y-6">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
-          <p className="text-muted-foreground">Manage your application settings and preferences.</p>
+          <p className="text-muted-foreground">
+            Manage your application settings and preferences.
+          </p>
         </div>
 
-        <Tabs value={currentTab} onValueChange={handleTabChange} className="w-full">
+        <Tabs
+          value={currentTab}
+          onValueChange={handleTabChange}
+          className="w-full"
+        >
           <TabsList className="mb-4">
             <TabsTrigger value="general">General Settings</TabsTrigger>
             <TabsTrigger value="pos">GST & POS Settings</TabsTrigger>
@@ -246,7 +342,10 @@ export default function SettingsPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="restaurant-name">Restaurant Name</Label>
-                    <Input id="restaurant-name" placeholder="Enter restaurant name" />
+                    <Input
+                      id="restaurant-name"
+                      placeholder="Enter restaurant name"
+                    />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="timezone">Timezone</Label>
@@ -289,7 +388,9 @@ export default function SettingsPage() {
               <CardContent className="space-y-4">
                 {loadingGst ? (
                   <div className="text-center py-4">
-                    <p className="text-muted-foreground">Loading GST settings...</p>
+                    <p className="text-muted-foreground">
+                      Loading GST settings...
+                    </p>
                   </div>
                 ) : (
                   <>
@@ -298,7 +399,8 @@ export default function SettingsPage() {
                         <div className="space-y-0.5">
                           <Label htmlFor="gst-applicable">GST Applicable</Label>
                           <p className="text-sm text-muted-foreground">
-                            Enable or disable GST globally (applies to Room Bookings and Restaurant POS)
+                            Enable or disable GST globally (applies to Room
+                            Bookings and Restaurant POS)
                           </p>
                         </div>
                         <Switch
@@ -311,7 +413,9 @@ export default function SettingsPage() {
                       {gstSettings.isGstApplicable && (
                         <div className="space-y-4">
                           <div className="space-y-2">
-                            <Label htmlFor="gst-percentage">Total GST Percentage (%)</Label>
+                            <Label htmlFor="gst-percentage">
+                              Total GST Percentage (%)
+                            </Label>
                             <Input
                               id="gst-percentage"
                               type="number"
@@ -319,22 +423,33 @@ export default function SettingsPage() {
                               max="100"
                               step="0.01"
                               value={gstPercentageInput}
-                              onChange={(e) => handleGstPercentageChange(e.target.value)}
+                              onChange={(e) =>
+                                handleGstPercentageChange(e.target.value)
+                              }
                               placeholder="Enter GST percentage"
                             />
                             <p className="text-xs text-muted-foreground">
-                              Enter the total GST percentage (0-100) that will be configured globally
+                              Enter the total GST percentage (0-100) that will
+                              be configured globally
                             </p>
                           </div>
 
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-indigo-50 border border-indigo-100 rounded-xl">
                             <div>
-                              <span className="text-xs text-indigo-750 uppercase tracking-wider block font-bold">CGST (9% split)</span>
-                              <span className="text-lg font-bold text-indigo-950">{(gstSettings.gstPercentage / 2).toFixed(2)}%</span>
+                              <span className="text-xs text-indigo-750 uppercase tracking-wider block font-bold">
+                                CGST (9% split)
+                              </span>
+                              <span className="text-lg font-bold text-indigo-950">
+                                {(gstSettings.gstPercentage / 2).toFixed(2)}%
+                              </span>
                             </div>
                             <div>
-                              <span className="text-xs text-indigo-750 uppercase tracking-wider block font-bold">SGST (9% split)</span>
-                              <span className="text-lg font-bold text-indigo-950">{(gstSettings.gstPercentage / 2).toFixed(2)}%</span>
+                              <span className="text-xs text-indigo-750 uppercase tracking-wider block font-bold">
+                                SGST (9% split)
+                              </span>
+                              <span className="text-lg font-bold text-indigo-950">
+                                {(gstSettings.gstPercentage / 2).toFixed(2)}%
+                              </span>
                             </div>
                           </div>
                         </div>
@@ -342,11 +457,8 @@ export default function SettingsPage() {
                     </div>
 
                     <div className="pt-4 border-t">
-                      <Button
-                        onClick={handleGstUpdate}
-                        disabled={savingGst}
-                      >
-                        {savingGst ? 'Saving...' : 'Save GST Settings'}
+                      <Button onClick={handleGstUpdate} disabled={savingGst}>
+                        {savingGst ? "Saving..." : "Save GST Settings"}
                       </Button>
                     </div>
                   </>
@@ -361,7 +473,8 @@ export default function SettingsPage() {
                   Room Booking Prefix Format
                 </CardTitle>
                 <CardDescription>
-                  Configure the serial number format and prefix for room bookings.
+                  Configure the serial number format and prefix for room
+                  bookings.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -374,7 +487,9 @@ export default function SettingsPage() {
                     <div className="space-y-4">
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="space-y-2">
-                          <Label htmlFor="booking-prefix">Individual Booking Prefix</Label>
+                          <Label htmlFor="booking-prefix">
+                            Individual Booking Prefix
+                          </Label>
                           <Input
                             id="booking-prefix"
                             value={bookingPrefix}
@@ -382,32 +497,46 @@ export default function SettingsPage() {
                             placeholder="e.g. DN-"
                           />
                           <p className="text-xs text-muted-foreground">
-                            Prepended to individual room bookings (e.g. "{bookingPrefix}00042")
+                            Prepended to individual room bookings (e.g. "
+                            {bookingPrefix}00042")
                           </p>
                         </div>
 
                         <div className="space-y-2">
-                          <Label htmlFor="corporate-booking-prefix">Corporate Booking Prefix</Label>
+                          <Label htmlFor="corporate-booking-prefix">
+                            Corporate Booking Prefix
+                          </Label>
                           <Input
                             id="corporate-booking-prefix"
                             value={corporateBookingPrefix}
-                            onChange={(e) => setCorporateBookingPrefix(e.target.value)}
+                            onChange={(e) =>
+                              setCorporateBookingPrefix(e.target.value)
+                            }
                             placeholder="e.g. CORP-"
                           />
                           <p className="text-xs text-muted-foreground">
-                            Prepended to corporate room bookings (e.g. "{corporateBookingPrefix}00042")
+                            Prepended to corporate room bookings (e.g. "
+                            {corporateBookingPrefix}00042")
                           </p>
                         </div>
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-gray-50 border border-gray-100 rounded-xl">
                         <div className="space-y-1">
-                          <span className="text-xs text-muted-foreground uppercase tracking-wider block font-bold">Individual Example</span>
-                          <span className="text-lg font-bold text-indigo-950">{bookingPrefix || 'DN-'}00042</span>
+                          <span className="text-xs text-muted-foreground uppercase tracking-wider block font-bold">
+                            Individual Example
+                          </span>
+                          <span className="text-lg font-bold text-indigo-950">
+                            {bookingPrefix || "DN-"}00042
+                          </span>
                         </div>
                         <div className="space-y-1">
-                          <span className="text-xs text-muted-foreground uppercase tracking-wider block font-bold">Corporate Example</span>
-                          <span className="text-lg font-bold text-indigo-950">{corporateBookingPrefix || 'CORP-'}00042</span>
+                          <span className="text-xs text-muted-foreground uppercase tracking-wider block font-bold">
+                            Corporate Example
+                          </span>
+                          <span className="text-lg font-bold text-indigo-950">
+                            {corporateBookingPrefix || "CORP-"}00042
+                          </span>
                         </div>
                       </div>
                     </div>
@@ -417,11 +546,62 @@ export default function SettingsPage() {
                         onClick={handlePrefixUpdate}
                         disabled={savingPrefix}
                       >
-                        {savingPrefix ? 'Saving...' : 'Save Prefix Settings'}
+                        {savingPrefix ? "Saving..." : "Save Prefix Settings"}
                       </Button>
                     </div>
                   </>
                 )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Calendar className="h-5 w-5" />
+                  Default Room Bills History Range
+                </CardTitle>
+                <CardDescription>
+                  Choose how many days of room bills are loaded by default on
+                  the Room Booking Bills tab.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-2">
+                  <Label>Default Filter Mode</Label>
+                  <Select
+                    value={defaultBillFilterMode}
+                    onValueChange={(val) => setDefaultBillFilterMode(val)}
+                  >
+                    <SelectTrigger className="w-full md:w-80">
+                      <SelectValue placeholder="Select default bill filter" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="TODAY">
+                        Today Only (Recommended)
+                      </SelectItem>
+                      <SelectItem value="3_DAYS">Last 3 Days</SelectItem>
+                      <SelectItem value="7_DAYS">Last 7 Days</SelectItem>
+                      <SelectItem value="30_DAYS">Last 30 Days</SelectItem>
+                      <SelectItem value="ALL">
+                        All Bills (Historical)
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">
+                    Defaulting to "Today Only" keeps the Bills tab lightweight
+                    while allowing staff to pick any date range anytime.
+                  </p>
+                </div>
+                <div className="pt-2">
+                  <Button
+                    onClick={handleSaveBillFilterSetting}
+                    disabled={savingBillFilter}
+                  >
+                    {savingBillFilter
+                      ? "Saving..."
+                      : "Save Default Bill Filter"}
+                  </Button>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>
@@ -442,7 +622,9 @@ export default function SettingsPage() {
                   <div className="flex items-center justify-between">
                     <div>
                       <Label>New Order Notifications</Label>
-                      <p className="text-sm text-muted-foreground">Get notified when new orders are placed</p>
+                      <p className="text-sm text-muted-foreground">
+                        Get notified when new orders are placed
+                      </p>
                     </div>
                     <Switch />
                   </div>
@@ -450,7 +632,9 @@ export default function SettingsPage() {
                   <div className="flex items-center justify-between">
                     <div>
                       <Label>Low Stock Alerts</Label>
-                      <p className="text-sm text-muted-foreground">Receive alerts when items are running low</p>
+                      <p className="text-sm text-muted-foreground">
+                        Receive alerts when items are running low
+                      </p>
                     </div>
                     <Switch />
                   </div>
@@ -458,7 +642,9 @@ export default function SettingsPage() {
                   <div className="flex items-center justify-between">
                     <div>
                       <Label>System Updates</Label>
-                      <p className="text-sm text-muted-foreground">Get notified about system updates and maintenance</p>
+                      <p className="text-sm text-muted-foreground">
+                        Get notified about system updates and maintenance
+                      </p>
                     </div>
                     <Switch />
                   </div>
@@ -466,7 +652,9 @@ export default function SettingsPage() {
                   <div className="flex items-center justify-between">
                     <div>
                       <Label>Email Notifications</Label>
-                      <p className="text-sm text-muted-foreground">Receive notifications via email</p>
+                      <p className="text-sm text-muted-foreground">
+                        Receive notifications via email
+                      </p>
                     </div>
                     <Switch />
                   </div>
@@ -491,7 +679,9 @@ export default function SettingsPage() {
                   <div className="flex items-center justify-between">
                     <div>
                       <Label>Two-Factor Authentication</Label>
-                      <p className="text-sm text-muted-foreground">Add an extra layer of security to your account</p>
+                      <p className="text-sm text-muted-foreground">
+                        Add an extra layer of security to your account
+                      </p>
                     </div>
                     <Switch />
                   </div>
@@ -499,20 +689,30 @@ export default function SettingsPage() {
                   <div className="flex items-center justify-between">
                     <div>
                       <Label>Session Timeout</Label>
-                      <p className="text-sm text-muted-foreground">Automatically log out after inactivity</p>
+                      <p className="text-sm text-muted-foreground">
+                        Automatically log out after inactivity
+                      </p>
                     </div>
                     <Switch />
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="session-timeout">Session Timeout (minutes)</Label>
-                    <Input id="session-timeout" type="number" placeholder="30" />
+                    <Label htmlFor="session-timeout">
+                      Session Timeout (minutes)
+                    </Label>
+                    <Input
+                      id="session-timeout"
+                      type="number"
+                      placeholder="30"
+                    />
                   </div>
 
                   <div className="flex items-center justify-between">
                     <div>
                       <Label>Audit Logging</Label>
-                      <p className="text-sm text-muted-foreground">Log all system activities for security monitoring</p>
+                      <p className="text-sm text-muted-foreground">
+                        Log all system activities for security monitoring
+                      </p>
                     </div>
                     <Switch />
                   </div>
@@ -537,26 +737,42 @@ export default function SettingsPage() {
                   <div className="space-y-2">
                     <Label>Theme</Label>
                     <div className="flex gap-2">
-                      <Button variant="outline" size="sm">Light</Button>
-                      <Button variant="outline" size="sm">Dark</Button>
-                      <Button variant="outline" size="sm">System</Button>
+                      <Button variant="outline" size="sm">
+                        Light
+                      </Button>
+                      <Button variant="outline" size="sm">
+                        Dark
+                      </Button>
+                      <Button variant="outline" size="sm">
+                        System
+                      </Button>
                     </div>
                   </div>
 
                   <div className="space-y-2">
                     <Label>Color Scheme</Label>
                     <div className="flex gap-2">
-                      <Button variant="outline" size="sm">Default</Button>
-                      <Button variant="outline" size="sm">Blue</Button>
-                      <Button variant="outline" size="sm">Green</Button>
-                      <Button variant="outline" size="sm">Purple</Button>
+                      <Button variant="outline" size="sm">
+                        Default
+                      </Button>
+                      <Button variant="outline" size="sm">
+                        Blue
+                      </Button>
+                      <Button variant="outline" size="sm">
+                        Green
+                      </Button>
+                      <Button variant="outline" size="sm">
+                        Purple
+                      </Button>
                     </div>
                   </div>
 
                   <div className="flex items-center justify-between">
                     <div>
                       <Label>Compact Mode</Label>
-                      <p className="text-sm text-muted-foreground">Use a more compact layout</p>
+                      <p className="text-sm text-muted-foreground">
+                        Use a more compact layout
+                      </p>
                     </div>
                     <Switch />
                   </div>
@@ -580,22 +796,38 @@ export default function SettingsPage() {
                 <div className="space-y-4">
                   <div className="space-y-2">
                     <Label>Database Backup</Label>
-                    <p className="text-sm text-muted-foreground">Create a backup of your database</p>
-                    <Button variant="outline" size="sm">Create Backup</Button>
+                    <p className="text-sm text-muted-foreground">
+                      Create a backup of your database
+                    </p>
+                    <Button variant="outline" size="sm">
+                      Create Backup
+                    </Button>
                   </div>
 
                   <div className="space-y-2">
                     <Label>Cache Management</Label>
-                    <p className="text-sm text-muted-foreground">Clear application cache</p>
-                    <Button variant="outline" size="sm">Clear Cache</Button>
+                    <p className="text-sm text-muted-foreground">
+                      Clear application cache
+                    </p>
+                    <Button variant="outline" size="sm">
+                      Clear Cache
+                    </Button>
                   </div>
 
                   <div className="space-y-2">
                     <Label>System Information</Label>
                     <div className="text-sm space-y-1">
-                      <p><span className="font-medium">Version:</span> 1.0.0</p>
-                      <p><span className="font-medium">Last Updated:</span> 2024-01-15</p>
-                      <p><span className="font-medium">Database:</span> PostgreSQL 14.0</p>
+                      <p>
+                        <span className="font-medium">Version:</span> 1.0.0
+                      </p>
+                      <p>
+                        <span className="font-medium">Last Updated:</span>{" "}
+                        2024-01-15
+                      </p>
+                      <p>
+                        <span className="font-medium">Database:</span>{" "}
+                        PostgreSQL 14.0
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -611,7 +843,8 @@ export default function SettingsPage() {
                   Dining / Catering Packages
                 </CardTitle>
                 <CardDescription>
-                  Configure dining/catering packages and their default prices per person for the banquet booking manager.
+                  Configure dining/catering packages and their default prices
+                  per person for the banquet booking manager.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
@@ -623,7 +856,9 @@ export default function SettingsPage() {
                   <>
                     {/* Add New Package Form */}
                     <div className="border border-accent/15 rounded-xl p-4 bg-accent/5 space-y-4">
-                      <h4 className="text-sm font-bold text-primary">Add New Dining Package</h4>
+                      <h4 className="text-sm font-bold text-primary">
+                        Add New Dining Package
+                      </h4>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="space-y-2">
                           <Label htmlFor="pkg-name">Package Name</Label>
@@ -635,7 +870,9 @@ export default function SettingsPage() {
                           />
                         </div>
                         <div className="space-y-2">
-                          <Label htmlFor="pkg-price">Default Price per Person ($)</Label>
+                          <Label htmlFor="pkg-price">
+                            Default Price per Person ($)
+                          </Label>
                           <div className="flex gap-2">
                             <Input
                               id="pkg-price"
@@ -643,10 +880,16 @@ export default function SettingsPage() {
                               min="0"
                               step="0.01"
                               value={newPackagePrice}
-                              onChange={(e) => setNewPackagePrice(e.target.value)}
+                              onChange={(e) =>
+                                setNewPackagePrice(e.target.value)
+                              }
                               placeholder="e.g. 15.00"
                             />
-                            <Button type="button" onClick={handleAddDiningPackage} className="flex-shrink-0">
+                            <Button
+                              type="button"
+                              onClick={handleAddDiningPackage}
+                              className="flex-shrink-0"
+                            >
                               <Plus className="h-4 w-4 mr-1" /> Add
                             </Button>
                           </div>
@@ -656,7 +899,9 @@ export default function SettingsPage() {
 
                     {/* Existing Packages List */}
                     <div className="space-y-3">
-                      <h4 className="text-sm font-bold text-foreground">Configured Packages</h4>
+                      <h4 className="text-sm font-bold text-foreground">
+                        Configured Packages
+                      </h4>
                       {diningPackages.length === 0 ? (
                         <div className="text-center py-8 border border-dashed rounded-xl text-muted-foreground">
                           No packages configured. Click Add above to create one.
@@ -664,24 +909,42 @@ export default function SettingsPage() {
                       ) : (
                         <div className="border border-accent/10 rounded-xl overflow-hidden divide-y">
                           {diningPackages.map((pkg, idx) => (
-                            <div key={idx} className="p-3 flex justify-between items-center bg-background/50 hover:bg-background transition-all">
+                            <div
+                              key={idx}
+                              className="p-3 flex justify-between items-center bg-background/50 hover:bg-background transition-all"
+                            >
                               <div className="space-y-1">
-                                <span className="font-semibold text-sm">{pkg.name}</span>
+                                <span className="font-semibold text-sm">
+                                  {pkg.name}
+                                </span>
                                 <div className="text-xs text-muted-foreground">
-                                  Default Rate: <span className="font-bold text-primary">${pkg.pricePerPerson.toFixed(2)}</span> per plate
+                                  Default Rate:{" "}
+                                  <span className="font-bold text-primary">
+                                    ${pkg.pricePerPerson.toFixed(2)}
+                                  </span>{" "}
+                                  per plate
                                 </div>
                               </div>
                               <div className="flex items-center gap-4">
                                 <div className="flex items-center gap-1.5">
-                                  <Label className="text-xs text-muted-foreground">Price ($):</Label>
+                                  <Label className="text-xs text-muted-foreground">
+                                    Price ($):
+                                  </Label>
                                   <Input
                                     type="number"
                                     min="0"
                                     step="0.01"
                                     value={pkg.pricePerPerson}
                                     onChange={(e) => {
-                                      const val = parseFloat(e.target.value) || 0;
-                                      setDiningPackages(prev => prev.map((p, i) => i === idx ? { ...p, pricePerPerson: val } : p));
+                                      const val =
+                                        parseFloat(e.target.value) || 0;
+                                      setDiningPackages((prev) =>
+                                        prev.map((p, i) =>
+                                          i === idx
+                                            ? { ...p, pricePerPerson: val }
+                                            : p,
+                                        ),
+                                      );
                                     }}
                                     className="h-8 w-20 text-xs font-semibold text-right"
                                   />
@@ -706,7 +969,9 @@ export default function SettingsPage() {
                         onClick={handleSaveDiningPackages}
                         disabled={savingPackages}
                       >
-                        {savingPackages ? 'Saving...' : 'Save Packages Configuration'}
+                        {savingPackages
+                          ? "Saving..."
+                          : "Save Packages Configuration"}
                       </Button>
                     </div>
                   </>
@@ -718,4 +983,4 @@ export default function SettingsPage() {
       </div>
     </AdminLayout>
   );
-} 
+}

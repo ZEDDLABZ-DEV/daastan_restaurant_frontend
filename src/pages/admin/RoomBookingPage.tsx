@@ -278,6 +278,12 @@ export default function RoomBookingPage() {
   const [fingerprintScanning, setFingerprintScanning] = useState(false);
   const [fingerprintSuccess, setFingerprintSuccess] = useState(false);
 
+  // Bills Tab Filter & Search state (Defaulting to Today's date)
+  const [billFilterMode, setBillFilterMode] = useState<"TODAY" | "3_DAYS" | "7_DAYS" | "30_DAYS" | "ALL" | "CUSTOM">("TODAY");
+  const [billStartDate, setBillStartDate] = useState<string>("");
+  const [billEndDate, setBillEndDate] = useState<string>("");
+  const [billSearchQuery, setBillSearchQuery] = useState<string>("");
+
   // Helper datetime functions for local ISO format YYYY-MM-DDTHH:mm
   const getCurrentLocalDateTime = () => {
     const d = new Date();
@@ -390,6 +396,68 @@ export default function RoomBookingPage() {
     threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
     threeDaysAgo.setHours(0, 0, 0, 0);
     return bookingDate >= threeDaysAgo;
+  };
+
+  const getFilteredBills = (bookingList: any[]) => {
+    return bookingList.filter((booking) => {
+      const rawDate = booking.checkOutTime || booking.checkInTime || booking.createdAt;
+      if (rawDate) {
+        const bookingDate = new Date(rawDate);
+        const now = new Date();
+
+        if (billFilterMode === "TODAY") {
+          const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+          const endToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+          if (bookingDate < startToday || bookingDate > endToday) return false;
+        } else if (billFilterMode === "3_DAYS") {
+          const threeDaysAgo = new Date();
+          threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
+          threeDaysAgo.setHours(0, 0, 0, 0);
+          if (bookingDate < threeDaysAgo) return false;
+        } else if (billFilterMode === "7_DAYS") {
+          const sevenDaysAgo = new Date();
+          sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+          sevenDaysAgo.setHours(0, 0, 0, 0);
+          if (bookingDate < sevenDaysAgo) return false;
+        } else if (billFilterMode === "30_DAYS") {
+          const thirtyDaysAgo = new Date();
+          thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+          thirtyDaysAgo.setHours(0, 0, 0, 0);
+          if (bookingDate < thirtyDaysAgo) return false;
+        } else if (billFilterMode === "CUSTOM") {
+          if (billStartDate) {
+            const start = new Date(`${billStartDate}T00:00:00`);
+            if (bookingDate < start) return false;
+          }
+          if (billEndDate) {
+            const end = new Date(`${billEndDate}T23:59:59`);
+            if (bookingDate > end) return false;
+          }
+        }
+      }
+
+      const query = billSearchQuery.trim().toLowerCase();
+      if (query) {
+        const customerName = (booking.customerName || "").toLowerCase();
+        const customerPhone = (booking.customerPhone || "").toLowerCase();
+        const roomNumber = (booking.room?.roomNumber || "").toLowerCase();
+        const companyName = (booking.companyName || "").toLowerCase();
+        const formattedId = formatBookingNumber(booking.id, booking.bookingType).toLowerCase();
+        const rawId = booking.id.toString();
+
+        const matches =
+          customerName.includes(query) ||
+          customerPhone.includes(query) ||
+          roomNumber.includes(query) ||
+          companyName.includes(query) ||
+          formattedId.includes(query) ||
+          rawId.includes(query);
+
+        if (!matches) return false;
+      }
+
+      return true;
+    });
   };
 
   const PrintBillDropdownButton = ({
@@ -570,6 +638,15 @@ export default function RoomBookingPage() {
         console.log(
           "No custom corporate room booking prefix found, using default",
         );
+      }
+
+      try {
+        const filterSetting = await settingsApi.getSetting("defaultBillFilter");
+        if (filterSetting && filterSetting.value && filterSetting.value.mode) {
+          setBillFilterMode(filterSetting.value.mode);
+        }
+      } catch {
+        console.log("No custom default bill filter mode found, using TODAY");
       }
     } catch (error) {
       console.error("Error fetching data:", error);
@@ -1919,27 +1996,175 @@ export default function RoomBookingPage() {
 
           {/* Generated Bills Tab */}
           <TabsContent value="bills" className="space-y-4">
-            <div className="flex items-center justify-between bg-indigo-50/60 border border-indigo-100 p-3 rounded-lg text-xs text-indigo-900">
-              <span className="font-semibold flex items-center gap-1.5">
-                <Calendar className="h-4 w-4 text-indigo-600" />
-                Showing Bills from the Last 3 Days
-              </span>
-              <span className="text-[11px] text-indigo-700 bg-white px-2 py-0.5 rounded border border-indigo-200 font-medium">
-                {bookings.filter(isWithinLastThreeDays).length} Bills Found
-              </span>
+            <div className="bg-white border border-indigo-100 p-4 rounded-xl shadow-sm space-y-3">
+              {/* Filter Header & Preset Buttons */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100">
+                <div className="flex items-center gap-2">
+                  <Receipt className="h-5 w-5 text-indigo-600 shrink-0" />
+                  <div>
+                    <h3 className="font-bold text-sm text-gray-900">Room Booking Bills</h3>
+                    <p className="text-xs text-gray-500">
+                      {billFilterMode === "TODAY" && "Showing today's bills"}
+                      {billFilterMode === "3_DAYS" && "Showing bills from the last 3 days"}
+                      {billFilterMode === "7_DAYS" && "Showing bills from the last 7 days"}
+                      {billFilterMode === "30_DAYS" && "Showing bills from the last 30 days"}
+                      {billFilterMode === "ALL" && "Showing all historical bills"}
+                      {billFilterMode === "CUSTOM" && "Showing bills for custom date range"}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-3 py-1 rounded-full">
+                    {getFilteredBills(bookings).length} Bills Found
+                  </span>
+                </div>
+              </div>
+
+              {/* Search & Filter Controls */}
+              <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
+                {/* Search Input for Bills */}
+                <div className="relative flex-1 min-w-[240px]">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                  <Input
+                    placeholder="Search bill #, guest name, room #, phone, company..."
+                    value={billSearchQuery}
+                    onChange={(e) => setBillSearchQuery(e.target.value)}
+                    className="pl-9 h-9 text-xs border-gray-200 focus:border-indigo-500"
+                  />
+                  {billSearchQuery && (
+                    <button
+                      onClick={() => setBillSearchQuery("")}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-xs"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+
+                {/* Preset Range Buttons */}
+                <div className="flex flex-wrap items-center gap-1.5 bg-gray-50 p-1 rounded-lg border border-gray-200">
+                  <button
+                    type="button"
+                    onClick={() => setBillFilterMode("TODAY")}
+                    className={`px-3 py-1 rounded-md text-xs font-semibold transition-all ${
+                      billFilterMode === "TODAY"
+                        ? "bg-indigo-600 text-white shadow-sm"
+                        : "text-gray-600 hover:text-gray-900 hover:bg-gray-200/60"
+                    }`}
+                  >
+                    Today
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBillFilterMode("3_DAYS")}
+                    className={`px-3 py-1 rounded-md text-xs font-semibold transition-all ${
+                      billFilterMode === "3_DAYS"
+                        ? "bg-indigo-600 text-white shadow-sm"
+                        : "text-gray-600 hover:text-gray-900 hover:bg-gray-200/60"
+                    }`}
+                  >
+                    Last 3 Days
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBillFilterMode("7_DAYS")}
+                    className={`px-3 py-1 rounded-md text-xs font-semibold transition-all ${
+                      billFilterMode === "7_DAYS"
+                        ? "bg-indigo-600 text-white shadow-sm"
+                        : "text-gray-600 hover:text-gray-900 hover:bg-gray-200/60"
+                    }`}
+                  >
+                    Last 7 Days
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBillFilterMode("30_DAYS")}
+                    className={`px-3 py-1 rounded-md text-xs font-semibold transition-all ${
+                      billFilterMode === "30_DAYS"
+                        ? "bg-indigo-600 text-white shadow-sm"
+                        : "text-gray-600 hover:text-gray-900 hover:bg-gray-200/60"
+                    }`}
+                  >
+                    Last 30 Days
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBillFilterMode("ALL")}
+                    className={`px-3 py-1 rounded-md text-xs font-semibold transition-all ${
+                      billFilterMode === "ALL"
+                        ? "bg-indigo-600 text-white shadow-sm"
+                        : "text-gray-600 hover:text-gray-900 hover:bg-gray-200/60"
+                    }`}
+                  >
+                    All
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBillFilterMode("CUSTOM")}
+                    className={`px-3 py-1 rounded-md text-xs font-semibold transition-all ${
+                      billFilterMode === "CUSTOM"
+                        ? "bg-indigo-600 text-white shadow-sm"
+                        : "text-gray-600 hover:text-gray-900 hover:bg-gray-200/60"
+                    }`}
+                  >
+                    Custom Date
+                  </button>
+                </div>
+              </div>
+
+              {/* Custom Date Range Pickers */}
+              {billFilterMode === "CUSTOM" && (
+                <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-gray-100 bg-indigo-50/40 p-2.5 rounded-lg border border-indigo-100">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-medium text-gray-700">From:</span>
+                    <Input
+                      type="date"
+                      value={billStartDate}
+                      onChange={(e) => setBillStartDate(e.target.value)}
+                      className="h-8 text-xs bg-white border-gray-200 w-36"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-medium text-gray-700">To:</span>
+                    <Input
+                      type="date"
+                      value={billEndDate}
+                      onChange={(e) => setBillEndDate(e.target.value)}
+                      className="h-8 text-xs bg-white border-gray-200 w-36"
+                    />
+                  </div>
+                  {(billStartDate || billEndDate) && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setBillStartDate("");
+                        setBillEndDate("");
+                      }}
+                      className="h-8 text-xs text-gray-500 hover:text-gray-800"
+                    >
+                      Clear Dates
+                    </Button>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {getFilteredAndSortedBookings(
-                bookings.filter(isWithinLastThreeDays),
+                getFilteredBills(bookings),
               ).length === 0 ? (
-                <div className="col-span-full text-center py-12 text-muted-foreground bg-gray-50 rounded-lg border border-dashed">
-                  No room booking bills generated in the last 3 days matching
-                  search criteria.
+                <div className="col-span-full text-center py-12 text-muted-foreground bg-gray-50 rounded-xl border border-dashed flex flex-col items-center justify-center">
+                  <Receipt className="h-10 w-10 text-gray-400 mb-2 opacity-50" />
+                  <p className="font-semibold text-gray-700">No bills found</p>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    No room booking bills match the selected date filter or search query.
+                  </p>
                 </div>
               ) : (
                 getFilteredAndSortedBookings(
-                  bookings.filter(isWithinLastThreeDays),
+                  getFilteredBills(bookings),
                 ).map((booking) => {
                   const invoice = calculateInvoiceBill(booking);
                   return (
