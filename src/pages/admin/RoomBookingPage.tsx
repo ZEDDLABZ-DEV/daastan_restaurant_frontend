@@ -288,6 +288,10 @@ export default function RoomBookingPage() {
   const [fingerprintScanning, setFingerprintScanning] = useState(false);
   const [fingerprintSuccess, setFingerprintSuccess] = useState(false);
 
+  // Global GST settings state
+  const [gstPercentage, setGstPercentage] = useState<number>(18);
+  const [isGlobalGstApplicable, setIsGlobalGstApplicable] = useState<boolean>(true);
+
   // Bills Tab Filter & Search state (Defaulting to Today's date)
   const [billFilterMode, setBillFilterMode] = useState<"TODAY" | "3_DAYS" | "7_DAYS" | "30_DAYS" | "ALL" | "CUSTOM">("TODAY");
   const [allowedBillFilterModes, setAllowedBillFilterModes] = useState<string[]>(["TODAY", "3_DAYS"]);
@@ -494,6 +498,7 @@ export default function RoomBookingPage() {
         bookingPrefix,
         corporateBookingPrefix,
         type,
+        gstPercentage,
       );
       toast.success(
         `${type === "COMBINED" ? "Combined" : type === "ROOM_ONLY" ? "Room Stay" : "Food & Beverage"} bill sent to printer!`,
@@ -568,7 +573,9 @@ export default function RoomBookingPage() {
       : 0;
     const roomSubtotal = Number(booking.totalAmount || 0);
     const roomBase = Math.max(0, roomSubtotal - extraBedding); // room stay charge including GST
-    const gst = booking.isGstApplicable ? (roomBase * 18) / 118 : 0;
+    const isGstEnabled = isGlobalGstApplicable && booking.isGstApplicable !== false;
+    const rate = Number(gstPercentage || 18);
+    const gst = isGstEnabled ? (roomBase * rate) / (100 + rate) : 0;
     const roomBaseExclGst = roomBase - gst;
     const foodOrdersTotal = booking.foodOrders
       ? booking.foodOrders.reduce(
@@ -627,6 +634,16 @@ export default function RoomBookingPage() {
         }
       } catch (e) {
         console.error("Failed to fetch extraBeddingCost setting", e);
+      }
+
+      try {
+        const gstConfig = await settingsApi.getGstSettings();
+        if (gstConfig) {
+          setGstPercentage(gstConfig.gstPercentage ?? 18);
+          setIsGlobalGstApplicable(gstConfig.isGstApplicable ?? true);
+        }
+      } catch {
+        console.log("No custom GST settings found");
       }
 
       try {
@@ -767,6 +784,8 @@ export default function RoomBookingPage() {
           createdBooking,
           bookingPrefix,
           corporateBookingPrefix,
+          "COMBINED",
+          gstPercentage,
         );
       }
 
@@ -946,6 +965,8 @@ export default function RoomBookingPage() {
       bookingToPrint,
       bookingPrefix,
       corporateBookingPrefix,
+      "COMBINED",
+      gstPercentage,
     );
     toast.success("Bill sent to printer!");
   };
@@ -1001,6 +1022,8 @@ export default function RoomBookingPage() {
         bookingToPrint,
         bookingPrefix,
         corporateBookingPrefix,
+        "COMBINED",
+        gstPercentage,
       );
     } catch (error) {
       console.error("Error checking out room:", error);
@@ -2323,7 +2346,7 @@ export default function RoomBookingPage() {
                           )}
                           {booking.isGstApplicable && (
                             <div className="flex justify-between text-amber-700 font-medium">
-                              <span>GST (18%):</span>
+                              <span>GST ({gstPercentage}%):</span>
                               <span>{formatPrice(invoice.gst)}</span>
                             </div>
                           )}
@@ -3576,7 +3599,7 @@ export default function RoomBookingPage() {
                           <span className="text-gray-500">GST Status</span>
                           <span className="font-medium text-gray-900">
                             {selectedBooking.isGstApplicable
-                              ? "GST Included (18%)"
+                              ? `GST Included (${gstPercentage}%)`
                               : "GST Exempt"}
                           </span>
                         </div>
@@ -4420,7 +4443,7 @@ export default function RoomBookingPage() {
                                   </span>
                                 </div>
                                 <div className="flex justify-between">
-                                  <span>CGST (9%):</span>
+                                  <span>CGST ({(gstPercentage / 2).toFixed(1)}%):</span>
                                   <span>
                                     {formatPrice(
                                       calculateInvoiceBill(checkoutBooking)
@@ -4429,7 +4452,7 @@ export default function RoomBookingPage() {
                                   </span>
                                 </div>
                                 <div className="flex justify-between">
-                                  <span>SGST (9%):</span>
+                                  <span>SGST ({(gstPercentage / 2).toFixed(1)}%):</span>
                                   <span>
                                     {formatPrice(
                                       calculateInvoiceBill(checkoutBooking)
@@ -4438,7 +4461,7 @@ export default function RoomBookingPage() {
                                   </span>
                                 </div>
                                 <div className="flex justify-between font-bold border-t border-amber-200/50 pt-1 mt-1">
-                                  <span>Total GST (18%):</span>
+                                  <span>Total GST ({gstPercentage}%):</span>
                                   <span>
                                     {formatPrice(
                                       calculateInvoiceBill(checkoutBooking).gst,
@@ -4448,7 +4471,7 @@ export default function RoomBookingPage() {
                               </div>
                             ) : (
                               <div className="flex justify-between text-amber-700 font-medium">
-                                <span>GST (18% included):</span>
+                                <span>GST ({gstPercentage}% included):</span>
                                 <span>
                                   {formatPrice(
                                     calculateInvoiceBill(checkoutBooking).gst,

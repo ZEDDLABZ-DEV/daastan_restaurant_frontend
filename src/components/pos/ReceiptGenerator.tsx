@@ -649,7 +649,8 @@ export const generateRoomBookingReceipt = (
   booking: any,
   bookingPrefix = "DN-",
   corporateBookingPrefix = "CORP-",
-  billType: 'COMBINED' | 'ROOM_ONLY' | 'FOOD_ONLY' = 'COMBINED'
+  billType: 'COMBINED' | 'ROOM_ONLY' | 'FOOD_ONLY' = 'COMBINED',
+  gstRate: number = 18
 ) => {
   const printWindow = window.open("", "_blank", "width=800,height=900");
   if (!printWindow) return;
@@ -966,7 +967,8 @@ export const generateRoomBookingReceipt = (
   const extraBedding = booking.hasExtraBedding ? Number(booking.extraBeddingCount || 0) * extraBeddingCost : 0;
   const roomSubtotal = Number(booking.totalAmount || 0);
   const roomBase = Math.max(0, roomSubtotal - extraBedding);
-  const gst = booking.isGstApplicable ? (roomBase * 18) / 118 : 0;
+  const effectiveGstRate = Number(booking.gstPercentage || gstRate || 18);
+  const gst = booking.isGstApplicable ? (roomBase * effectiveGstRate) / (100 + effectiveGstRate) : 0;
   const roomBaseExclGst = roomBase - gst;
   const foodOrdersTotal = booking.foodOrders
     ? booking.foodOrders.reduce((sum: number, order: any) => sum + Number(order.total), 0)
@@ -1046,7 +1048,7 @@ export const generateRoomBookingReceipt = (
             <tbody>
               <tr><td>Room Rent / Stay Charges (Excl. GST)</td><td style="text-align: right;">₹${roomBaseExclGst.toFixed(2)}</td></tr>
               ${booking.hasExtraBedding ? `<tr><td>Extra Bedding Charge (${booking.extraBeddingCount}x)</td><td style="text-align: right;">₹${extraBedding.toFixed(2)}</td></tr>` : ''}
-              ${booking.isGstApplicable ? `<tr><td>Goods & Services Tax (GST 18%)</td><td style="text-align: right;">₹${gst.toFixed(2)}</td></tr>` : ''}
+              ${booking.isGstApplicable ? `<tr><td>Goods & Services Tax (GST ${effectiveGstRate}%)</td><td style="text-align: right;">₹${gst.toFixed(2)}</td></tr>` : ''}
             </tbody>
           </table>
         </div>` : ''}

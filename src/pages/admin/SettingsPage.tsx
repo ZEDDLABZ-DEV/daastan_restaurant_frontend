@@ -444,7 +444,7 @@ export default function SettingsPage() {
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-indigo-50 border border-indigo-100 rounded-xl">
                             <div>
                               <span className="text-xs text-indigo-750 uppercase tracking-wider block font-bold">
-                                CGST (9% split)
+                                CGST ({(gstSettings.gstPercentage / 2).toFixed(2)}% split)
                               </span>
                               <span className="text-lg font-bold text-indigo-950">
                                 {(gstSettings.gstPercentage / 2).toFixed(2)}%
@@ -452,7 +452,7 @@ export default function SettingsPage() {
                             </div>
                             <div>
                               <span className="text-xs text-indigo-750 uppercase tracking-wider block font-bold">
-                                SGST (9% split)
+                                SGST ({(gstSettings.gstPercentage / 2).toFixed(2)}% split)
                               </span>
                               <span className="text-lg font-bold text-indigo-950">
                                 {(gstSettings.gstPercentage / 2).toFixed(2)}%
