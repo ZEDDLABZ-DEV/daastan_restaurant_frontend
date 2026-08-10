@@ -912,7 +912,7 @@ export default function RoomBookingPage() {
     if (!categories || categories.length === 0) return true;
     const checkedCount = categories.filter((category) => {
       const state = getChecklistItemState(room, category);
-      return state.checked && state.doubleChecked;
+      return state.checked || state.doubleChecked;
     }).length;
     return checkedCount === categories.length;
   };
