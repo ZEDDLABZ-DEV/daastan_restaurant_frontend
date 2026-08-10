@@ -4495,11 +4495,14 @@ export default function RoomBookingPage() {
                     Cancel
                   </Button>
                   <div className="flex items-center gap-2 w-full sm:w-auto">
-                    <PrintBillDropdownButton
-                      booking={checkoutBooking}
-                      size="default"
+                    <Button
+                      variant="outline"
+                      onClick={handlePrintBillInCheckout}
                       className="border-indigo-600 text-indigo-600 hover:bg-indigo-50 flex items-center gap-1.5 flex-1 sm:flex-none h-9 text-sm font-medium"
-                    />
+                    >
+                      <Printer className="h-4 w-4" />
+                      Print Bill
+                    </Button>
                     <Button
                       onClick={() => setCheckoutStep(2)}
                       className="bg-indigo-600 hover:bg-indigo-700 text-white flex items-center gap-1.5 flex-1 sm:flex-none font-medium"
