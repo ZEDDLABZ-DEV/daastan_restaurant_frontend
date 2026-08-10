@@ -2447,7 +2447,7 @@ export default function BanquetHallPage() {
           onValueChange={setActiveMainTab}
           className="w-full print:hidden"
         >
-          <TabsList className="grid w-full grid-cols-4 p-1 bg-accent/15 rounded-xl border border-accent/10">
+          <TabsList className="grid w-full grid-cols-2 md:grid-cols-5 p-1 bg-accent/15 rounded-xl border border-accent/10">
             <TabsTrigger
               value="calendar"
               className="flex items-center gap-2 rounded-lg py-2.5 transition-all"
@@ -2483,6 +2483,18 @@ export default function BanquetHallPage() {
               {pendingPayments.length > 0 && (
                 <span className="ml-1 px-1.5 py-0.5 bg-rose-500 text-white rounded-full text-[10px] font-bold">
                   {pendingPayments.length}
+                </span>
+              )}
+            </TabsTrigger>
+            <TabsTrigger
+              value="cancelled"
+              className="flex items-center gap-2 rounded-lg py-2.5 transition-all"
+            >
+              <XCircle className="h-4.5 w-4.5 text-red-500" />
+              Cancelled Bookings
+              {bookings.filter((b) => b.status === "CANCELLED").length > 0 && (
+                <span className="ml-1 px-1.5 py-0.5 bg-red-500 text-white rounded-full text-[10px] font-bold">
+                  {bookings.filter((b) => b.status === "CANCELLED").length}
                 </span>
               )}
             </TabsTrigger>
@@ -3205,6 +3217,125 @@ export default function BanquetHallPage() {
                       </div>
                     );
                   })
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Cancelled Bookings */}
+          <TabsContent
+            value="cancelled"
+            className="mt-6 focus-visible:outline-none"
+          >
+            <Card className="border-red-500/20 shadow-xl overflow-hidden bg-gradient-to-br from-card via-card to-red-500/5">
+              <CardHeader className="border-b pb-4 bg-red-500/5 flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle className="text-xl font-bold text-red-600 flex items-center gap-2">
+                    <XCircle className="h-5 w-5" /> Cancelled Events & Inquiries
+                  </CardTitle>
+                  <CardDescription>
+                    Review all banquet hall inquiries and bookings that were cancelled.
+                  </CardDescription>
+                </div>
+                <Badge
+                  variant="outline"
+                  className="bg-red-500/10 text-red-600 border-red-500/20 font-bold"
+                >
+                  {bookings.filter((b) => b.status === "CANCELLED").length} Cancelled Events
+                </Badge>
+              </CardHeader>
+              <CardContent className="p-4 space-y-4">
+                {bookings.filter((b) => b.status === "CANCELLED").length === 0 ? (
+                  <div className="text-center py-16 text-muted-foreground flex flex-col items-center justify-center">
+                    <CheckCircle className="h-12 w-12 text-emerald-500 mb-3" />
+                    <p className="text-base font-semibold text-foreground">
+                      No cancelled events found
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      All created banquet hall inquiries and bookings remain active.
+                    </p>
+                  </div>
+                ) : (
+                  bookings
+                    .filter((b) => b.status === "CANCELLED")
+                    .map((booking) => (
+                      <div
+                        key={booking.id}
+                        className="p-5 border border-red-500/20 rounded-2xl bg-red-500/[0.02] hover:bg-red-500/[0.05] transition-all shadow-sm relative overflow-hidden flex flex-col md:flex-row justify-between items-start md:items-center gap-4"
+                      >
+                        <div className="absolute left-0 top-0 w-1.5 h-full bg-red-500" />
+
+                        {/* Customer & Event Info */}
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <h4 className="font-extrabold text-base text-foreground">
+                              {booking.customerName}
+                            </h4>
+                            <Badge
+                              variant="outline"
+                              className="bg-red-500/10 text-red-600 border-red-500/20 text-[10px] font-bold"
+                            >
+                              CANCELLED
+                            </Badge>
+                          </div>
+                          <p className="text-xs text-muted-foreground flex items-center gap-1">
+                            <Phone className="h-3 w-3" /> {booking.customerPhone}
+                          </p>
+                          <p className="text-xs text-primary font-semibold">
+                            {booking.eventType} - {booking.hall?.name}
+                          </p>
+                        </div>
+
+                        {/* Schedule & Guest Count */}
+                        <div className="space-y-1 text-left md:text-center">
+                          <p className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
+                            <Clock className="h-3 w-3 text-primary" />
+                            {formatBookingRange(booking)}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            Guest Count: <span className="font-bold text-foreground">{booking.guestCount} Guests</span>
+                          </p>
+                        </div>
+
+                        {/* Financials & Actions */}
+                        <div className="flex items-center justify-between md:justify-end gap-4 w-full md:w-auto border-t md:border-t-0 pt-3 md:pt-0">
+                          <div className="text-right">
+                            <p className="text-xs text-muted-foreground">Total Value</p>
+                            <p className="font-black text-lg text-foreground">
+                              ₹{Number(booking.totalAmount || 0).toFixed(2)}
+                            </p>
+                          </div>
+
+                          <div className="flex gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setSelectedBookingDetails(booking)}
+                              className="text-xs font-bold rounded-xl"
+                            >
+                              Details
+                            </Button>
+                            <Button
+                              size="sm"
+                              onClick={async () => {
+                                try {
+                                  await banquetApi.updateBooking(booking.id, {
+                                    status: "INQUIRY",
+                                  });
+                                  toast.success("Event status restored to Inquiry!");
+                                  loadData();
+                                } catch (e: any) {
+                                  toast.error("Failed to restore event status");
+                                }
+                              }}
+                              className="bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold rounded-xl"
+                            >
+                              Re-Open Inquiry
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    ))
                 )}
               </CardContent>
             </Card>
