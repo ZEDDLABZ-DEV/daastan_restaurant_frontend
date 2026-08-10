@@ -248,11 +248,21 @@ export default function RoomBookingPage() {
   };
 
   // Checkout Confirmation state
+  interface PaymentSplit {
+    id: string;
+    method: "CASH" | "CARD" | "UPI" | "BANK_TRANSFER" | "CHEQUE";
+    amount: string;
+  }
+
   const [checkoutConfirmOpen, setCheckoutConfirmOpen] = useState(false);
   const [checkoutBooking, setCheckoutBooking] = useState<any | null>(null);
   const [checkoutPaymentMethod, setCheckoutPaymentMethod] = useState("CASH");
   const [checkoutNotes, setCheckoutNotes] = useState("");
   const [checkoutStep, setCheckoutStep] = useState<1 | 2>(1);
+  const [isSplitPayment, setIsSplitPayment] = useState<boolean>(false);
+  const [paymentSplits, setPaymentSplits] = useState<PaymentSplit[]>([
+    { id: "1", method: "CASH", amount: "" },
+  ]);
   const [checkoutExtraExpenses, setCheckoutExtraExpenses] = useState<
     Array<{ description: string; price: number }>
   >([]);
@@ -890,15 +900,28 @@ export default function RoomBookingPage() {
 
   const openCheckoutConfirm = (booking: any) => {
     const currentCheckoutTime = new Date().toISOString();
-    setCheckoutBooking({
+    const preparedBooking = {
       ...booking,
       checkOutTime: currentCheckoutTime,
-    });
+    };
+    const invoice = calculateInvoiceBill(preparedBooking);
+
+    setCheckoutBooking(preparedBooking);
     setCheckoutPaymentMethod("CASH");
     setCheckoutNotes("");
     setCheckoutStep(1);
     setCheckoutExtraExpenses([]);
     setCheckoutExpenseForm({ description: "", price: "" });
+
+    setIsSplitPayment(false);
+    setPaymentSplits([
+      {
+        id: "1",
+        method: "CASH",
+        amount: invoice.netOutstanding > 0 ? invoice.netOutstanding.toString() : "0",
+      },
+    ]);
+
     setCheckoutConfirmOpen(true);
   };
 
@@ -922,6 +945,18 @@ export default function RoomBookingPage() {
     try {
       const invoice = calculateInvoiceBill(checkoutBooking);
       let fullNotes = checkoutNotes || "";
+      let finalPaymentMethod = checkoutPaymentMethod;
+
+      if (isSplitPayment && paymentSplits.length > 0) {
+        const splitBreakdown = paymentSplits
+          .map((s) => `${s.method}: ₹${(parseFloat(s.amount) || 0).toLocaleString('en-IN')}`)
+          .join(", ");
+
+        finalPaymentMethod = "SPLIT";
+        const splitNote = `Split Payments: ${splitBreakdown}`;
+        fullNotes = fullNotes ? `${fullNotes} | ${splitNote}` : splitNote;
+      }
+
       if (checkoutExtraExpenses.length > 0) {
         const extraDesc = checkoutExtraExpenses
           .map((e) => `${e.description} (₹${e.price})`)
@@ -936,7 +971,7 @@ export default function RoomBookingPage() {
         {
           checkOutTime: new Date().toISOString(),
           finalAmount: invoice.totalInvoice,
-          paymentMethod: checkoutPaymentMethod,
+          paymentMethod: finalPaymentMethod,
           notes: fullNotes || undefined,
         },
       );
@@ -4670,40 +4705,195 @@ export default function RoomBookingPage() {
                       </div>
                     </div>
 
-                    <div className="space-y-3">
-                      <div className="space-y-2">
-                        <Label className="text-sm font-semibold">
-                          Select Checkout Payment Method
-                        </Label>
-                        <div className="flex flex-wrap gap-2">
-                          {["CASH", "CARD", "UPI", "BANK_TRANSFER", "CHEQUE"].map((method) => (
-                            <Button
-                              key={method}
-                              type="button"
-                              variant={
-                                checkoutPaymentMethod === method
-                                  ? "default"
-                                  : "outline"
-                              }
-                              className={`flex-1 font-semibold text-xs py-1.5 ${checkoutPaymentMethod === method ? "bg-indigo-600 hover:bg-indigo-700 text-white" : ""}`}
-                              onClick={() => setCheckoutPaymentMethod(method)}
-                            >
-                              {method.replace("_", " ")}
-                            </Button>
-                          ))}
+                    {/* Single vs. Multi / Split Payment Toggle */}
+                    <div className="flex items-center justify-between bg-gray-100 p-1 rounded-xl border border-gray-200">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsSplitPayment(false);
+                          const netDue = calculateInvoiceBill(checkoutBooking).netOutstanding;
+                          setPaymentSplits([
+                            { id: "1", method: (checkoutPaymentMethod as any) || "CASH", amount: netDue.toString() }
+                          ]);
+                        }}
+                        className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all ${
+                          !isSplitPayment
+                            ? "bg-white text-indigo-900 shadow-sm border border-gray-200"
+                            : "text-gray-600 hover:text-gray-900"
+                        }`}
+                      >
+                        Single Payment Method
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsSplitPayment(true);
+                          const netDue = calculateInvoiceBill(checkoutBooking).netOutstanding;
+                          const half = (netDue / 2).toFixed(2);
+                          setPaymentSplits([
+                            { id: "1", method: "CASH", amount: half },
+                            { id: "2", method: "CARD", amount: (netDue - parseFloat(half)).toFixed(2) }
+                          ]);
+                        }}
+                        className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition-all ${
+                          isSplitPayment
+                            ? "bg-indigo-600 text-white shadow-sm"
+                            : "text-gray-600 hover:text-gray-900"
+                        }`}
+                      >
+                        Multi / Split Payment
+                      </button>
+                    </div>
+
+                    {!isSplitPayment ? (
+                      /* Single Payment Method */
+                      <div className="space-y-3">
+                        <div className="space-y-2">
+                          <Label className="text-sm font-semibold">
+                            Select Checkout Payment Method
+                          </Label>
+                          <div className="flex flex-wrap gap-2">
+                            {["CASH", "CARD", "UPI", "BANK_TRANSFER", "CHEQUE"].map((method) => (
+                              <Button
+                                key={method}
+                                type="button"
+                                variant={
+                                  checkoutPaymentMethod === method
+                                    ? "default"
+                                    : "outline"
+                                }
+                                className={`flex-1 font-semibold text-xs py-1.5 ${checkoutPaymentMethod === method ? "bg-indigo-600 hover:bg-indigo-700 text-white" : ""}`}
+                                onClick={() => {
+                                  setCheckoutPaymentMethod(method);
+                                  const netDue = calculateInvoiceBill(checkoutBooking).netOutstanding;
+                                  setPaymentSplits([{ id: "1", method: method as any, amount: netDue.toString() }]);
+                                }}
+                              >
+                                {method.replace("_", " ")}
+                              </Button>
+                            ))}
+                          </div>
                         </div>
                       </div>
+                    ) : (
+                      /* Multi / Split Payment Methods */
+                      <div className="space-y-3 border border-indigo-100 p-3.5 rounded-xl bg-indigo-50/20">
+                        <div className="flex items-center justify-between pb-1.5 border-b border-indigo-100">
+                          <Label className="text-xs font-bold text-indigo-950 uppercase tracking-wider">
+                            Split Payment Method Breakdown
+                          </Label>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              const netDue = calculateInvoiceBill(checkoutBooking).netOutstanding;
+                              const currentAllocated = paymentSplits.reduce((acc, curr) => acc + (parseFloat(curr.amount) || 0), 0);
+                              const remaining = Math.max(0, netDue - currentAllocated);
+                              setPaymentSplits([
+                                ...paymentSplits,
+                                { id: Date.now().toString(), method: "UPI", amount: remaining > 0 ? remaining.toFixed(2) : "0" }
+                              ]);
+                            }}
+                            className="h-7 text-xs border-indigo-300 text-indigo-700 hover:bg-indigo-50 font-semibold"
+                          >
+                            <Plus className="h-3.5 w-3.5 mr-1" /> Add Payment Method
+                          </Button>
+                        </div>
 
-                      <div className="space-y-2">
-                        <Label className="text-sm font-semibold">
-                          Checkout Notes / Reference (Optional)
-                        </Label>
-                        <Input
-                          placeholder="e.g. Transaction ID / Cheque # or checkout notes..."
-                          value={checkoutNotes}
-                          onChange={(e) => setCheckoutNotes(e.target.value)}
-                        />
+                        <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                          {paymentSplits.map((split, index) => (
+                            <div key={split.id} className="flex items-center gap-2 bg-white p-2 rounded-lg border border-gray-200 shadow-sm">
+                              <span className="text-xs font-bold text-gray-500 w-5 text-center">#{index + 1}</span>
+                              <Select
+                                value={split.method}
+                                onValueChange={(val: any) => {
+                                  setPaymentSplits(paymentSplits.map(s => s.id === split.id ? { ...s, method: val } : s));
+                                }}
+                              >
+                                <SelectTrigger className="h-8 text-xs font-semibold w-44">
+                                  <SelectValue placeholder="Method" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="CASH">Cash</SelectItem>
+                                  <SelectItem value="CARD">Credit / Debit Card</SelectItem>
+                                  <SelectItem value="UPI">UPI / QR Code</SelectItem>
+                                  <SelectItem value="BANK_TRANSFER">Bank Transfer</SelectItem>
+                                  <SelectItem value="CHEQUE">Cheque</SelectItem>
+                                </SelectContent>
+                              </Select>
+
+                              <div className="relative flex-1">
+                                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-500">₹</span>
+                                <Input
+                                  type="number"
+                                  min="0"
+                                  step="0.01"
+                                  placeholder="Amount"
+                                  value={split.amount}
+                                  onChange={(e) => {
+                                    setPaymentSplits(paymentSplits.map(s => s.id === split.id ? { ...s, amount: e.target.value } : s));
+                                  }}
+                                  className="pl-6 h-8 text-xs font-bold text-gray-900"
+                                />
+                              </div>
+
+                              {paymentSplits.length > 1 && (
+                                <Button
+                                  type="button"
+                                  size="icon"
+                                  variant="ghost"
+                                  onClick={() => setPaymentSplits(paymentSplits.filter(s => s.id !== split.id))}
+                                  className="h-8 w-8 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-full"
+                                  title="Remove method"
+                                >
+                                  ×
+                                </Button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+
+                        {/* Live Allocation Summary */}
+                        {(() => {
+                          const netDue = calculateInvoiceBill(checkoutBooking).netOutstanding;
+                          const totalAllocated = paymentSplits.reduce((acc, curr) => acc + (parseFloat(curr.amount) || 0), 0);
+                          const diff = Math.round((netDue - totalAllocated) * 100) / 100;
+
+                          return (
+                            <div className="flex items-center justify-between text-xs p-2 rounded-lg bg-white border border-gray-200">
+                              <div>
+                                <span className="text-gray-500 font-medium">Total Allocated: </span>
+                                <span className="font-bold text-gray-900">₹{totalAllocated.toFixed(2)}</span>
+                              </div>
+                              {Math.abs(diff) < 0.01 ? (
+                                <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 font-bold">
+                                  ✓ Fully Balanced (₹0.00)
+                                </span>
+                              ) : diff > 0 ? (
+                                <span className="text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 font-bold">
+                                  ⚠️ Unallocated: ₹{diff.toFixed(2)}
+                                </span>
+                              ) : (
+                                <span className="text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200 font-bold">
+                                  ℹ️ Overallocated: ₹{Math.abs(diff).toFixed(2)}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </div>
+                    )}
+
+                    <div className="space-y-2">
+                      <Label className="text-sm font-semibold">
+                        Checkout Notes / Reference (Optional)
+                      </Label>
+                      <Input
+                        placeholder="e.g. Transaction IDs / Cheque numbers or checkout notes..."
+                        value={checkoutNotes}
+                        onChange={(e) => setCheckoutNotes(e.target.value)}
+                      />
                     </div>
                   </div>
                 )}

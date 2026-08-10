@@ -1086,6 +1086,16 @@ export const generateRoomBookingReceipt = (
             <span class="label" style="color: #4f46e5;">Net Payable:</span>
             <span class="value">₹${netOutstanding.toFixed(2)}</span>
           </div>
+          ${booking.notes && booking.notes.includes('Split Payments:') ? `
+          <div style="font-size: 11px; margin-top: 8px; color: #3730a3; background: #eef2ff; padding: 6px 8px; border-radius: 6px; border: 1px solid #c7d2fe;">
+            <strong>Payment Method Breakdown:</strong><br/>
+            ${booking.notes.split('Split Payments:')[1].split('|')[0].trim()}
+          </div>
+          ` : `
+          <div style="font-size: 11px; margin-top: 6px; color: #475569;">
+            <strong>Payment Method:</strong> ${(booking.paymentMethod || 'CASH').replace('_', ' ')}
+          </div>
+          `}
         </div>
 
         <div class="footer">
