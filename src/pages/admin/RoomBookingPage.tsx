@@ -1647,11 +1647,7 @@ export default function RoomBookingPage() {
                                 </span>
                               )}
                             </div>
-                            <div className="flex items-center justify-between text-gray-600 text-[11px] pt-1 border-t border-emerald-100">
-                              <span className="flex items-center gap-1">
-                                <Users className="h-3.5 w-3.5 text-gray-500" />
-                                Max: {room.type?.maxOccupancy || 2} Guests
-                              </span>
+                            <div className="flex items-center justify-end text-gray-600 text-[11px] pt-1 border-t border-emerald-100">
                               <span className="text-emerald-700 font-medium bg-emerald-100/70 px-1.5 py-0.5 rounded text-[10px]">
                                 Ready for Guest
                               </span>
@@ -1670,11 +1666,7 @@ export default function RoomBookingPage() {
                                 </span>
                               )}
                             </div>
-                            <div className="flex items-center justify-between text-amber-900 text-[11px] pt-1 border-t border-amber-200/60">
-                              <span className="flex items-center gap-1">
-                                <Users className="h-3.5 w-3.5 text-amber-700" />
-                                Max: {room.type?.maxOccupancy || 2} Guests
-                              </span>
+                            <div className="flex items-center justify-end text-amber-900 text-[11px] pt-1 border-t border-amber-200/60">
                               <span className="text-amber-800 font-semibold bg-amber-100 px-1.5 py-0.5 rounded text-[10px]">
                                 Housekeeping Pending
                               </span>
