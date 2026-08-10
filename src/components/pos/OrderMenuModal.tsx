@@ -8,7 +8,7 @@ import { cartApi, CartItem } from '../../lib/api/cart';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { toast } from 'sonner';
-import { Plus } from 'lucide-react';
+import { Plus, Minus, Trash2 } from 'lucide-react';
 
 interface OrderMenuModalProps {
   open: boolean;
@@ -101,14 +101,37 @@ export default function OrderMenuModal({ open, onOpenChange, tableId, roomId, me
     }
   };
 
-  const handleAddToCart = async (item: any) => {
+  const handleUpdateQuantity = async (cartItemId: number, newQty: number) => {
+    if (newQty <= 0) {
+      await handleRemoveFromCart(cartItemId);
+      return;
+    }
     try {
       if (roomId) {
-        await cartApi.addToRoomCart(roomId, item.id, 1, false);
+        await cartApi.updateRoomCartItem(cartItemId, newQty);
       } else if (tableId) {
-        await cartApi.addToCart(tableId, item.id, 1, false);
+        await cartApi.updateCartItem(cartItemId, newQty);
       }
       fetchCart();
+    } catch {
+      toast.error('Failed to update quantity');
+    }
+  };
+
+  const handleAddToCart = async (item: any) => {
+    try {
+      const existing = cart.find((c) => c.itemId === item.id);
+      if (existing) {
+        // Increment quantity on existing item - no duplicate card created!
+        await handleUpdateQuantity(existing.id, existing.quantity + 1);
+      } else {
+        if (roomId) {
+          await cartApi.addToRoomCart(roomId, item.id, 1, false);
+        } else if (tableId) {
+          await cartApi.addToCart(tableId, item.id, 1, false);
+        }
+        fetchCart();
+      }
     } catch {
       toast.error('Failed to add item to cart');
     }
@@ -125,6 +148,13 @@ export default function OrderMenuModal({ open, onOpenChange, tableId, roomId, me
     } catch {
       toast.error('Failed to remove item from cart');
     }
+  };
+
+  const getItemUnitPrice = (cartItem: CartItem) => {
+    if (cartItem.isHalfPortion && cartItem.item?.halfPrice) {
+      return Number(cartItem.item.halfPrice);
+    }
+    return Number(cartItem.item?.fullPrice || 0);
   };
 
   const handlePlaceOrder = async () => {
@@ -223,25 +253,33 @@ export default function OrderMenuModal({ open, onOpenChange, tableId, roomId, me
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 auto-rows-fr">
-                {filteredItems.map(item => (
-                  <div key={item.id} className="relative group h-full">
-                    <MenuItemCard
-                      item={item}
-                      onEdit={() => {}}
-                      onDelete={() => {}}
-                      selectionMode={false}
-                      onSelect={() => {}}
-                      hideEdit={true}
-                    />
-                    <button
-                      className="absolute bottom-4 right-4 bg-primary text-white rounded-full p-2 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity hover:bg-primary/90 z-10"
-                      onClick={() => handleAddToCart(item)}
-                      title="Add to cart"
-                    >
-                      <Plus className="h-5 w-5" />
-                    </button>
-                  </div>
-                ))}
+                {filteredItems.map(item => {
+                  const existingCartItem = cart.find(c => c.itemId === item.id);
+                  return (
+                    <div key={item.id} className="relative group h-full">
+                      <MenuItemCard
+                        item={item}
+                        onEdit={() => {}}
+                        onDelete={() => {}}
+                        selectionMode={false}
+                        onSelect={() => {}}
+                        hideEdit={true}
+                      />
+                      {existingCartItem && (
+                        <div className="absolute top-2 right-2 bg-indigo-600 text-white text-xs font-extrabold px-2 py-0.5 rounded-full shadow z-10">
+                          In Cart: {existingCartItem.quantity}
+                        </div>
+                      )}
+                      <button
+                        className="absolute bottom-4 right-4 bg-primary text-white rounded-full p-2 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity hover:bg-primary/90 z-10"
+                        onClick={() => handleAddToCart(item)}
+                        title="Add to cart"
+                      >
+                        <Plus className="h-5 w-5" />
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -257,37 +295,85 @@ export default function OrderMenuModal({ open, onOpenChange, tableId, roomId, me
                   </div>
                 </div>
               ) : (
-                <ul className="space-y-2">
-                  {cart.map(cartItem => (
-                    <li key={cartItem.id} className="flex items-start justify-between p-3 bg-white rounded-lg border border-gray-200 hover:border-gray-300 transition-colors">
-                      <div className="flex-1 min-w-0">
-                        <div className="font-medium text-sm truncate">{cartItem.item.name}</div>
-                        <div className="text-xs text-gray-500 mt-1">Qty: {cartItem.quantity}</div>
-                        <div className="text-sm font-semibold text-gray-700 mt-1">
-                          ₹{(cartItem.item.fullPrice * cartItem.quantity).toFixed(2)}
+                <ul className="space-y-2.5">
+                  {cart.map(cartItem => {
+                    const unitPrice = getItemUnitPrice(cartItem);
+                    const itemTotal = unitPrice * cartItem.quantity;
+                    return (
+                      <li key={cartItem.id} className="p-3 bg-white rounded-xl border border-gray-200 hover:border-indigo-200 transition-all shadow-sm space-y-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex-1 min-w-0">
+                            <div className="font-bold text-sm text-gray-900 truncate">{cartItem.item?.name}</div>
+                            <div className="text-xs text-indigo-600 font-semibold mt-0.5">
+                              ₹{unitPrice.toFixed(2)} each {cartItem.isHalfPortion ? '(Half)' : ''}
+                            </div>
+                          </div>
+                          <Button 
+                            size="icon" 
+                            variant="ghost" 
+                            onClick={() => handleRemoveFromCart(cartItem.id)}
+                            className="h-7 w-7 text-gray-400 hover:text-red-600 hover:bg-red-50 flex-shrink-0 rounded-full"
+                            title="Remove from cart"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
                         </div>
-                      </div>
-                      <Button 
-                        size="icon" 
-                        variant="ghost" 
-                        onClick={() => handleRemoveFromCart(cartItem.id)}
-                        className="ml-2 h-8 w-8 text-gray-500 hover:text-destructive hover:bg-destructive/10 flex-shrink-0"
-                        title="Remove from cart"
-                      >
-                        ×
-                      </Button>
-                    </li>
-                  ))}
+
+                        <div className="flex items-center justify-between pt-1 border-t border-gray-100">
+                          {/* Quantity Plus/Minus & Direct Enter Input */}
+                          <div className="flex items-center space-x-1 bg-gray-50 border border-gray-200 rounded-lg p-0.5">
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="ghost"
+                              className="h-7 w-7 text-gray-700 hover:bg-gray-200 rounded-md"
+                              onClick={() => handleUpdateQuantity(cartItem.id, cartItem.quantity - 1)}
+                              title="Decrease quantity"
+                            >
+                              <Minus className="h-3.5 w-3.5" />
+                            </Button>
+                            <Input
+                              type="number"
+                              min="1"
+                              value={cartItem.quantity}
+                              onChange={(e) => {
+                                const val = parseInt(e.target.value);
+                                if (!isNaN(val) && val > 0) {
+                                  handleUpdateQuantity(cartItem.id, val);
+                                }
+                              }}
+                              className="h-7 w-12 text-center text-xs font-extrabold p-0 border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 text-gray-900"
+                            />
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="ghost"
+                              className="h-7 w-7 text-gray-700 hover:bg-gray-200 rounded-md"
+                              onClick={() => handleUpdateQuantity(cartItem.id, cartItem.quantity + 1)}
+                              title="Increase quantity"
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+
+                          {/* Subtotal */}
+                          <div className="text-sm font-bold text-gray-900">
+                            ₹{itemTotal.toFixed(2)}
+                          </div>
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>
             <div className="mt-4 pt-4 border-t border-gray-200">
               <div className="flex justify-between items-center font-bold text-lg mb-4">
                 <span>Total:</span>
-                <span>₹{cartTotal.toFixed(2)}</span>
+                <span className="text-indigo-900 font-extrabold">₹{cartTotal.toFixed(2)}</span>
               </div>
               <Button 
-                className="w-full" 
+                className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold" 
                 onClick={handlePlaceOrder} 
                 disabled={placingOrder || cart.length === 0}
                 size="lg"
