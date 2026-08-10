@@ -281,6 +281,11 @@ export default function RoomBookingPage() {
     return `${year}-${month}-${day}T${hours}:${minutes}`;
   };
 
+  const getDateOnlyString = (isoOrLocalStr: string) => {
+    if (!isoOrLocalStr) return "";
+    return isoOrLocalStr.split("T")[0] || "";
+  };
+
   const calculateDefaultEndTime = (startVal: string, hoursGap = 24) => {
     if (!startVal) return "";
     const d = new Date(startVal);
@@ -2713,9 +2718,35 @@ export default function RoomBookingPage() {
                     <Checkbox
                       id="isLaterCheckIn"
                       checked={isLaterCheckIn}
-                      onCheckedChange={(checked) =>
-                        setIsLaterCheckIn(!!checked)
-                      }
+                      onCheckedChange={(checked) => {
+                        const isLater = !!checked;
+                        setIsLaterCheckIn(isLater);
+                        if (!isLater) {
+                          // Normal case: lock to current date and time
+                          const nowStr = getCurrentLocalDateTime();
+                          const endStr = calculateDefaultEndTime(nowStr, 24);
+                          setBookingForm((f) => ({
+                            ...f,
+                            checkInTime: nowStr,
+                            checkOutTime: endStr,
+                          }));
+                        } else {
+                          // Later check-in: default to tomorrow date (date-only)
+                          const d = new Date();
+                          d.setDate(d.getDate() + 1);
+                          const tomorrowDate = d.toISOString().split("T")[0];
+                          const tomorrowCheckIn = `${tomorrowDate}T12:00`;
+                          const dayAfter = new Date(d);
+                          dayAfter.setDate(dayAfter.getDate() + 1);
+                          const dayAfterDate = dayAfter.toISOString().split("T")[0];
+                          const dayAfterCheckOut = `${dayAfterDate}T12:00`;
+                          setBookingForm((f) => ({
+                            ...f,
+                            checkInTime: tomorrowCheckIn,
+                            checkOutTime: dayAfterCheckOut,
+                          }));
+                        }
+                      }}
                     />
                     <Label
                       htmlFor="isLaterCheckIn"
@@ -2728,39 +2759,89 @@ export default function RoomBookingPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <Label>Check-in Date & Time</Label>
-                      {isLaterCheckIn && (
+                      <Label className="font-semibold">Check-in Date {isLaterCheckIn ? "" : "& Time"}</Label>
+                      {isLaterCheckIn ? (
                         <span className="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-semibold">
-                          Later Check-in Active
+                          Later Check-in Active (Select Date Only)
+                        </span>
+                      ) : (
+                        <span className="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-semibold">
+                          Current Date & Time (Immediate)
                         </span>
                       )}
                     </div>
-                    <Input
-                      type="datetime-local"
-                      value={bookingForm.checkInTime}
-                      onChange={(e) => {
-                        const newStart = e.target.value;
-                        const newEnd = calculateDefaultEndTime(newStart, 24);
-                        setBookingForm((f) => ({
-                          ...f,
-                          checkInTime: newStart,
-                          checkOutTime: newEnd || f.checkOutTime,
-                        }));
-                      }}
-                    />
+
+                    {isLaterCheckIn ? (
+                      // Later Check-in Case: Only allow selecting Date
+                      <Input
+                        type="date"
+                        min={new Date().toISOString().split("T")[0]}
+                        value={getDateOnlyString(bookingForm.checkInTime)}
+                        onChange={(e) => {
+                          const selectedDate = e.target.value;
+                          if (!selectedDate) return;
+                          const newCheckIn = `${selectedDate}T12:00`;
+                          const d = new Date(selectedDate);
+                          d.setDate(d.getDate() + 1);
+                          const nextDayStr = d.toISOString().split("T")[0];
+                          const newCheckOut = `${nextDayStr}T12:00`;
+                          setBookingForm((f) => ({
+                            ...f,
+                            checkInTime: newCheckIn,
+                            checkOutTime: newCheckOut,
+                          }));
+                        }}
+                        className="font-semibold text-indigo-900"
+                      />
+                    ) : (
+                      // Normal Case: Only allow current date and time
+                      <div className="space-y-1">
+                        <Input
+                          type="datetime-local"
+                          value={getCurrentLocalDateTime()}
+                          disabled
+                          className="bg-gray-100 text-gray-700 font-semibold cursor-not-allowed border-gray-300"
+                        />
+                        <p className="text-[11px] text-muted-foreground">
+                          Immediate check-in is locked to current date & time.
+                        </p>
+                      </div>
+                    )}
                   </div>
                   <div className="space-y-2">
-                    <Label>Check-out Date & Time</Label>
-                    <Input
-                      type="datetime-local"
-                      value={bookingForm.checkOutTime}
-                      onChange={(e) =>
-                        setBookingForm({
-                          ...bookingForm,
-                          checkOutTime: e.target.value,
-                        })
-                      }
-                    />
+                    <Label className="font-semibold">Check-out Date {isLaterCheckIn ? "" : "& Time"}</Label>
+
+                    {isLaterCheckIn ? (
+                      // Later Check-in Case: Only allow selecting Date
+                      <Input
+                        type="date"
+                        min={getDateOnlyString(bookingForm.checkInTime) || new Date().toISOString().split("T")[0]}
+                        value={getDateOnlyString(bookingForm.checkOutTime)}
+                        onChange={(e) => {
+                          const selectedDate = e.target.value;
+                          if (!selectedDate) return;
+                          const newCheckOut = `${selectedDate}T12:00`;
+                          setBookingForm((f) => ({
+                            ...f,
+                            checkOutTime: newCheckOut,
+                          }));
+                        }}
+                        className="font-semibold text-indigo-900"
+                      />
+                    ) : (
+                      // Normal Case: Pick Check-out Date & Time
+                      <Input
+                        type="datetime-local"
+                        min={getCurrentLocalDateTime()}
+                        value={bookingForm.checkOutTime}
+                        onChange={(e) =>
+                          setBookingForm({
+                            ...bookingForm,
+                            checkOutTime: e.target.value,
+                          })
+                        }
+                      />
+                    )}
                   </div>
                 </div>
               </div>
