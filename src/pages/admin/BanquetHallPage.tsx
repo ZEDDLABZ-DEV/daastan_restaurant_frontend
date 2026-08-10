@@ -68,6 +68,7 @@ import { authApi } from "../../lib/api";
 import { banquetApi, BanquetBooking, BanquetHall } from "../../lib/api/banquet";
 import { settingsApi } from "../../lib/api/settings";
 import { Role, useAuth } from "../../lib/AuthContext";
+import { cn } from "../../lib/utils";
 
 export default function BanquetHallPage() {
   const { userRole } = useAuth();
@@ -854,7 +855,39 @@ export default function BanquetHallPage() {
   };
 
   // Event Closing Flow
+  const handleCancelBooking = async (booking: BanquetBooking) => {
+    if (
+      !window.confirm(
+        `Are you sure you want to cancel the event for "${booking.customerName}"?`,
+      )
+    )
+      return;
+    try {
+      await banquetApi.updateBooking(booking.id, { status: "CANCELLED" });
+      toast.success("Event cancelled successfully!");
+      setSelectedBookingDetails(null);
+      loadData();
+    } catch (error: any) {
+      console.error("Error cancelling booking:", error);
+      toast.error(error.response?.data?.error || "Failed to cancel event");
+    }
+  };
+
   const openEventClosingModal = (booking: BanquetBooking) => {
+    const endStr =
+      booking.isDateRange && booking.rangeEndDate
+        ? booking.rangeEndDate
+        : booking.endDate;
+    if (endStr) {
+      const endTime = new Date(endStr);
+      if (new Date() < endTime) {
+        toast.error(
+          `Event cannot be closed before its scheduled end time (${formatBookingRange(booking)}). It can only be closed on or after time, or cancelled before time.`,
+        );
+        return;
+      }
+    }
+
     setBookingToClose(booking);
 
     let dailyExpenseTotal = 0;
@@ -2333,7 +2366,7 @@ export default function BanquetHallPage() {
                       </Button>
 
                       {selectedBookingDetails.status === "CONFIRMED" && (
-                        <div className="flex gap-2">
+                        <div className="flex gap-2 items-center flex-wrap sm:flex-nowrap">
                           <Button
                             variant="outline"
                             onClick={() => {
@@ -2346,16 +2379,58 @@ export default function BanquetHallPage() {
                           >
                             Log Expense
                           </Button>
+
                           <Button
-                            onClick={() => {
-                              const b = selectedBookingDetails;
-                              setSelectedBookingDetails(null);
-                              openEventClosingModal(b);
-                            }}
-                            className="bg-primary hover:bg-primary/95 text-white text-xs font-bold"
+                            variant="outline"
+                            onClick={() =>
+                              handleCancelBooking(selectedBookingDetails)
+                            }
+                            className="border-red-300 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition-all text-xs font-bold"
                           >
-                            Close Event
+                            Cancel Event
                           </Button>
+
+                          {(() => {
+                            const endStr =
+                              selectedBookingDetails.isDateRange &&
+                              selectedBookingDetails.rangeEndDate
+                                ? selectedBookingDetails.rangeEndDate
+                                : selectedBookingDetails.endDate;
+                            const isEnded = endStr
+                              ? new Date() >= new Date(endStr)
+                              : true;
+
+                            return (
+                              <Button
+                                onClick={() => {
+                                  const b = selectedBookingDetails;
+                                  if (!isEnded) {
+                                    toast.error(
+                                      `Event cannot be closed before its scheduled end time (${formatBookingRange(b)}). It can only be closed on or after time, or cancelled before time.`,
+                                    );
+                                    return;
+                                  }
+                                  setSelectedBookingDetails(null);
+                                  openEventClosingModal(b);
+                                }}
+                                className={cn(
+                                  "text-xs font-bold transition-all",
+                                  isEnded
+                                    ? "bg-primary hover:bg-primary/95 text-white shadow-sm"
+                                    : "bg-muted text-muted-foreground border cursor-not-allowed opacity-75",
+                                )}
+                                title={
+                                  isEnded
+                                    ? "Close event and generate final bill"
+                                    : "Event cannot be closed before scheduled end time"
+                                }
+                              >
+                                {isEnded
+                                  ? "Close Event"
+                                  : "Close Event (Locked)"}
+                              </Button>
+                            );
+                          })()}
                         </div>
                       )}
                     </DialogFooter>
