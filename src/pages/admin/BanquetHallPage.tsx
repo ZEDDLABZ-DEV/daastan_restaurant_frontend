@@ -120,6 +120,7 @@ export default function BanquetHallPage() {
 
   // Event Closing Modal states
   const [showCloseEventDialog, setShowCloseEventDialog] = useState(false);
+  const [closingStep, setClosingStep] = useState<1 | 2>(1);
   const [bookingToClose, setBookingToClose] = useState<BanquetBooking | null>(
     null,
   );
@@ -896,6 +897,7 @@ export default function BanquetHallPage() {
     }
 
     setBookingToClose(booking);
+    setClosingStep(1);
     setClosingExtraExpenses([]);
     setClosingExpenseForm({ description: "", price: "" });
 
@@ -917,6 +919,18 @@ export default function BanquetHallPage() {
     });
 
     setShowCloseEventDialog(true);
+  };
+
+  const handleProceedToPaymentStep = () => {
+    if (bookingToClose) {
+      const b = getEventClosingBreakdown(bookingToClose);
+      const outstanding = Math.max(0, b.grossTotal - b.advancePaid);
+      setClosingPaymentForm((prev) => ({
+        ...prev,
+        closingPaymentAmount: outstanding.toString(),
+      }));
+    }
+    setClosingStep(2);
   };
 
   const getEventClosingBreakdown = (booking: BanquetBooking | null) => {
@@ -3725,209 +3739,231 @@ export default function BanquetHallPage() {
         >
           <DialogContent className="sm:max-w-[550px] max-h-[90vh] overflow-y-auto border-accent/25 shadow-2xl backdrop-blur-md">
             <DialogHeader>
-              <DialogTitle className="text-2xl font-bold flex items-center gap-2">
-                <Receipt className="h-6 w-6 text-primary" />
-                Event Closing & Final Settlement
+              <DialogTitle className="text-2xl font-bold flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2">
+                  <Receipt className="h-6 w-6 text-primary" />
+                  {closingStep === 1
+                    ? "Event Closing & Expenses"
+                    : "Closing Payment Entry & Print"}
+                </span>
+                <Badge
+                  variant="outline"
+                  className="text-xs bg-primary/10 text-primary border-primary/20 font-bold"
+                >
+                  Step {closingStep} of 2
+                </Badge>
               </DialogTitle>
               <DialogDescription>
-                Consolidate billing details, log final payment collected, and
-                close event for{" "}
-                <strong className="text-foreground">
-                  {bookingToClose?.customerName}
-                </strong>
-                .
+                {closingStep === 1
+                  ? `Review billing summary and log any additional closing expenses for ${bookingToClose?.customerName}.`
+                  : `Record closing payment details and print the final bill statement for ${bookingToClose?.customerName}.`}
               </DialogDescription>
             </DialogHeader>
 
             {bookingToClose &&
               (() => {
                 const b = getEventClosingBreakdown(bookingToClose);
-                return (
-                  <div className="space-y-4 py-2">
-                    {/* Summary Charges Breakdown */}
-                    <div className="border border-accent/15 rounded-xl p-4 space-y-2.5 bg-accent/5">
-                      <h4 className="text-xs font-bold text-primary flex items-center gap-1.5 uppercase tracking-wider border-b pb-1.5">
-                        <DollarSign className="h-4 w-4" /> Billing Summary
-                        Breakdown
-                      </h4>
-                      <div className="space-y-1.5 text-xs">
-                        <div className="flex justify-between">
-                          <span className="text-muted-foreground">
-                            Hall Base & Booking Extras:
-                          </span>
-                          <span className="font-semibold text-foreground">
-                            ₹
-                            {Number(bookingToClose.totalAmount || 0).toFixed(2)}
-                          </span>
-                        </div>
-                        {b.dailyExpensesTotal > 0 && (
+
+                if (closingStep === 1) {
+                  return (
+                    <div className="space-y-4 py-2">
+                      {/* Summary Charges Breakdown */}
+                      <div className="border border-accent/15 rounded-xl p-4 space-y-2.5 bg-accent/5">
+                        <h4 className="text-xs font-bold text-primary flex items-center gap-1.5 uppercase tracking-wider border-b pb-1.5">
+                          <DollarSign className="h-4 w-4" /> Billing Summary Breakdown
+                        </h4>
+                        <div className="space-y-1.5 text-xs">
                           <div className="flex justify-between">
                             <span className="text-muted-foreground">
-                              Logged Daily Expenses:
+                              Hall Base & Booking Extras:
                             </span>
                             <span className="font-semibold text-foreground">
-                              +₹{b.dailyExpensesTotal.toFixed(2)}
+                              ₹{Number(bookingToClose.totalAmount || 0).toFixed(2)}
                             </span>
                           </div>
-                        )}
-                        <div className="flex justify-between border-t pt-1.5 font-bold text-sm">
-                          <span className="text-foreground">
-                            Gross Event Total:
-                          </span>
-                          <span className="text-primary font-extrabold">
-                            ₹{b.grossTotal.toFixed(2)}
-                          </span>
-                        </div>
-                        <div className="flex justify-between text-emerald-600 font-medium">
-                          <span>Advance Previously Paid:</span>
-                          <span>-₹{b.advancePaid.toFixed(2)}</span>
-                        </div>
-                        <div className="flex justify-between border-t border-dashed pt-1.5 font-bold text-xs text-foreground">
-                          <span>Current Outstanding Balance:</span>
-                          <span className="text-amber-600">
-                            ₹
-                            {Math.max(0, b.grossTotal - b.advancePaid).toFixed(
-                              2,
-                            )}
-                          </span>
+                          {b.dailyExpensesTotal > 0 && (
+                            <div className="flex justify-between">
+                              <span className="text-muted-foreground">
+                                Logged Daily & Closing Expenses:
+                              </span>
+                              <span className="font-semibold text-foreground">
+                                +₹{b.dailyExpensesTotal.toFixed(2)}
+                              </span>
+                            </div>
+                          )}
+                          <div className="flex justify-between border-t pt-1.5 font-bold text-sm">
+                            <span className="text-foreground">
+                              Gross Event Total:
+                            </span>
+                            <span className="text-primary font-extrabold">
+                              ₹{b.grossTotal.toFixed(2)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between text-emerald-600 font-medium">
+                            <span>Advance Previously Paid:</span>
+                            <span>-₹{b.advancePaid.toFixed(2)}</span>
+                          </div>
+                          <div className="flex justify-between border-t border-dashed pt-1.5 font-bold text-xs text-foreground">
+                            <span>Current Outstanding Balance:</span>
+                            <span className="text-amber-600 font-bold">
+                              ₹{Math.max(0, b.grossTotal - b.advancePaid).toFixed(2)}
+                            </span>
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    {/* Additional Closing Expenses Tracker */}
-                    <div className="border border-accent/15 rounded-xl p-4 space-y-3 bg-accent/5">
-                      <h4 className="text-xs font-bold text-primary flex items-center justify-between uppercase tracking-wider border-b pb-1.5">
-                        <span className="flex items-center gap-1.5">
-                          <Plus className="h-4 w-4" /> Additional Closing Expenses
-                        </span>
-                        {closingExtraExpenses.length > 0 && (
-                          <Badge variant="outline" className="text-[10px] bg-primary/10 text-primary border-primary/20">
-                            +₹{closingExtraExpenses.reduce((acc, curr) => acc + curr.price, 0).toFixed(2)}
-                          </Badge>
-                        )}
-                      </h4>
+                      {/* Additional Closing Expenses Tracker */}
+                      <div className="border border-accent/15 rounded-xl p-4 space-y-3 bg-accent/5">
+                        <h4 className="text-xs font-bold text-primary flex items-center justify-between uppercase tracking-wider border-b pb-1.5">
+                          <span className="flex items-center gap-1.5">
+                            <Plus className="h-4 w-4" /> Additional Closing Expenses
+                          </span>
+                          {closingExtraExpenses.length > 0 && (
+                            <Badge variant="outline" className="text-[10px] bg-primary/10 text-primary border-primary/20">
+                              +₹{closingExtraExpenses.reduce((acc, curr) => acc + curr.price, 0).toFixed(2)}
+                            </Badge>
+                          )}
+                        </h4>
 
-                      {/* Quick requirement presets */}
-                      <div className="space-y-1.5">
-                        <Label className="text-[11px] font-semibold text-muted-foreground block">
-                          Quick Presets:
-                        </Label>
-                        <div className="flex flex-wrap gap-1.5">
-                          {[
-                            { label: "Extra Waiter Staff", price: "500" },
-                            { label: "Vintage Champagne / Drinks", price: "2500" },
-                            { label: "Damage & Cleaning Fee", price: "1000" },
-                            { label: "Overtime Hourly Fee", price: "1500" },
-                            { label: "DJ & Sound Extra", price: "2000" },
-                          ].map((preset) => (
-                            <button
-                              key={preset.label}
-                              type="button"
-                              onClick={() =>
+                        {/* Quick requirement presets */}
+                        <div className="space-y-1.5">
+                          <Label className="text-[11px] font-semibold text-muted-foreground block">
+                            Quick Presets:
+                          </Label>
+                          <div className="flex flex-wrap gap-1.5">
+                            {[
+                              { label: "Extra Waiter Staff", price: "500" },
+                              { label: "Vintage Champagne / Drinks", price: "2500" },
+                              { label: "Damage & Cleaning Fee", price: "1000" },
+                              { label: "Overtime Hourly Fee", price: "1500" },
+                              { label: "DJ & Sound Extra", price: "2000" },
+                            ].map((preset) => (
+                              <button
+                                key={preset.label}
+                                type="button"
+                                onClick={() =>
+                                  setClosingExpenseForm({
+                                    description: preset.label,
+                                    price: preset.price,
+                                  })
+                                }
+                                className="text-[10px] px-2 py-0.5 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 transition-all font-semibold border border-primary/20 cursor-pointer"
+                              >
+                                + {preset.label} (₹{preset.price})
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-2 items-end">
+                          <div className="col-span-2">
+                            <Label htmlFor="closingExpenseDesc" className="text-xs font-semibold">
+                              Expense Description
+                            </Label>
+                            <Input
+                              id="closingExpenseDesc"
+                              value={closingExpenseForm.description}
+                              onChange={(e) =>
                                 setClosingExpenseForm({
-                                  description: preset.label,
-                                  price: preset.price,
+                                  ...closingExpenseForm,
+                                  description: e.target.value,
                                 })
                               }
-                              className="text-[10px] px-2 py-0.5 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 transition-all font-semibold border border-primary/20 cursor-pointer"
-                            >
-                              + {preset.label} (₹{preset.price})
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-3 gap-2 items-end">
-                        <div className="col-span-2">
-                          <Label htmlFor="closingExpenseDesc" className="text-xs font-semibold">
-                            Expense Description
-                          </Label>
-                          <Input
-                            id="closingExpenseDesc"
-                            value={closingExpenseForm.description}
-                            onChange={(e) =>
-                              setClosingExpenseForm({
-                                ...closingExpenseForm,
-                                description: e.target.value,
-                              })
-                            }
-                            placeholder="e.g. Damage Fee / Extra Drinks"
-                            className="h-8 text-xs"
-                          />
-                        </div>
-                        <div>
-                          <Label htmlFor="closingExpensePrice" className="text-xs font-semibold">
-                            Price (₹)
-                          </Label>
-                          <Input
-                            id="closingExpensePrice"
-                            type="number"
-                            value={closingExpenseForm.price}
-                            onChange={(e) =>
-                              setClosingExpenseForm({
-                                ...closingExpenseForm,
-                                price: e.target.value,
-                              })
-                            }
-                            placeholder="500"
-                            className="h-8 text-xs font-bold"
-                          />
-                        </div>
-                      </div>
-
-                      <Button
-                        type="button"
-                        onClick={() => {
-                          if (!closingExpenseForm.description || !closingExpenseForm.price) {
-                            toast.error("Please provide both expense description and price");
-                            return;
-                          }
-                          const priceVal = parseFloat(closingExpenseForm.price) || 0;
-                          if (priceVal <= 0) {
-                            toast.error("Please enter a valid price amount");
-                            return;
-                          }
-                          setClosingExtraExpenses([
-                            ...closingExtraExpenses,
-                            { description: closingExpenseForm.description, price: priceVal },
-                          ]);
-                          setClosingExpenseForm({ description: "", price: "" });
-                          toast.success("Closing expense item added!");
-                        }}
-                        size="sm"
-                        variant="outline"
-                        className="w-full text-xs font-bold border-primary/20 hover:bg-primary/10 text-primary"
-                      >
-                        + Add Item To Closing Expense List
-                      </Button>
-
-                      {closingExtraExpenses.length > 0 && (
-                        <div className="border border-accent/15 rounded-xl p-2.5 max-h-[130px] overflow-y-auto space-y-1.5 bg-background">
-                          <div className="flex justify-between text-[11px] font-bold text-muted-foreground border-b pb-1">
-                            <span>Added Closing Items</span>
-                            <span>Amount (₹)</span>
+                              placeholder="e.g. Damage Fee / Extra Drinks"
+                              className="h-8 text-xs"
+                            />
                           </div>
-                          {closingExtraExpenses.map((item, idx) => (
-                            <div key={idx} className="flex justify-between items-center text-xs font-semibold py-0.5">
-                              <span className="text-foreground">{item.description}</span>
-                              <div className="flex items-center gap-2">
-                                <span className="text-primary font-bold">₹{item.price.toFixed(2)}</span>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setClosingExtraExpenses(
-                                      closingExtraExpenses.filter((_, i) => i !== idx)
-                                    )
-                                  }
-                                  className="text-red-500 hover:text-red-700 font-bold px-1"
-                                >
-                                  ×
-                                </button>
-                              </div>
-                            </div>
-                          ))}
+                          <div>
+                            <Label htmlFor="closingExpensePrice" className="text-xs font-semibold">
+                              Price (₹)
+                            </Label>
+                            <Input
+                              id="closingExpensePrice"
+                              type="number"
+                              value={closingExpenseForm.price}
+                              onChange={(e) =>
+                                setClosingExpenseForm({
+                                  ...closingExpenseForm,
+                                  price: e.target.value,
+                                })
+                              }
+                              placeholder="500"
+                              className="h-8 text-xs font-bold"
+                            />
+                          </div>
                         </div>
-                      )}
+
+                        <Button
+                          type="button"
+                          onClick={() => {
+                            if (!closingExpenseForm.description || !closingExpenseForm.price) {
+                              toast.error("Please provide both expense description and price");
+                              return;
+                            }
+                            const priceVal = parseFloat(closingExpenseForm.price) || 0;
+                            if (priceVal <= 0) {
+                              toast.error("Please enter a valid price amount");
+                              return;
+                            }
+                            setClosingExtraExpenses([
+                              ...closingExtraExpenses,
+                              { description: closingExpenseForm.description, price: priceVal },
+                            ]);
+                            setClosingExpenseForm({ description: "", price: "" });
+                            toast.success("Closing expense item added!");
+                          }}
+                          size="sm"
+                          variant="outline"
+                          className="w-full text-xs font-bold border-primary/20 hover:bg-primary/10 text-primary"
+                        >
+                          + Add Item To Closing Expense List
+                        </Button>
+
+                        {closingExtraExpenses.length > 0 && (
+                          <div className="border border-accent/15 rounded-xl p-2.5 max-h-[130px] overflow-y-auto space-y-1.5 bg-background">
+                            <div className="flex justify-between text-[11px] font-bold text-muted-foreground border-b pb-1">
+                              <span>Added Closing Items</span>
+                              <span>Amount (₹)</span>
+                            </div>
+                            {closingExtraExpenses.map((item, idx) => (
+                              <div key={idx} className="flex justify-between items-center text-xs font-semibold py-0.5">
+                                <span className="text-foreground">{item.description}</span>
+                                <div className="flex items-center gap-2">
+                                  <span className="text-primary font-bold">₹{item.price.toFixed(2)}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setClosingExtraExpenses(
+                                        closingExtraExpenses.filter((_, i) => i !== idx)
+                                      )
+                                    }
+                                    className="text-red-500 hover:text-red-700 font-bold px-1"
+                                  >
+                                    ×
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                }
+
+                // STEP 2: Closing Payment Entry & Settlement
+                return (
+                  <div className="space-y-4 py-2">
+                    {/* Quick Billing Summary Header */}
+                    <div className="bg-primary/5 border border-primary/20 rounded-xl p-3.5 flex justify-between items-center text-xs font-semibold">
+                      <div>
+                        <p className="text-muted-foreground">Gross Event Total</p>
+                        <p className="text-base font-extrabold text-foreground">₹{b.grossTotal.toFixed(2)}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-muted-foreground">Advance Paid: <span className="text-emerald-600 font-bold">-₹{b.advancePaid.toFixed(2)}</span></p>
+                        <p className="text-sm font-black text-amber-600">Net Due: ₹{Math.max(0, b.grossTotal - b.advancePaid).toFixed(2)}</p>
+                      </div>
                     </div>
 
                     {/* Payment Entry Form */}
@@ -4021,16 +4057,14 @@ export default function BanquetHallPage() {
                       <div className="bg-emerald-500/10 border border-emerald-500/25 rounded-xl p-3 flex items-center gap-2 text-emerald-600 text-xs font-bold">
                         <Check className="h-4 w-4 flex-shrink-0" />
                         <span>
-                          PAID IN FULL: Account fully settled (₹0.00 remaining
-                          balance).
+                          PAID IN FULL: Account fully settled (₹0.00 remaining balance).
                         </span>
                       </div>
                     ) : (
                       <div className="bg-rose-500/10 border border-rose-500/25 rounded-xl p-3.5 space-y-1">
                         <div className="flex justify-between items-center text-xs font-bold text-rose-600">
                           <span className="flex items-center gap-1.5">
-                            <AlertCircle className="h-4 w-4" /> PENDING BALANCE
-                            TO PAY:
+                            <AlertCircle className="h-4 w-4" /> PENDING BALANCE TO PAY:
                           </span>
                           <span className="text-base font-extrabold">
                             ₹{b.netPending.toFixed(2)}
@@ -4040,8 +4074,7 @@ export default function BanquetHallPage() {
                           This uncollected balance of{" "}
                           <strong>₹{b.netPending.toFixed(2)}</strong> will be
                           automatically tracked in the{" "}
-                          <strong>Pending Payments</strong> tab for future
-                          payment recovery.
+                          <strong>Pending Payments</strong> tab for future payment recovery.
                         </p>
                       </div>
                     )}
@@ -4049,21 +4082,42 @@ export default function BanquetHallPage() {
                 );
               })()}
 
-            <DialogFooter className="flex gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setShowCloseEventDialog(false)}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="button"
-                onClick={handleConfirmEventClosing}
-                className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center gap-2 shadow-lg shadow-emerald-600/20"
-              >
-                <Printer className="h-4.5 w-4.5" /> Close Event & Print Bill
-              </Button>
+            <DialogFooter className="flex gap-2 justify-between">
+              {closingStep === 1 ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setShowCloseEventDialog(false)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={handleProceedToPaymentStep}
+                    className="bg-primary hover:bg-primary/90 text-primary-foreground font-bold flex items-center gap-2 shadow-lg"
+                  >
+                    Close Event & Enter Payment →
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setClosingStep(1)}
+                  >
+                    ← Back to Expenses
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={handleConfirmEventClosing}
+                    className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center gap-2 shadow-lg shadow-emerald-600/20"
+                  >
+                    <Printer className="h-4.5 w-4.5" /> Confirm Payment & Print Bill
+                  </Button>
+                </>
+              )}
             </DialogFooter>
           </DialogContent>
         </Dialog>
