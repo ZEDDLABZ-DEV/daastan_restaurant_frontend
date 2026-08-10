@@ -6,4 +6,5 @@ export * from './menus';
 export * from './tables';
 export * from './cart';
 export * from './orders';
-export * from './kot'; 
+export * from './kot';
+export * from './approvals'; 

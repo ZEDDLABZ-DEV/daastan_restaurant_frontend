@@ -17,6 +17,7 @@ import {
   Calendar,
   Package,
   Receipt,
+  ShieldCheck,
 } from "lucide-react";
 import { Role } from "../lib/AuthContext";
 
@@ -33,6 +34,12 @@ export const getAllMenuItems = () => {
       title: "User Management",
       path: "/admin/users",
       roles: [Role.ADMIN],
+    },
+    {
+      icon: <ShieldCheck size={20} />,
+      title: "Approvals",
+      path: "/admin/approvals",
+      roles: [Role.ADMIN, Role.POS_ADMIN, Role.POS_MANAGER, Role.POS_SUPERVISOR],
     },
     {
       icon: <FileText size={20} />,

@@ -175,6 +175,7 @@ export function Sidebar({ isExpanded, setIsExpanded }: SidebarProps) {
   const permissionMap: Record<string, string> = {
     "Dashboard": "reports:access",
     "User Management": "user:role_manage",
+    "Approvals": "approvals:manage",
     "Reports & Analytics": "reports:access",
     "Restaurant Management": "pos:access",
     "Categories": "category:read",

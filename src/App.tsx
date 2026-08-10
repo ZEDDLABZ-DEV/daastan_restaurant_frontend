@@ -51,6 +51,7 @@ const UserManagementPage = lazy(() => import("./pages/admin/UserManagementPage")
 const BanquetHallPage = lazy(() => import("./pages/admin/BanquetHallPage"));
 const DayClosingPage = lazy(() => import("./pages/admin/DayClosingPage"));
 const InventoryPage = lazy(() => import("./pages/admin/InventoryPage"));
+const ApprovalsPage = lazy(() => import("./pages/admin/ApprovalsPage"));
 
 // Chef pages
 const ChefDashboard = lazy(() => import("./pages/chef/index"));
@@ -138,6 +139,14 @@ function App() {
                 element={
                   <AuthGuard>
                     <UserManagementPage />
+                  </AuthGuard>
+                }
+              />
+              <Route
+                path="/admin/approvals"
+                element={
+                  <AuthGuard>
+                    <ApprovalsPage />
                   </AuthGuard>
                 }
               />
