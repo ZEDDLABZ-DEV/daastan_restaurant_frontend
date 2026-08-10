@@ -1752,53 +1752,23 @@ export default function RoomBookingPage() {
                               </span>
                             </div>
 
-                            {/* Food orders list for this room if any */}
+                            {/* Food orders summary for this room if any */}
                             {activeBooking.foodOrders &&
                               activeBooking.foodOrders.length > 0 && (
-                                <div className="mt-2.5 p-2 bg-indigo-50/70 border border-indigo-100 rounded-lg space-y-1 text-xs">
-                                  <div className="flex justify-between items-center font-semibold text-indigo-900">
-                                    <span className="flex items-center gap-1">
-                                      <Coffee className="h-3.5 w-3.5 text-indigo-600" />
-                                      Food Orders (
-                                      {activeBooking.foodOrders.length}):
-                                    </span>
-                                    <span>
-                                      {formatPrice(
-                                        activeBooking.foodOrders.reduce(
-                                          (sum: number, o: any) =>
-                                            sum + Number(o.total),
-                                          0,
-                                        ),
-                                      )}
-                                    </span>
-                                  </div>
-                                  <div className="space-y-1 max-h-[100px] overflow-y-auto pr-1 text-[11px] text-gray-600">
-                                    {activeBooking.foodOrders.map(
-                                      (order: any) => (
-                                        <div
-                                          key={order.id}
-                                          className="border-t border-indigo-100/60 pt-1 flex justify-between items-start"
-                                        >
-                                          <div>
-                                            <span className="font-medium text-gray-800">
-                                              Order #{order.id}
-                                            </span>
-                                            <span className="text-[10px] text-gray-500 block">
-                                              {order.orderItems
-                                                .map(
-                                                  (i: any) =>
-                                                    `${i.quantity}x ${i.item?.name}`,
-                                                )
-                                                .join(", ")}
-                                            </span>
-                                          </div>
-                                          <span className="font-semibold text-indigo-700">
-                                            {formatPrice(order.total)}
-                                          </span>
-                                        </div>
+                                <div className="mt-2.5 px-2.5 py-1.5 bg-indigo-50/70 border border-indigo-100 rounded-lg text-xs flex justify-between items-center font-semibold text-indigo-900">
+                                  <span className="flex items-center gap-1.5">
+                                    <Coffee className="h-3.5 w-3.5 text-indigo-600" />
+                                    Food Orders ({activeBooking.foodOrders.length}):
+                                  </span>
+                                  <span className="font-bold text-indigo-950">
+                                    {formatPrice(
+                                      activeBooking.foodOrders.reduce(
+                                        (sum: number, o: any) =>
+                                          sum + Number(o.total),
+                                        0,
                                       ),
                                     )}
-                                  </div>
+                                  </span>
                                 </div>
                               )}
                           </div>
