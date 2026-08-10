@@ -1173,14 +1173,24 @@ export default function RoomPage() {
                     <SelectValue placeholder="Select room type" />
                   </SelectTrigger>
                   <SelectContent>
-                    {roomTypes.map((type) => (
-                      <SelectItem key={type.id} value={type.id.toString()}>
-                        <div className="flex items-center gap-2">
-                          {React.createElement(getTypeIcon(type.name), { className: "h-4 w-4" })}
-                          {type.name}
-                        </div>
-                      </SelectItem>
-                    ))}
+                    {roomTypes.map((type) => {
+                      const price = type.roomPricing?.[0]?.basePrice;
+                      return (
+                        <SelectItem key={type.id} value={type.id.toString()}>
+                          <div className="flex items-center justify-between w-full gap-2">
+                            <div className="flex items-center gap-2">
+                              {React.createElement(getTypeIcon(type.name), { className: "h-4 w-4" })}
+                              <span>{type.name}</span>
+                            </div>
+                            {price !== undefined && price !== null && (
+                              <span className="text-xs font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100 ml-2">
+                                ₹{Number(price).toLocaleString('en-IN')}/night
+                              </span>
+                            )}
+                          </div>
+                        </SelectItem>
+                      );
+                    })}
                   </SelectContent>
                 </Select>
               </div>

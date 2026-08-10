@@ -91,6 +91,7 @@ interface Room {
   roomNumber: string;
   status: string;
   type: RoomType | null;
+  typeId?: number;
   images: string[];
   checklist?: any;
 }
@@ -1281,10 +1282,13 @@ export default function RoomBookingPage() {
     return `${dd}/${mm}/${yyyy} ${hours}:${minutes} ${ampm}`;
   };
 
-  const getSelectedRoomPricing = (roomTypeId: string) => {
+  const getSelectedRoomPricing = (
+    roomTypeId: string | number | undefined | null,
+  ) => {
     if (!roomTypeId) return 0;
+    const targetIdStr = roomTypeId.toString();
     const pricing = roomPricing.find(
-      (p) => p.roomType?.id?.toString() === roomTypeId && p.isActive,
+      (p) => p.roomType?.id?.toString() === targetIdStr && p.isActive,
     );
     return pricing ? Number(pricing.basePrice) : 0;
   };
@@ -2477,14 +2481,24 @@ export default function RoomBookingPage() {
                                 <SelectValue placeholder="Select type" />
                               </SelectTrigger>
                               <SelectContent>
-                                {roomTypes.map((type) => (
-                                  <SelectItem
-                                    key={type.id}
-                                    value={type.id.toString()}
-                                  >
-                                    {type.name}
-                                  </SelectItem>
-                                ))}
+                                {roomTypes.map((type) => {
+                                  const basePrice = getSelectedRoomPricing(type.id);
+                                  return (
+                                    <SelectItem
+                                      key={type.id}
+                                      value={type.id.toString()}
+                                    >
+                                      <div className="flex items-center justify-between w-full gap-2">
+                                        <span>{type.name}</span>
+                                        {basePrice > 0 && (
+                                          <span className="text-xs font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100 ml-2">
+                                            ₹{basePrice.toLocaleString('en-IN')}/night
+                                          </span>
+                                        )}
+                                      </div>
+                                    </SelectItem>
+                                  );
+                                })}
                               </SelectContent>
                             </Select>
                           </div>
@@ -2505,14 +2519,24 @@ export default function RoomBookingPage() {
                                     No rooms available
                                   </SelectItem>
                                 ) : (
-                                  filteredRoomsForType.map((room) => (
-                                    <SelectItem
-                                      key={room.id}
-                                      value={room.id.toString()}
-                                    >
-                                      Room {room.roomNumber} ({room.status})
-                                    </SelectItem>
-                                  ))
+                                  filteredRoomsForType.map((room) => {
+                                    const roomPrice = getSelectedRoomPricing(room.typeId || room.type?.id);
+                                    return (
+                                      <SelectItem
+                                        key={room.id}
+                                        value={room.id.toString()}
+                                      >
+                                        <div className="flex items-center justify-between w-full gap-2">
+                                          <span>Room {room.roomNumber} ({room.status})</span>
+                                          {roomPrice > 0 && (
+                                            <span className="text-xs font-semibold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-100 ml-2">
+                                              ₹{roomPrice.toLocaleString('en-IN')}/night
+                                            </span>
+                                          )}
+                                        </div>
+                                      </SelectItem>
+                                    );
+                                  })
                                 )}
                               </SelectContent>
                             </Select>
@@ -3888,7 +3912,14 @@ export default function RoomBookingPage() {
                             ""
                           ).toString()}
                         >
-                          Room {selectedBooking.room?.roomNumber} (Current)
+                          <div className="flex items-center justify-between w-full gap-2">
+                            <span>Room {selectedBooking.room?.roomNumber} (Current)</span>
+                            {getSelectedRoomPricing(selectedBooking.room?.typeId || selectedBooking.room?.type?.id) > 0 && (
+                              <span className="text-xs font-semibold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-100 ml-2">
+                                ₹{getSelectedRoomPricing(selectedBooking.room?.typeId || selectedBooking.room?.type?.id).toLocaleString('en-IN')}/night
+                              </span>
+                            )}
+                          </div>
                         </SelectItem>
                         {rooms
                           .filter(
@@ -3898,11 +3929,21 @@ export default function RoomBookingPage() {
                                   selectedBooking.roomId) &&
                               r.status === "AVAILABLE",
                           )
-                          .map((r) => (
-                            <SelectItem key={r.id} value={r.id.toString()}>
-                              Room {r.roomNumber} ({r.type?.name || "Standard"})
-                            </SelectItem>
-                          ))}
+                          .map((r) => {
+                            const roomPrice = getSelectedRoomPricing(r.typeId || r.type?.id);
+                            return (
+                              <SelectItem key={r.id} value={r.id.toString()}>
+                                <div className="flex items-center justify-between w-full gap-2">
+                                  <span>Room {r.roomNumber} ({r.type?.name || "Standard"})</span>
+                                  {roomPrice > 0 && (
+                                    <span className="text-xs font-semibold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-100 ml-2">
+                                      ₹{roomPrice.toLocaleString('en-IN')}/night
+                                    </span>
+                                  )}
+                                </div>
+                              </SelectItem>
+                            );
+                          })}
                       </SelectContent>
                     </Select>
                   </div>
