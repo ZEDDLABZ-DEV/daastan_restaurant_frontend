@@ -15,6 +15,7 @@ import {
   CreditCard,
   Eye,
   Fingerprint,
+  Gift,
   Loader2,
   Phone,
   Plus,
@@ -587,6 +588,37 @@ export default function RoomBookingPage() {
       (sum, item) => sum + (Number(item.price) || 0),
       0,
     );
+
+    const complimentaryFoodItems: Array<{
+      orderId: number;
+      name: string;
+      quantity: number;
+      originalPrice: number;
+      guestName?: string;
+    }> = [];
+
+    if (booking.foodOrders) {
+      booking.foodOrders.forEach((order: any) => {
+        const isOrderComplimentary = order.paymentDetails?.paymentMethod === 'complimentary';
+        order.orderItems?.forEach((item: any) => {
+          if (item.isComplimentary || isOrderComplimentary || Number(item.discountPercentage) === 100) {
+            complimentaryFoodItems.push({
+              orderId: order.id,
+              name: item.item?.name || 'Food Item',
+              quantity: item.quantity,
+              originalPrice: Number(item.price) * item.quantity,
+              guestName: item.complimentaryCustomerName || order.paymentDetails?.complimentaryCustomerName,
+            });
+          }
+        });
+      });
+    }
+
+    const complimentaryFoodValue = complimentaryFoodItems.reduce(
+      (sum, item) => sum + item.originalPrice,
+      0,
+    );
+
     const totalInvoice = roomSubtotal + foodOrdersTotal + checkoutExtraTotal;
     const netOutstanding = Math.max(
       0,
@@ -601,6 +633,8 @@ export default function RoomBookingPage() {
       checkoutExtraTotal,
       totalInvoice,
       netOutstanding,
+      complimentaryFoodItems,
+      complimentaryFoodValue,
     };
   };
 
@@ -4534,6 +4568,50 @@ export default function RoomBookingPage() {
                               </div>
                             </div>
                           )}
+
+                        {/* Food Complimentary Section if any */}
+                        {(() => {
+                          const bill = calculateInvoiceBill(checkoutBooking);
+                          if (bill.complimentaryFoodItems && bill.complimentaryFoodItems.length > 0) {
+                            return (
+                              <div className="border border-emerald-200 bg-emerald-50/60 rounded-xl p-3 space-y-2 text-xs text-emerald-950 mt-2">
+                                <div className="flex items-center justify-between border-b border-emerald-200/60 pb-1.5 font-bold">
+                                  <span className="flex items-center gap-1.5 text-emerald-800 uppercase tracking-wider">
+                                    <Gift className="h-4 w-4 text-emerald-600" /> Food & Beverage Complimentary Section
+                                  </span>
+                                  <Badge className="bg-emerald-600 text-white font-bold text-[10px]">
+                                    {bill.complimentaryFoodItems.length} Free Item{bill.complimentaryFoodItems.length > 1 ? "s" : ""}
+                                  </Badge>
+                                </div>
+                                <div className="space-y-1.5 pt-1">
+                                  {bill.complimentaryFoodItems.map((cItem: any, idx: number) => (
+                                    <div key={idx} className="flex justify-between items-center bg-white/80 p-1.5 rounded border border-emerald-100">
+                                      <div>
+                                        <span className="font-semibold text-gray-900">{cItem.quantity}x {cItem.name}</span>
+                                        {cItem.guestName && (
+                                          <span className="text-[10px] text-emerald-700 block font-medium">
+                                            Recipient: {cItem.guestName}
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div className="text-right">
+                                        <span className="text-emerald-700 font-bold text-[11px] block">COMPLIMENTARY</span>
+                                        <span className="text-[10px] text-gray-400 line-through">
+                                          ₹{cItem.originalPrice.toFixed(2)}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  ))}
+                                  <div className="flex justify-between font-bold border-t border-emerald-200/60 pt-1.5 mt-1 text-emerald-900 text-xs">
+                                    <span>Complimentary Food Savings:</span>
+                                    <span className="text-emerald-700">₹0.00 (Saved ₹{bill.complimentaryFoodValue.toFixed(2)})</span>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          }
+                          return null;
+                        })()}
 
                         {/* Logged Checkout Extra Expenses */}
                         {checkoutExtraExpenses.length > 0 && (

@@ -974,6 +974,34 @@ export const generateRoomBookingReceipt = (
     ? booking.foodOrders.reduce((sum: number, order: any) => sum + Number(order.total), 0)
     : 0;
 
+  const complimentaryFoodItems: Array<{
+    name: string;
+    quantity: number;
+    originalPrice: number;
+    guestName?: string;
+  }> = [];
+
+  if (booking.foodOrders) {
+    booking.foodOrders.forEach((order: any) => {
+      const isOrderComplimentary = order.paymentDetails?.paymentMethod === 'complimentary';
+      order.orderItems?.forEach((item: any) => {
+        if (item.isComplimentary || isOrderComplimentary || Number(item.discountPercentage) === 100) {
+          complimentaryFoodItems.push({
+            name: item.item?.name || 'Food Item',
+            quantity: item.quantity,
+            originalPrice: Number(item.price) * item.quantity,
+            guestName: item.complimentaryCustomerName || order.paymentDetails?.complimentaryCustomerName,
+          });
+        }
+      });
+    });
+  }
+
+  const complimentaryFoodValue = complimentaryFoodItems.reduce(
+    (sum, item) => sum + item.originalPrice,
+    0
+  );
+
   let invoiceTitle = 'Checkout Invoice (Combined)';
   if (billType === 'ROOM_ONLY') invoiceTitle = 'Room Stay Invoice';
   else if (billType === 'FOOD_ONLY') invoiceTitle = 'Food & Beverages Invoice';
@@ -1071,6 +1099,37 @@ export const generateRoomBookingReceipt = (
               `).join('') : `<tr><td colspan="4" style="text-align: center; color: #64748b;">No food orders.</td></tr>`}
             </tbody>
           </table>
+        </div>` : ''}
+
+        ${showFoodSection && complimentaryFoodItems.length > 0 ? `
+        <div class="table-container food-complimentary" style="margin-top: 20px;">
+          <div class="section-title" style="color: #16a34a; border-bottom-color: #bbf7d0;">Complimentary Food & Beverages</div>
+          <table style="border: 1px solid #bbf7d0; background: #f0fdf4;">
+            <thead>
+              <tr style="background-color: #16a34a;">
+                <th style="color: white;">Item Description</th>
+                <th style="text-align: center; color: white;">Qty</th>
+                <th style="text-align: right; color: white;">Original Rate</th>
+                <th style="text-align: right; color: white;">Amount Charged</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${complimentaryFoodItems.map((cItem: any) => `
+                <tr style="border-bottom: 1px solid #dcfce7;">
+                  <td style="padding: 8px 10px;">
+                    <strong>${cItem.name}</strong>
+                    ${cItem.guestName ? `<br/><span style="font-size: 11px; color: #15803d;">Recipient: ${cItem.guestName}</span>` : ''}
+                  </td>
+                  <td style="text-align: center; padding: 8px 10px;">${cItem.quantity}</td>
+                  <td style="text-align: right; padding: 8px 10px; text-decoration: line-through; color: #64748b;">₹${cItem.originalPrice.toFixed(2)}</td>
+                  <td style="text-align: right; padding: 8px 10px; font-weight: bold; color: #16a34a;">₹0.00 (COMPLIMENTARY)</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+          <div style="font-size: 11px; font-weight: bold; color: #15803d; text-align: right; margin-top: 6px;">
+            Total Complimentary Food Benefit Offered: ₹${complimentaryFoodValue.toFixed(2)} (FREE)
+          </div>
         </div>` : ''}
 
         <div class="totals-section">
