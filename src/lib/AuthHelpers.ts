@@ -55,4 +55,19 @@ export const validateAuth = (): boolean => {
   if (!token) return false;
   
   return !isTokenExpired();
+};
+
+/**
+ * Extract user payload from token
+ */
+export const getUserFromToken = (): { userId?: number; name?: string; email?: string; role?: number } | null => {
+  try {
+    const token = localStorage.getItem('auth-token');
+    if (!token) return null;
+    const payload = token.split('.')[1];
+    if (!payload) return null;
+    return JSON.parse(atob(payload));
+  } catch {
+    return null;
+  }
 }; 

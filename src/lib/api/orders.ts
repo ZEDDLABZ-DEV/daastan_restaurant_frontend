@@ -21,6 +21,7 @@ export interface OrderItem {
     isGstApplicable?: boolean;
     cgst?: number | string;
     sgst?: number | string;
+    canHaveDiscount?: boolean;
     itemInventories?: Array<{
       id: number;
       quantity: number | string;
@@ -197,11 +198,12 @@ export const ordersApi = {
     }
   },
 
-  // Cancel order with reason
-  cancelOrder: async (orderId: number, cancellationReason: string): Promise<{ order: WaiterOrder; message: string }> => {
+  // Cancel order with reason and user info
+  cancelOrder: async (orderId: number, cancellationReason: string, cancelledByName?: string): Promise<{ order: WaiterOrder; message: string }> => {
     try {
       const response = await apiClient.post(`/orders/${orderId}/cancel`, {
-        cancellationReason
+        cancellationReason,
+        cancelledByName
       });
       return response.data;
     } catch (error) {

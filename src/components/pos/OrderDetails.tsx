@@ -24,7 +24,8 @@ import { Label } from "../ui/label";
 import { ordersApi } from "../../lib/api/orders";
 import { roomsApi } from "../../lib/api/rooms";
 import { toast } from "sonner";
-import { Percent as PercentIcon, X, Gift, Package, User } from "lucide-react";
+import { Percent as PercentIcon, X, Gift, Package, User, XCircle } from "lucide-react";
+import { getUserFromToken } from "../../lib/AuthHelpers";
 import {
   Dialog,
   DialogContent,
@@ -45,6 +46,10 @@ export function OrderDetails({ order, onCompleteOrder }: OrderDetailsProps) {
   const [activeKeyCommand, setActiveKeyCommand] = useState<string | null>(null);
   const [discountDialogOpen, setDiscountDialogOpen] = useState(false);
   const [complimentaryDialogOpen, setComplimentaryDialogOpen] = useState(false);
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+  const [cancellationReason, setCancellationReason] = useState("");
+  const [cancelledByName, setCancelledByName] = useState("");
+  const [cancelling, setCancelling] = useState(false);
   const [selectedItem, setSelectedItem] = useState<any>(null);
   const [discountPercentage, setDiscountPercentage] = useState(0);
   const [discountReason, setDiscountReason] = useState("");
@@ -389,16 +394,79 @@ export function OrderDetails({ order, onCompleteOrder }: OrderDetailsProps) {
     }
   };
 
+  const handleOpenCancelDialog = () => {
+    const userPayload = getUserFromToken();
+    const defaultName = userPayload?.name || (userPayload?.email ? userPayload.email.split('@')[0] : 'Staff');
+    setCancelledByName(defaultName);
+    setCancellationReason("");
+    setCancelDialogOpen(true);
+  };
+
+  const confirmCancelOrder = async () => {
+    if (!cancellationReason.trim() || cancellationReason.trim().length < 3) {
+      toast.error("Please provide a cancellation reason (minimum 3 characters)");
+      return;
+    }
+
+    try {
+      setCancelling(true);
+      const res = await ordersApi.cancelOrder(
+        currentOrder.id,
+        cancellationReason.trim(),
+        cancelledByName.trim() || undefined
+      );
+
+      const updated = res.order || {
+        ...currentOrder,
+        status: "CANCELLED" as const,
+        cancellationReason: cancelledByName.trim()
+          ? `[Cancelled by ${cancelledByName.trim()}] ${cancellationReason.trim()}`
+          : cancellationReason.trim(),
+      };
+
+      setCurrentOrder(updated);
+      toast.success(`Order #${currentOrder.id} cancelled successfully`);
+      setCancelDialogOpen(false);
+      setCancellationReason("");
+      setCancelledByName("");
+    } catch (error: any) {
+      console.error(`Error cancelling order ${currentOrder.id}:`, error);
+      toast.error(error.response?.data?.error || "Failed to cancel order");
+    } finally {
+      setCancelling(false);
+    }
+  };
+
   return (
     <Card className="h-full">
       <CardHeader className="border-b">
         <div className="flex justify-between items-center">
-          <CardTitle>Order #{currentOrder.id} Details</CardTitle>
-          <div className="text-sm text-muted-foreground">
-            {currentOrder.room ? (
-              <span className="inline-flex items-center px-2 py-0.5 bg-pink-100 text-pink-700 rounded text-xs font-semibold"><BedDouble className="h-4 w-4 mr-1" />Room {currentOrder.room.roomNumber || currentOrder.room.id}{currentOrder.room.type ? ` - ${currentOrder.room.type.name}` : ''}</span>
-            ) : (
-              <span className="inline-flex items-center px-2 py-0.5 bg-blue-100 text-blue-700 rounded text-xs font-semibold"><TableIcon className="h-4 w-4 mr-1" />Table {currentOrder.table?.tableNumber || currentOrder.tableId}</span>
+          <div className="flex items-center gap-2">
+            <CardTitle>Order #{currentOrder.id} Details</CardTitle>
+            {currentOrder.status === "CANCELLED" && (
+              <span className="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded font-bold">
+                CANCELLED
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="text-sm text-muted-foreground">
+              {currentOrder.room ? (
+                <span className="inline-flex items-center px-2 py-0.5 bg-pink-100 text-pink-700 rounded text-xs font-semibold"><BedDouble className="h-4 w-4 mr-1" />Room {currentOrder.room.roomNumber || currentOrder.room.id}{currentOrder.room.type ? ` - ${currentOrder.room.type.name}` : ''}</span>
+              ) : (
+                <span className="inline-flex items-center px-2 py-0.5 bg-blue-100 text-blue-700 rounded text-xs font-semibold"><TableIcon className="h-4 w-4 mr-1" />Table {currentOrder.table?.tableNumber || currentOrder.tableId}</span>
+              )}
+            </div>
+            {currentOrder.status !== "COMPLETED" && currentOrder.status !== "CANCELLED" && (
+              <Button
+                variant="destructive"
+                size="sm"
+                className="h-8 text-xs font-medium"
+                onClick={handleOpenCancelDialog}
+              >
+                <X className="h-3.5 w-3.5 mr-1" />
+                Cancel Order
+              </Button>
             )}
           </div>
         </div>
@@ -817,6 +885,85 @@ export function OrderDetails({ order, onCompleteOrder }: OrderDetailsProps) {
               disabled={updatingDiscount || !complimentaryName.trim() || !complimentaryPhone.trim()}
             >
               {updatingDiscount ? "Processing..." : "Mark as Complimentary"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Cancel Order Dialog */}
+      <Dialog open={cancelDialogOpen} onOpenChange={setCancelDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Cancel Order #{currentOrder.id}</DialogTitle>
+            <DialogDescription>
+              Record who cancelled this order and the reason.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-gray-700">Cancelled By (Staff / User) *</label>
+              <Input
+                value={cancelledByName}
+                onChange={(e) => setCancelledByName(e.target.value)}
+                placeholder="Enter staff name or ID..."
+                className="h-9"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-gray-700">Quick Reasons</label>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  "Guest Changed Mind",
+                  "Kitchen Delayed / Busy",
+                  "Wrong Item Ordered",
+                  "Item Out of Stock",
+                  "Customer Left Table",
+                  "Duplicate Order",
+                ].map((reason) => (
+                  <button
+                    key={reason}
+                    type="button"
+                    onClick={() => setCancellationReason(reason)}
+                    className="text-xs px-2.5 py-1 bg-gray-100 hover:bg-red-50 hover:text-red-700 hover:border-red-200 border rounded-full transition-colors font-medium text-gray-700"
+                  >
+                    + {reason}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-gray-700">Cancellation Reason *</label>
+              <textarea
+                className="w-full min-h-[90px] p-2 text-xs border rounded-md resize-none focus:ring-1 focus:ring-red-500 focus:outline-none"
+                value={cancellationReason}
+                onChange={(e) => setCancellationReason(e.target.value)}
+                placeholder="Enter detailed reason for cancellation..."
+                maxLength={500}
+              />
+              <p className="text-[11px] text-muted-foreground text-right">
+                {cancellationReason.length}/500 chars (min 3)
+              </p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setCancelDialogOpen(false);
+                setCancellationReason("");
+                setCancelledByName("");
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={confirmCancelOrder}
+              disabled={cancelling || !cancellationReason.trim() || cancellationReason.trim().length < 3 || !cancelledByName.trim()}
+              variant="destructive"
+            >
+              {cancelling ? "Cancelling..." : "Confirm Cancellation"}
             </Button>
           </DialogFooter>
         </DialogContent>

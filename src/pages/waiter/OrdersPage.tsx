@@ -52,6 +52,7 @@ import { ordersApi, WaiterOrder } from "../../lib/api/orders";
 import { toast } from "sonner";
 import { ReceiptGenerator } from "../../components/pos/ReceiptGenerator";
 import { useSocket } from "../../lib/SocketContext";
+import { getUserFromToken } from "../../lib/AuthHelpers";
 
 // Define interface to represent an order with table name for easy display
 interface DisplayOrder extends WaiterOrder {
@@ -69,6 +70,7 @@ function OrdersPage() {
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [cancellingOrder, setCancellingOrder] = useState<DisplayOrder | null>(null);
   const [cancellationReason, setCancellationReason] = useState("");
+  const [cancelledByName, setCancelledByName] = useState("");
   const [cancelling, setCancelling] = useState(false);
   const [duplicateBillDialogOpen, setDuplicateBillDialogOpen] = useState(false);
   const [duplicateBillOrder, setDuplicateBillOrder] = useState<DisplayOrder | null>(null);
@@ -246,7 +248,10 @@ function OrdersPage() {
 
   // Handle cancel order
   const handleCancelOrder = (order: DisplayOrder) => {
+    const userPayload = getUserFromToken();
+    const defaultName = userPayload?.name || (userPayload?.email ? userPayload.email.split('@')[0] : 'Staff');
     setCancellingOrder(order);
+    setCancelledByName(defaultName);
     setCancellationReason("");
     setCancelDialogOpen(true);
   };
@@ -259,12 +264,22 @@ function OrdersPage() {
 
     try {
       setCancelling(true);
-      await ordersApi.cancelOrder(cancellingOrder.id, cancellationReason.trim());
+      await ordersApi.cancelOrder(
+        cancellingOrder.id, 
+        cancellationReason.trim(),
+        cancelledByName.trim() || undefined
+      );
+
+      const formattedReason = cancelledByName.trim() 
+        ? `[Cancelled by ${cancelledByName.trim()}] ${cancellationReason.trim()}` 
+        : cancellationReason.trim();
 
       // Update local state
       setOrders((prevOrders) =>
         prevOrders.map((order) =>
-          order.id === cancellingOrder.id ? { ...order, status: "CANCELLED" } : order
+          order.id === cancellingOrder.id 
+            ? { ...order, status: "CANCELLED", cancellationReason: formattedReason } 
+            : order
         )
       );
 
@@ -272,12 +287,14 @@ function OrdersPage() {
       setCancelDialogOpen(false);
       setCancellingOrder(null);
       setCancellationReason("");
+      setCancelledByName("");
 
       // If we were viewing this order's details, update the selected order too
       if (selectedOrder && selectedOrder.id === cancellingOrder.id) {
         setSelectedOrder({
           ...selectedOrder,
           status: "CANCELLED",
+          cancellationReason: formattedReason,
         });
       }
     } catch (error: any) {
@@ -807,43 +824,79 @@ function OrdersPage() {
           <DialogHeader>
             <DialogTitle>Cancel Order</DialogTitle>
             <DialogDescription>
-              {cancellingOrder && `Cancel Order #${cancellingOrder.id}?`}
+              {cancellingOrder && `Record cancellation details for Order #${cancellingOrder.id}`}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Cancellation Reason *</label>
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-gray-700">Cancelled By (Staff / User) *</label>
+              <Input
+                value={cancelledByName}
+                onChange={(e) => setCancelledByName(e.target.value)}
+                placeholder="Enter staff name or ID..."
+                className="h-9"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-gray-700">Quick Reasons</label>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  "Guest Changed Mind",
+                  "Kitchen Delayed / Busy",
+                  "Wrong Item Ordered",
+                  "Item Out of Stock",
+                  "Customer Left Table",
+                  "Duplicate Order",
+                ].map((reason) => (
+                  <button
+                    key={reason}
+                    type="button"
+                    onClick={() => setCancellationReason(reason)}
+                    className="text-xs px-2.5 py-1 bg-gray-100 hover:bg-red-50 hover:text-red-700 hover:border-red-200 border rounded-full transition-colors font-medium text-gray-700"
+                  >
+                    + {reason}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-gray-700">Cancellation Reason *</label>
               <textarea
-                className="w-full min-h-[100px] p-2 border rounded-md resize-none"
+                className="w-full min-h-[90px] p-2 text-xs border rounded-md resize-none focus:ring-1 focus:ring-red-500 focus:outline-none"
                 value={cancellationReason}
                 onChange={(e) => setCancellationReason(e.target.value)}
-                placeholder="Enter reason for cancellation (minimum 3 characters)"
+                placeholder="Enter detailed reason for cancellation..."
                 maxLength={500}
               />
-              <p className="text-xs text-muted-foreground">
-                {cancellationReason.length}/500 characters (minimum 3 required)
+              <p className="text-[11px] text-muted-foreground text-right">
+                {cancellationReason.length}/500 chars (min 3)
               </p>
             </div>
+
             {cancellingOrder && (
-              <div className="p-3 bg-muted rounded-md">
-                <p className="text-sm font-medium mb-1">Order Details:</p>
-                <p className="text-sm text-muted-foreground">
-                  Order #{cancellingOrder.id} • {cancellingOrder.tableName} • ₹{formatPrice(cancellingOrder.total)}
-                </p>
+              <div className="p-2.5 bg-red-50/60 border border-red-100 rounded-lg text-xs text-red-900">
+                <span className="font-semibold block">Order Summary:</span>
+                Order #{cancellingOrder.id} • {cancellingOrder.tableName} • ₹{formatPrice(cancellingOrder.total)}
               </div>
             )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => {
-              setCancelDialogOpen(false);
-              setCancellingOrder(null);
-              setCancellationReason("");
-            }}>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setCancelDialogOpen(false);
+                setCancellingOrder(null);
+                setCancellationReason("");
+                setCancelledByName("");
+              }}
+            >
               Cancel
             </Button>
             <Button
               onClick={confirmCancelOrder}
-              disabled={cancelling || !cancellationReason.trim() || cancellationReason.trim().length < 3}
+              disabled={cancelling || !cancellationReason.trim() || cancellationReason.trim().length < 3 || !cancelledByName.trim()}
               variant="destructive"
             >
               {cancelling ? "Cancelling..." : "Confirm Cancellation"}
