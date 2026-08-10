@@ -3966,7 +3966,7 @@ export default function RoomBookingPage() {
           open={checkoutConfirmOpen}
           onOpenChange={setCheckoutConfirmOpen}
         >
-          <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
+          <DialogContent className="max-w-4xl sm:max-w-4xl w-[95vw] max-h-[92vh] overflow-y-auto overflow-x-hidden">
             <DialogHeader>
               <DialogTitle className="text-xl font-bold flex items-center justify-between">
                 <div className="flex items-center gap-2">
