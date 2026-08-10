@@ -290,6 +290,7 @@ export default function RoomBookingPage() {
 
   // Bills Tab Filter & Search state (Defaulting to Today's date)
   const [billFilterMode, setBillFilterMode] = useState<"TODAY" | "3_DAYS" | "7_DAYS" | "30_DAYS" | "ALL" | "CUSTOM">("TODAY");
+  const [allowedBillFilterModes, setAllowedBillFilterModes] = useState<string[]>(["TODAY", "3_DAYS"]);
   const [billStartDate, setBillStartDate] = useState<string>("");
   const [billEndDate, setBillEndDate] = useState<string>("");
   const [billSearchQuery, setBillSearchQuery] = useState<string>("");
@@ -652,8 +653,17 @@ export default function RoomBookingPage() {
 
       try {
         const filterSetting = await settingsApi.getSetting("defaultBillFilter");
-        if (filterSetting && filterSetting.value && filterSetting.value.mode) {
-          setBillFilterMode(filterSetting.value.mode);
+        if (filterSetting && filterSetting.value) {
+          const allowed = Array.isArray(filterSetting.value.allowedModes) && filterSetting.value.allowedModes.length > 0
+            ? filterSetting.value.allowedModes
+            : ["TODAY", "3_DAYS"];
+          setAllowedBillFilterModes(allowed);
+
+          if (filterSetting.value.mode && allowed.includes(filterSetting.value.mode)) {
+            setBillFilterMode(filterSetting.value.mode);
+          } else if (allowed.length > 0) {
+            setBillFilterMode(allowed[0] as any);
+          }
         }
       } catch {
         console.log("No custom default bill filter mode found, using TODAY");
@@ -2079,72 +2089,84 @@ export default function RoomBookingPage() {
 
                 {/* Preset Range Buttons */}
                 <div className="flex flex-wrap items-center gap-1.5 bg-gray-50 p-1 rounded-lg border border-gray-200">
-                  <button
-                    type="button"
-                    onClick={() => setBillFilterMode("TODAY")}
-                    className={`px-3 py-1 rounded-md text-xs font-semibold transition-all ${
-                      billFilterMode === "TODAY"
-                        ? "bg-indigo-600 text-white shadow-sm"
-                        : "text-gray-600 hover:text-gray-900 hover:bg-gray-200/60"
-                    }`}
-                  >
-                    Today
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setBillFilterMode("3_DAYS")}
-                    className={`px-3 py-1 rounded-md text-xs font-semibold transition-all ${
-                      billFilterMode === "3_DAYS"
-                        ? "bg-indigo-600 text-white shadow-sm"
-                        : "text-gray-600 hover:text-gray-900 hover:bg-gray-200/60"
-                    }`}
-                  >
-                    Last 3 Days
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setBillFilterMode("7_DAYS")}
-                    className={`px-3 py-1 rounded-md text-xs font-semibold transition-all ${
-                      billFilterMode === "7_DAYS"
-                        ? "bg-indigo-600 text-white shadow-sm"
-                        : "text-gray-600 hover:text-gray-900 hover:bg-gray-200/60"
-                    }`}
-                  >
-                    Last 7 Days
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setBillFilterMode("30_DAYS")}
-                    className={`px-3 py-1 rounded-md text-xs font-semibold transition-all ${
-                      billFilterMode === "30_DAYS"
-                        ? "bg-indigo-600 text-white shadow-sm"
-                        : "text-gray-600 hover:text-gray-900 hover:bg-gray-200/60"
-                    }`}
-                  >
-                    Last 30 Days
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setBillFilterMode("ALL")}
-                    className={`px-3 py-1 rounded-md text-xs font-semibold transition-all ${
-                      billFilterMode === "ALL"
-                        ? "bg-indigo-600 text-white shadow-sm"
-                        : "text-gray-600 hover:text-gray-900 hover:bg-gray-200/60"
-                    }`}
-                  >
-                    All
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setBillFilterMode("CUSTOM")}
-                    className={`px-3 py-1 rounded-md text-xs font-semibold transition-all ${
-                      billFilterMode === "CUSTOM"
-                        ? "bg-indigo-600 text-white shadow-sm"
-                        : "text-gray-600 hover:text-gray-900 hover:bg-gray-200/60"
-                    }`}
-                  >
-                    Custom Date
-                  </button>
+                  {allowedBillFilterModes.includes("TODAY") && (
+                    <button
+                      type="button"
+                      onClick={() => setBillFilterMode("TODAY")}
+                      className={`px-3 py-1 rounded-md text-xs font-semibold transition-all ${
+                        billFilterMode === "TODAY"
+                          ? "bg-indigo-600 text-white shadow-sm"
+                          : "text-gray-600 hover:text-gray-900 hover:bg-gray-200/60"
+                      }`}
+                    >
+                      Today
+                    </button>
+                  )}
+                  {allowedBillFilterModes.includes("3_DAYS") && (
+                    <button
+                      type="button"
+                      onClick={() => setBillFilterMode("3_DAYS")}
+                      className={`px-3 py-1 rounded-md text-xs font-semibold transition-all ${
+                        billFilterMode === "3_DAYS"
+                          ? "bg-indigo-600 text-white shadow-sm"
+                          : "text-gray-600 hover:text-gray-900 hover:bg-gray-200/60"
+                      }`}
+                    >
+                      Last 3 Days
+                    </button>
+                  )}
+                  {allowedBillFilterModes.includes("7_DAYS") && (
+                    <button
+                      type="button"
+                      onClick={() => setBillFilterMode("7_DAYS")}
+                      className={`px-3 py-1 rounded-md text-xs font-semibold transition-all ${
+                        billFilterMode === "7_DAYS"
+                          ? "bg-indigo-600 text-white shadow-sm"
+                          : "text-gray-600 hover:text-gray-900 hover:bg-gray-200/60"
+                      }`}
+                    >
+                      Last 7 Days
+                    </button>
+                  )}
+                  {allowedBillFilterModes.includes("30_DAYS") && (
+                    <button
+                      type="button"
+                      onClick={() => setBillFilterMode("30_DAYS")}
+                      className={`px-3 py-1 rounded-md text-xs font-semibold transition-all ${
+                        billFilterMode === "30_DAYS"
+                          ? "bg-indigo-600 text-white shadow-sm"
+                          : "text-gray-600 hover:text-gray-900 hover:bg-gray-200/60"
+                      }`}
+                    >
+                      Last 30 Days
+                    </button>
+                  )}
+                  {allowedBillFilterModes.includes("ALL") && (
+                    <button
+                      type="button"
+                      onClick={() => setBillFilterMode("ALL")}
+                      className={`px-3 py-1 rounded-md text-xs font-semibold transition-all ${
+                        billFilterMode === "ALL"
+                          ? "bg-indigo-600 text-white shadow-sm"
+                          : "text-gray-600 hover:text-gray-900 hover:bg-gray-200/60"
+                      }`}
+                    >
+                      All
+                    </button>
+                  )}
+                  {allowedBillFilterModes.includes("CUSTOM") && (
+                    <button
+                      type="button"
+                      onClick={() => setBillFilterMode("CUSTOM")}
+                      className={`px-3 py-1 rounded-md text-xs font-semibold transition-all ${
+                        billFilterMode === "CUSTOM"
+                          ? "bg-indigo-600 text-white shadow-sm"
+                          : "text-gray-600 hover:text-gray-900 hover:bg-gray-200/60"
+                      }`}
+                    >
+                      Custom Date
+                    </button>
+                  )}
                 </div>
               </div>
 

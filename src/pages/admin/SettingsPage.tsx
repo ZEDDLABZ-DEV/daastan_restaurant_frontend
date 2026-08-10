@@ -22,6 +22,7 @@ import {
   CardHeader,
   CardTitle,
 } from "../../components/ui/card";
+import { Checkbox } from "../../components/ui/checkbox";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import {
@@ -64,6 +65,8 @@ export default function SettingsPage() {
   // Default Bill History Filter state
   const [defaultBillFilterMode, setDefaultBillFilterMode] =
     useState<string>("TODAY");
+  const [allowedBillFilterModes, setAllowedBillFilterModes] =
+    useState<string[]>(["TODAY", "3_DAYS"]);
   const [savingBillFilter, setSavingBillFilter] = useState(false);
 
   // Dining Packages state
@@ -126,12 +129,13 @@ export default function SettingsPage() {
         try {
           const filterSetting =
             await settingsApi.getSetting("defaultBillFilter");
-          if (
-            filterSetting &&
-            filterSetting.value &&
-            filterSetting.value.mode
-          ) {
-            setDefaultBillFilterMode(filterSetting.value.mode);
+          if (filterSetting && filterSetting.value) {
+            if (filterSetting.value.mode) {
+              setDefaultBillFilterMode(filterSetting.value.mode);
+            }
+            if (Array.isArray(filterSetting.value.allowedModes) && filterSetting.value.allowedModes.length > 0) {
+              setAllowedBillFilterModes(filterSetting.value.allowedModes);
+            }
           }
         } catch {
           console.log("No custom default bill filter setting found");
@@ -170,10 +174,13 @@ export default function SettingsPage() {
       setSavingBillFilter(true);
       await settingsApi.updateSetting(
         "defaultBillFilter",
-        { mode: defaultBillFilterMode },
-        "Default bill history filter mode for Room Booking Bills tab",
+        {
+          mode: defaultBillFilterMode,
+          allowedModes: allowedBillFilterModes,
+        },
+        "Default bill history filter mode and allowed date range permissions for Room Booking Bills tab",
       );
-      toast.success("Default bill history filter saved successfully");
+      toast.success("Default bill history filter permissions saved successfully");
     } catch {
       toast.error("Failed to save bill filter setting");
     } finally {
@@ -558,19 +565,23 @@ export default function SettingsPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Calendar className="h-5 w-5" />
-                  Default Room Bills History Range
+                  Room Bills History & Date Range Permissions
                 </CardTitle>
                 <CardDescription>
-                  Choose how many days of room bills are loaded by default on
-                  the Room Booking Bills tab.
+                  Configure default bill load settings and allowed date filter permissions for staff on the Room Booking Bills tab.
                 </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-4">
+              <CardContent className="space-y-6">
                 <div className="space-y-2">
-                  <Label>Default Filter Mode</Label>
+                  <Label>Default Filter Mode on Load</Label>
                   <Select
                     value={defaultBillFilterMode}
-                    onValueChange={(val) => setDefaultBillFilterMode(val)}
+                    onValueChange={(val) => {
+                      setDefaultBillFilterMode(val);
+                      if (!allowedBillFilterModes.includes(val)) {
+                        setAllowedBillFilterModes([...allowedBillFilterModes, val]);
+                      }
+                    }}
                   >
                     <SelectTrigger className="w-full md:w-80">
                       <SelectValue placeholder="Select default bill filter" />
@@ -588,18 +599,89 @@ export default function SettingsPage() {
                     </SelectContent>
                   </Select>
                   <p className="text-xs text-muted-foreground">
-                    Defaulting to "Today Only" keeps the Bills tab lightweight
-                    while allowing staff to pick any date range anytime.
+                    Defaulting to "Today Only" or "Last 3 Days" keeps the Bills tab lightweight and fast.
                   </p>
                 </div>
-                <div className="pt-2">
+
+                <div className="space-y-3 pt-4 border-t border-gray-100">
+                  <Label className="text-sm font-semibold">
+                    Allowed Date Filter Ranges for Bills Tab
+                  </Label>
+                  <p className="text-xs text-muted-foreground">
+                    Select which date filters staff are permitted to access on the Bills page. By default, only Today and Last 3 Days are allowed.
+                  </p>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
+                    {[
+                      { id: "TODAY", label: "Today Only", desc: "Allows viewing today's bills" },
+                      { id: "3_DAYS", label: "Last 3 Days", desc: "Allows viewing last 3 days of bills" },
+                      { id: "7_DAYS", label: "Last 7 Days", desc: "Allows viewing last 7 days of bills" },
+                      { id: "30_DAYS", label: "Last 30 Days", desc: "Allows viewing last 30 days of bills" },
+                      { id: "ALL", label: "All Bills (Historical)", desc: "Allows viewing all historical bills" },
+                      { id: "CUSTOM", label: "Custom Date Range", desc: "Allows picking custom start & end date pickers" },
+                    ].map((range) => {
+                      const isChecked = allowedBillFilterModes.includes(range.id);
+                      return (
+                        <div
+                          key={range.id}
+                          className={`flex items-start space-x-3 p-3 rounded-lg border transition-all ${
+                            isChecked
+                              ? "bg-indigo-50/40 border-indigo-200"
+                              : "bg-gray-50/50 border-gray-200"
+                          }`}
+                        >
+                          <Checkbox
+                            id={`range-${range.id}`}
+                            checked={isChecked}
+                            onCheckedChange={(checked) => {
+                              if (checked) {
+                                setAllowedBillFilterModes([
+                                  ...allowedBillFilterModes,
+                                  range.id,
+                                ]);
+                              } else {
+                                if (allowedBillFilterModes.length <= 1) {
+                                  toast.error(
+                                    "At least one date range must be allowed",
+                                  );
+                                  return;
+                                }
+                                const updated = allowedBillFilterModes.filter(
+                                  (m) => m !== range.id,
+                                );
+                                setAllowedBillFilterModes(updated);
+                                if (defaultBillFilterMode === range.id) {
+                                  setDefaultBillFilterMode(updated[0]);
+                                }
+                              }
+                            }}
+                            className="mt-0.5"
+                          />
+                          <div className="space-y-0.5">
+                            <label
+                              htmlFor={`range-${range.id}`}
+                              className="text-xs font-bold text-gray-900 cursor-pointer"
+                            >
+                              {range.label}
+                            </label>
+                            <p className="text-[11px] text-muted-foreground">
+                              {range.desc}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t">
                   <Button
                     onClick={handleSaveBillFilterSetting}
                     disabled={savingBillFilter}
                   >
                     {savingBillFilter
                       ? "Saving..."
-                      : "Save Default Bill Filter"}
+                      : "Save Bills Permissions & Filter"}
                   </Button>
                 </div>
               </CardContent>
