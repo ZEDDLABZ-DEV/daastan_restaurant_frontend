@@ -252,6 +252,13 @@ export default function RoomBookingPage() {
   const [checkoutPaymentMethod, setCheckoutPaymentMethod] = useState("CASH");
   const [checkoutNotes, setCheckoutNotes] = useState("");
   const [checkoutStep, setCheckoutStep] = useState<1 | 2>(1);
+  const [checkoutExtraExpenses, setCheckoutExtraExpenses] = useState<
+    Array<{ description: string; price: number }>
+  >([]);
+  const [checkoutExpenseForm, setCheckoutExpenseForm] = useState({
+    description: "",
+    price: "",
+  });
 
   // Change Room State
   const [changeRoomDialogOpen, setChangeRoomDialogOpen] = useState(false);
@@ -472,6 +479,7 @@ export default function RoomBookingPage() {
         roomSubtotal: 0,
         gst: 0,
         foodOrdersTotal: 0,
+        checkoutExtraTotal: 0,
         totalInvoice: 0,
         netOutstanding: 0,
       };
@@ -488,7 +496,11 @@ export default function RoomBookingPage() {
           0,
         )
       : 0;
-    const totalInvoice = roomSubtotal + foodOrdersTotal;
+    const checkoutExtraTotal = checkoutExtraExpenses.reduce(
+      (sum, item) => sum + (Number(item.price) || 0),
+      0,
+    );
+    const totalInvoice = roomSubtotal + foodOrdersTotal + checkoutExtraTotal;
     const netOutstanding = Math.max(
       0,
       totalInvoice - Number(booking.advanceAmount || 0),
@@ -499,6 +511,7 @@ export default function RoomBookingPage() {
       roomSubtotal,
       gst,
       foodOrdersTotal,
+      checkoutExtraTotal,
       totalInvoice,
       netOutstanding,
     };
@@ -806,6 +819,8 @@ export default function RoomBookingPage() {
     setCheckoutPaymentMethod("CASH");
     setCheckoutNotes("");
     setCheckoutStep(1);
+    setCheckoutExtraExpenses([]);
+    setCheckoutExpenseForm({ description: "", price: "" });
     setCheckoutConfirmOpen(true);
   };
 
@@ -828,13 +843,23 @@ export default function RoomBookingPage() {
     if (!checkoutBooking) return;
     try {
       const invoice = calculateInvoiceBill(checkoutBooking);
+      let fullNotes = checkoutNotes || "";
+      if (checkoutExtraExpenses.length > 0) {
+        const extraDesc = checkoutExtraExpenses
+          .map((e) => `${e.description} (₹${e.price})`)
+          .join(", ");
+        fullNotes = fullNotes
+          ? `${fullNotes} | Extras: ${extraDesc}`
+          : `Extras: ${extraDesc}`;
+      }
+
       const updatedBookingRes = await roomsApi.checkoutRoomBooking(
         checkoutBooking.id,
         {
           checkOutTime: new Date().toISOString(),
-          finalAmount: invoice.roomSubtotal,
+          finalAmount: invoice.totalInvoice,
           paymentMethod: checkoutPaymentMethod,
-          notes: checkoutNotes || undefined,
+          notes: fullNotes || undefined,
         },
       );
 
@@ -3951,21 +3976,27 @@ export default function RoomBookingPage() {
                     <CreditCard className="h-5 w-5 text-green-600" />
                   )}
                   {checkoutStep === 1
-                    ? "Checkout Bill Confirmation"
-                    : "Payment Details"}
+                    ? "Room Checkout & Expenses"
+                    : "Checkout Payment Entry & Print"}
                 </div>
-                <span
-                  className={`text-xs font-semibold px-2.5 py-1 rounded-full ${checkoutStep === 1 ? "text-indigo-700 bg-indigo-50 border border-indigo-100" : "text-emerald-700 bg-emerald-50 border border-emerald-100"}`}
+                <Badge
+                  variant="outline"
+                  className={`text-xs font-bold px-2.5 py-1 rounded-full ${checkoutStep === 1 ? "text-indigo-700 bg-indigo-50 border-indigo-200" : "text-emerald-700 bg-emerald-50 border-emerald-200"}`}
                 >
                   Step {checkoutStep} of 2
-                </span>
+                </Badge>
               </DialogTitle>
+              <DialogDescription>
+                {checkoutStep === 1
+                  ? `Review bill breakdown and log any additional room expenses for ${checkoutBooking?.customerName}.`
+                  : `Record payment method, notes, and print the final room checkout receipt for ${checkoutBooking?.customerName}.`}
+              </DialogDescription>
             </DialogHeader>
 
             {checkoutBooking && (
               <>
                 {checkoutStep === 1 ? (
-                  /* Step 1: Bill Breakdown & Print Bill (No Payment Selection) */
+                  /* Step 1: Bill Breakdown & Additional Expenses */
                   <div className="space-y-4 py-2">
                     <div className="border border-indigo-100 bg-indigo-50/50 rounded-lg p-3 space-y-2 text-sm">
                       <div className="flex justify-between">
@@ -4166,6 +4197,20 @@ export default function RoomBookingPage() {
                             </div>
                           )}
 
+                        {/* Logged Checkout Extra Expenses */}
+                        {checkoutExtraExpenses.length > 0 && (
+                          <div className="flex justify-between text-indigo-700 font-semibold border-t border-dashed pt-1.5">
+                            <span>Added Checkout Extras:</span>
+                            <span>
+                              +
+                              {formatPrice(
+                                calculateInvoiceBill(checkoutBooking)
+                                  .checkoutExtraTotal,
+                              )}
+                            </span>
+                          </div>
+                        )}
+
                         {/* Total Bill */}
                         <div className="flex justify-between font-bold text-gray-800 border-t pt-1.5 text-base">
                           <span>Total Invoice Amount:</span>
@@ -4204,6 +4249,142 @@ export default function RoomBookingPage() {
                         </div>
                       </div>
                     </div>
+
+                    {/* Additional Checkout Expenses Tracker */}
+                    <div className="border border-indigo-100 rounded-xl p-3.5 space-y-3 bg-indigo-50/30 my-2">
+                      <h4 className="text-xs font-bold text-indigo-900 flex items-center justify-between uppercase tracking-wider border-b border-indigo-100 pb-1.5">
+                        <span className="flex items-center gap-1.5">
+                          <Plus className="h-4 w-4 text-indigo-600" /> Additional Checkout Expenses
+                        </span>
+                        {checkoutExtraExpenses.length > 0 && (
+                          <Badge variant="outline" className="text-[10px] bg-indigo-100 text-indigo-800 border-indigo-200 font-bold">
+                            +{formatPrice(checkoutExtraExpenses.reduce((acc, curr) => acc + curr.price, 0))}
+                          </Badge>
+                        )}
+                      </h4>
+
+                      {/* Quick requirement presets */}
+                      <div className="space-y-1.5">
+                        <Label className="text-[11px] font-semibold text-muted-foreground block">
+                          Quick Presets:
+                        </Label>
+                        <div className="flex flex-wrap gap-1.5">
+                          {[
+                            { label: "Laundry Charges", price: "200" },
+                            { label: "Minibar / Snacks", price: "300" },
+                            { label: "Room Service Extra", price: "500" },
+                            { label: "Room Damage Fee", price: "1000" },
+                            { label: "Late Checkout Fee", price: "800" },
+                          ].map((preset) => (
+                            <button
+                              key={preset.label}
+                              type="button"
+                              onClick={() =>
+                                setCheckoutExpenseForm({
+                                  description: preset.label,
+                                  price: preset.price,
+                                })
+                              }
+                              className="text-[10px] px-2 py-0.5 rounded-lg bg-indigo-100/70 text-indigo-900 hover:bg-indigo-200/70 transition-all font-semibold border border-indigo-200/50 cursor-pointer"
+                            >
+                              + {preset.label} (₹{preset.price})
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 items-end">
+                        <div className="col-span-2">
+                          <Label htmlFor="roomExpenseDesc" className="text-xs font-semibold">
+                            Expense Description
+                          </Label>
+                          <Input
+                            id="roomExpenseDesc"
+                            value={checkoutExpenseForm.description}
+                            onChange={(e) =>
+                              setCheckoutExpenseForm({
+                                ...checkoutExpenseForm,
+                                description: e.target.value,
+                              })
+                            }
+                            placeholder="e.g. Laundry / Minibar / Damage"
+                            className="h-8 text-xs"
+                          />
+                        </div>
+                        <div>
+                          <Label htmlFor="roomExpensePrice" className="text-xs font-semibold">
+                            Price (₹)
+                          </Label>
+                          <Input
+                            id="roomExpensePrice"
+                            type="number"
+                            value={checkoutExpenseForm.price}
+                            onChange={(e) =>
+                              setCheckoutExpenseForm({
+                                ...checkoutExpenseForm,
+                                price: e.target.value,
+                              })
+                            }
+                            placeholder="200"
+                            className="h-8 text-xs font-bold"
+                          />
+                        </div>
+                      </div>
+
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          if (!checkoutExpenseForm.description || !checkoutExpenseForm.price) {
+                            toast.error("Please provide both expense description and price");
+                            return;
+                          }
+                          const priceVal = parseFloat(checkoutExpenseForm.price) || 0;
+                          if (priceVal <= 0) {
+                            toast.error("Please enter a valid price amount");
+                            return;
+                          }
+                          setCheckoutExtraExpenses([
+                            ...checkoutExtraExpenses,
+                            { description: checkoutExpenseForm.description, price: priceVal },
+                          ]);
+                          setCheckoutExpenseForm({ description: "", price: "" });
+                          toast.success("Checkout expense item added!");
+                        }}
+                        size="sm"
+                        variant="outline"
+                        className="w-full text-xs font-bold border-indigo-200 hover:bg-indigo-100/50 text-indigo-800"
+                      >
+                        + Add Item To Checkout Expense List
+                      </Button>
+
+                      {checkoutExtraExpenses.length > 0 && (
+                        <div className="border border-indigo-100 rounded-xl p-2.5 max-h-[130px] overflow-y-auto space-y-1.5 bg-white">
+                          <div className="flex justify-between text-[11px] font-bold text-muted-foreground border-b pb-1">
+                            <span>Added Checkout Items</span>
+                            <span>Amount (₹)</span>
+                          </div>
+                          {checkoutExtraExpenses.map((item, idx) => (
+                            <div key={idx} className="flex justify-between items-center text-xs font-semibold py-0.5">
+                              <span className="text-gray-900">{item.description}</span>
+                              <div className="flex items-center gap-2">
+                                <span className="text-indigo-700 font-bold">₹{item.price.toFixed(2)}</span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setCheckoutExtraExpenses(
+                                      checkoutExtraExpenses.filter((_, i) => i !== idx)
+                                    )
+                                  }
+                                  className="text-red-500 hover:text-red-700 font-bold px-1"
+                                >
+                                  ×
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 ) : (
                   /* Step 2: Payment Details & Complete Checkout */
@@ -4236,8 +4417,8 @@ export default function RoomBookingPage() {
                         <Label className="text-sm font-semibold">
                           Select Checkout Payment Method
                         </Label>
-                        <div className="flex gap-2">
-                          {["CASH", "CARD", "UPI"].map((method) => (
+                        <div className="flex flex-wrap gap-2">
+                          {["CASH", "CARD", "UPI", "BANK_TRANSFER", "CHEQUE"].map((method) => (
                             <Button
                               key={method}
                               type="button"
@@ -4246,10 +4427,10 @@ export default function RoomBookingPage() {
                                   ? "default"
                                   : "outline"
                               }
-                              className="flex-1 font-semibold"
+                              className={`flex-1 font-semibold text-xs py-1.5 ${checkoutPaymentMethod === method ? "bg-indigo-600 hover:bg-indigo-700 text-white" : ""}`}
                               onClick={() => setCheckoutPaymentMethod(method)}
                             >
-                              {method}
+                              {method.replace("_", " ")}
                             </Button>
                           ))}
                         </div>
@@ -4257,10 +4438,10 @@ export default function RoomBookingPage() {
 
                       <div className="space-y-2">
                         <Label className="text-sm font-semibold">
-                          Checkout Notes (Optional)
+                          Checkout Notes / Reference (Optional)
                         </Label>
                         <Input
-                          placeholder="e.g. guest checked out without issues..."
+                          placeholder="e.g. Transaction ID / Cheque # or checkout notes..."
                           value={checkoutNotes}
                           onChange={(e) => setCheckoutNotes(e.target.value)}
                         />
@@ -4290,7 +4471,7 @@ export default function RoomBookingPage() {
                       onClick={() => setCheckoutStep(2)}
                       className="bg-indigo-600 hover:bg-indigo-700 text-white flex items-center gap-1.5 flex-1 sm:flex-none font-medium"
                     >
-                      Next: Payment
+                      Confirm & Proceed to Payment
                       <ArrowRight className="h-4 w-4" />
                     </Button>
                   </div>
@@ -4303,14 +4484,13 @@ export default function RoomBookingPage() {
                     className="flex items-center gap-1.5"
                   >
                     <ArrowLeft className="h-4 w-4" />
-                    Back to Bill
+                    Back to Bill & Expenses
                   </Button>
                   <Button
                     onClick={handleConfirmCheckout}
-                    className="bg-green-600 hover:bg-green-700 text-white font-semibold flex items-center gap-1.5"
+                    className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center gap-1.5 shadow-lg"
                   >
-                    <CheckCircle className="h-4 w-4" />
-                    Confirm & Checkout
+                    <Printer className="h-4.5 w-4.5" /> Confirm Payment & Checkout & Print Bill
                   </Button>
                 </>
               )}
