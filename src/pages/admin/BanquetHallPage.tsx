@@ -128,6 +128,13 @@ export default function BanquetHallPage() {
     paymentMethod: "CASH",
     notes: "",
   });
+  const [closingExtraExpenses, setClosingExtraExpenses] = useState<
+    Array<{ description: string; price: number }>
+  >([]);
+  const [closingExpenseForm, setClosingExpenseForm] = useState({
+    description: "",
+    price: "",
+  });
 
   // Daily expense logger states
   const [selectedBookingForExpense, setSelectedBookingForExpense] =
@@ -889,6 +896,8 @@ export default function BanquetHallPage() {
     }
 
     setBookingToClose(booking);
+    setClosingExtraExpenses([]);
+    setClosingExpenseForm({ description: "", price: "" });
 
     let dailyExpenseTotal = 0;
     const dailyExpensesArray = (booking.dailyExpenses as any[]) || [];
@@ -916,16 +925,23 @@ export default function BanquetHallPage() {
         grossTotal: 0,
         advancePaid: 0,
         dailyExpensesTotal: 0,
+        closingExtraTotal: 0,
         closingPaid: 0,
         totalPaid: 0,
         netPending: 0,
       };
 
-    let dailyExpensesTotal = 0;
+    let prevDailyExpensesTotal = 0;
     const dailyExpensesArray = (booking.dailyExpenses as any[]) || [];
     dailyExpensesArray.forEach((day) => {
-      dailyExpensesTotal += parseFloat(day.total?.toString() || "0") || 0;
+      prevDailyExpensesTotal += parseFloat(day.total?.toString() || "0") || 0;
     });
+
+    const closingExtraTotal = closingExtraExpenses.reduce(
+      (acc, curr) => acc + (curr.price || 0),
+      0,
+    );
+    const dailyExpensesTotal = prevDailyExpensesTotal + closingExtraTotal;
 
     const grossTotal =
       parseFloat(booking.totalAmount?.toString() || "0") + dailyExpensesTotal;
@@ -939,6 +955,7 @@ export default function BanquetHallPage() {
       grossTotal,
       advancePaid,
       dailyExpensesTotal,
+      closingExtraTotal,
       closingPaid,
       totalPaid,
       netPending,
@@ -956,6 +973,7 @@ export default function BanquetHallPage() {
         closingPaymentAmount: paymentAmountNum,
         closingPaymentMethod: closingPaymentForm.paymentMethod,
         notes: closingPaymentForm.notes,
+        closingExpenses: closingExtraExpenses,
       });
 
       setShowCloseEventDialog(false);
@@ -3774,6 +3792,142 @@ export default function BanquetHallPage() {
                           </span>
                         </div>
                       </div>
+                    </div>
+
+                    {/* Additional Closing Expenses Tracker */}
+                    <div className="border border-accent/15 rounded-xl p-4 space-y-3 bg-accent/5">
+                      <h4 className="text-xs font-bold text-primary flex items-center justify-between uppercase tracking-wider border-b pb-1.5">
+                        <span className="flex items-center gap-1.5">
+                          <Plus className="h-4 w-4" /> Additional Closing Expenses
+                        </span>
+                        {closingExtraExpenses.length > 0 && (
+                          <Badge variant="outline" className="text-[10px] bg-primary/10 text-primary border-primary/20">
+                            +₹{closingExtraExpenses.reduce((acc, curr) => acc + curr.price, 0).toFixed(2)}
+                          </Badge>
+                        )}
+                      </h4>
+
+                      {/* Quick requirement presets */}
+                      <div className="space-y-1.5">
+                        <Label className="text-[11px] font-semibold text-muted-foreground block">
+                          Quick Presets:
+                        </Label>
+                        <div className="flex flex-wrap gap-1.5">
+                          {[
+                            { label: "Extra Waiter Staff", price: "500" },
+                            { label: "Vintage Champagne / Drinks", price: "2500" },
+                            { label: "Damage & Cleaning Fee", price: "1000" },
+                            { label: "Overtime Hourly Fee", price: "1500" },
+                            { label: "DJ & Sound Extra", price: "2000" },
+                          ].map((preset) => (
+                            <button
+                              key={preset.label}
+                              type="button"
+                              onClick={() =>
+                                setClosingExpenseForm({
+                                  description: preset.label,
+                                  price: preset.price,
+                                })
+                              }
+                              className="text-[10px] px-2 py-0.5 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 transition-all font-semibold border border-primary/20 cursor-pointer"
+                            >
+                              + {preset.label} (₹{preset.price})
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 items-end">
+                        <div className="col-span-2">
+                          <Label htmlFor="closingExpenseDesc" className="text-xs font-semibold">
+                            Expense Description
+                          </Label>
+                          <Input
+                            id="closingExpenseDesc"
+                            value={closingExpenseForm.description}
+                            onChange={(e) =>
+                              setClosingExpenseForm({
+                                ...closingExpenseForm,
+                                description: e.target.value,
+                              })
+                            }
+                            placeholder="e.g. Damage Fee / Extra Drinks"
+                            className="h-8 text-xs"
+                          />
+                        </div>
+                        <div>
+                          <Label htmlFor="closingExpensePrice" className="text-xs font-semibold">
+                            Price (₹)
+                          </Label>
+                          <Input
+                            id="closingExpensePrice"
+                            type="number"
+                            value={closingExpenseForm.price}
+                            onChange={(e) =>
+                              setClosingExpenseForm({
+                                ...closingExpenseForm,
+                                price: e.target.value,
+                              })
+                            }
+                            placeholder="500"
+                            className="h-8 text-xs font-bold"
+                          />
+                        </div>
+                      </div>
+
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          if (!closingExpenseForm.description || !closingExpenseForm.price) {
+                            toast.error("Please provide both expense description and price");
+                            return;
+                          }
+                          const priceVal = parseFloat(closingExpenseForm.price) || 0;
+                          if (priceVal <= 0) {
+                            toast.error("Please enter a valid price amount");
+                            return;
+                          }
+                          setClosingExtraExpenses([
+                            ...closingExtraExpenses,
+                            { description: closingExpenseForm.description, price: priceVal },
+                          ]);
+                          setClosingExpenseForm({ description: "", price: "" });
+                          toast.success("Closing expense item added!");
+                        }}
+                        size="sm"
+                        variant="outline"
+                        className="w-full text-xs font-bold border-primary/20 hover:bg-primary/10 text-primary"
+                      >
+                        + Add Item To Closing Expense List
+                      </Button>
+
+                      {closingExtraExpenses.length > 0 && (
+                        <div className="border border-accent/15 rounded-xl p-2.5 max-h-[130px] overflow-y-auto space-y-1.5 bg-background">
+                          <div className="flex justify-between text-[11px] font-bold text-muted-foreground border-b pb-1">
+                            <span>Added Closing Items</span>
+                            <span>Amount (₹)</span>
+                          </div>
+                          {closingExtraExpenses.map((item, idx) => (
+                            <div key={idx} className="flex justify-between items-center text-xs font-semibold py-0.5">
+                              <span className="text-foreground">{item.description}</span>
+                              <div className="flex items-center gap-2">
+                                <span className="text-primary font-bold">₹{item.price.toFixed(2)}</span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setClosingExtraExpenses(
+                                      closingExtraExpenses.filter((_, i) => i !== idx)
+                                    )
+                                  }
+                                  className="text-red-500 hover:text-red-700 font-bold px-1"
+                                >
+                                  ×
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
                     {/* Payment Entry Form */}
