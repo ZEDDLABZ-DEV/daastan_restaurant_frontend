@@ -221,22 +221,19 @@
   .printable-invoice,
   .printable-invoice * {
     visibility: visible !important;
-    display: block !important;
     color: black !important;
   }
   
   .printable-invoice {
-    position: fixed !important;
+    position: absolute !important;
     left: 0 !important;
     top: 0 !important;
-    right: 0 !important;
-    bottom: 0 !important;
-    width: 100vw !important;
-    height: 100vh !important;
+    width: 100% !important;
     background: white !important;
     padding: 20px !important;
     font-size: 13px !important;
     z-index: 999999 !important;
+    display: block !important;
   }
 
   .receipt-content {

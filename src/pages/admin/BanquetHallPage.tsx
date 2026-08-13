@@ -1090,6 +1090,34 @@ export default function BanquetHallPage() {
               prev.map((b) => (b.id === booking.id ? response.booking : b)),
             );
             loadData();
+
+            const updatedB = response.booking || booking;
+            const invoiceData = response.invoiceData || {
+              invoiceNumber: `INV-${updatedB.id}`,
+              date: new Date().toISOString(),
+              customerName: updatedB.customerName,
+              customerPhone: updatedB.customerPhone,
+              hallName: updatedB.hall?.name || "Banquet Hall",
+              eventType: updatedB.eventType,
+              guestCount: updatedB.guestCount || 0,
+              basePrice: parseFloat(updatedB.hall?.basePrice?.toString() || "0"),
+              pricePerPlate:
+                (updatedB as any).pricePerPerson ||
+                (updatedB.customConfig as any)?.pricePerPerson ||
+                parseFloat(updatedB.hall?.pricePerPlate?.toString() || "0"),
+              extras: updatedB.extras || {},
+              discount: parseFloat(updatedB.discountAmount?.toString() || "0"),
+              advancePaid: parseFloat(updatedB.advancePayment?.toString() || "0"),
+              totalAmount: updatedB.totalAmount || 0,
+              netPayable:
+                (updatedB.totalAmount || 0) -
+                parseFloat(updatedB.advancePayment?.toString() || "0"),
+            };
+
+            setActiveInvoice(invoiceData);
+            setTimeout(() => {
+              window.print();
+            }, 500);
           }
         } catch (e: any) {
           toast.error(
