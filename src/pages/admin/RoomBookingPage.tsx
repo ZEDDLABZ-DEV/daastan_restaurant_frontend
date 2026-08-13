@@ -689,10 +689,12 @@ export default function RoomBookingPage() {
           0,
         )
       : 0;
-    const checkoutExtraTotal = checkoutExtraExpenses.reduce(
-      (sum, item) => sum + (Number(item.price) || 0),
-      0,
-    );
+    const pendingExtraPrice = Number(checkoutExpenseForm.price) || 0;
+    const checkoutExtraTotal =
+      checkoutExtraExpenses.reduce(
+        (sum, item) => sum + (Number(item.price) || 0),
+        0,
+      ) + pendingExtraPrice;
 
     const complimentaryFoodItems: Array<{
       orderId: number;
@@ -1076,8 +1078,23 @@ export default function RoomBookingPage() {
     setCheckoutConfirmOpen(true);
   };
 
+  const commitPendingExpense = () => {
+    if (checkoutExpenseForm.price) {
+      const priceVal = parseFloat(checkoutExpenseForm.price) || 0;
+      if (priceVal > 0) {
+        const desc = checkoutExpenseForm.description.trim() || "Additional Expense";
+        setCheckoutExtraExpenses((prev) => [
+          ...prev,
+          { description: desc, price: priceVal },
+        ]);
+        setCheckoutExpenseForm({ description: "", price: "" });
+      }
+    }
+  };
+
   const handlePrintBillInCheckout = () => {
     if (!checkoutBooking) return;
+    commitPendingExpense();
     const bookingToPrint = {
       ...checkoutBooking,
       status: "COMPLETED",
@@ -5348,12 +5365,15 @@ export default function RoomBookingPage() {
                             <button
                               key={preset.label}
                               type="button"
-                              onClick={() =>
-                                setCheckoutExpenseForm({
-                                  description: preset.label,
-                                  price: preset.price,
-                                })
-                              }
+                              onClick={() => {
+                                const priceVal = parseFloat(preset.price) || 0;
+                                setCheckoutExtraExpenses((prev) => [
+                                  ...prev,
+                                  { description: preset.label, price: priceVal },
+                                ]);
+                                setCheckoutExpenseForm({ description: "", price: "" });
+                                toast.success(`Added ${preset.label} (+₹${preset.price})`);
+                              }}
                               className="text-[10px] px-2 py-0.5 rounded-lg bg-indigo-100/70 text-indigo-900 hover:bg-indigo-200/70 transition-all font-semibold border border-indigo-200/50 cursor-pointer"
                             >
                               + {preset.label} (₹{preset.price})
@@ -5695,7 +5715,10 @@ export default function RoomBookingPage() {
                       Print Bill
                     </Button>
                     <Button
-                      onClick={() => setCheckoutStep(2)}
+                      onClick={() => {
+                        commitPendingExpense();
+                        setCheckoutStep(2);
+                      }}
                       className="bg-indigo-600 hover:bg-indigo-700 text-white flex items-center gap-1.5 flex-1 sm:flex-none font-medium"
                     >
                       Confirm & Proceed to Payment
