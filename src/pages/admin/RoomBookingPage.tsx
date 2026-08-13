@@ -3527,7 +3527,7 @@ export default function RoomBookingPage() {
           open={viewBookingDialogOpen}
           onOpenChange={setViewBookingDialogOpen}
         >
-          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogContent className="sm:max-w-3xl max-w-[95vw] w-full max-h-[90vh] overflow-y-auto overflow-x-hidden">
             <DialogHeader className="flex flex-row items-center justify-between pb-2 border-b">
               <DialogTitle className="text-xl font-bold">Booking Details</DialogTitle>
               {isAuthenticated && (
@@ -3974,7 +3974,7 @@ export default function RoomBookingPage() {
               </div>
             )}
             <DialogFooter className="flex flex-wrap items-center justify-between gap-2 w-full">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {selectedBooking?.status === "ACTIVE" && isAuthenticated && (
                   <Button
                     className="bg-indigo-600 hover:bg-indigo-750 text-white flex items-center gap-1.5"
