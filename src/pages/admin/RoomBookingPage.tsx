@@ -429,6 +429,7 @@ export default function RoomBookingPage() {
 
   const getFilteredBills = (bookingList: any[]) => {
     return bookingList.filter((booking) => {
+      if (booking.status !== "COMPLETED") return false;
       const rawDate = booking.checkOutTime || booking.checkInTime || booking.createdAt;
       if (rawDate) {
         const bookingDate = new Date(rawDate);
