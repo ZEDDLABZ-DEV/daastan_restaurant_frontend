@@ -164,6 +164,227 @@ export default function BanquetHallPage() {
     { name: "Imperial Royal Gold Buffet", pricePerPerson: 55 },
   ]);
 
+  // Dedicated Window Print Handler for Banquet Invoices & Receipts
+  const printBanquetInvoice = (invoiceData: any) => {
+    if (!invoiceData) return;
+    const printWindow = window.open("", "_blank", "width=850,height=900");
+    if (!printWindow) {
+      toast.error("Please allow popups to enable invoice printing");
+      return;
+    }
+
+    const htmlContent = `
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>Invoice #${invoiceData.invoiceNumber || "Statement"}</title>
+          <style>
+            @page {
+              size: A4 portrait;
+              margin: 15mm;
+            }
+            body {
+              font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+              color: #0f172a;
+              margin: 0;
+              padding: 24px;
+              font-size: 13px;
+              background-color: #ffffff;
+            }
+            .header {
+              text-align: center;
+              border-bottom: 2px solid #0f172a;
+              padding-bottom: 14px;
+              margin-bottom: 20px;
+            }
+            .header h1 {
+              font-size: 26px;
+              font-weight: 900;
+              margin: 0 0 4px 0;
+              letter-spacing: 1.5px;
+              color: #0f172a;
+            }
+            .header p {
+              margin: 2px 0;
+              color: #64748b;
+              font-size: 12px;
+            }
+            .meta-grid {
+              display: flex;
+              justify-content: space-between;
+              margin-bottom: 24px;
+              padding: 14px 16px;
+              background: #f8fafc;
+              border-radius: 8px;
+              border: 1px solid #e2e8f0;
+            }
+            .meta-column p {
+              margin: 4px 0;
+              font-size: 13px;
+            }
+            .text-right {
+              text-align: right;
+            }
+            table {
+              width: 100%;
+              border-collapse: collapse;
+              margin-bottom: 24px;
+            }
+            th, td {
+              padding: 10px 12px;
+              text-align: left;
+              border-bottom: 1px solid #e2e8f0;
+            }
+            th {
+              background-color: #f1f5f9;
+              font-weight: 700;
+              color: #334155;
+              text-transform: uppercase;
+              font-size: 11px;
+              letter-spacing: 0.5px;
+            }
+            .totals-container {
+              display: flex;
+              justify-content: flex-end;
+              margin-top: 10px;
+            }
+            .totals-box {
+              width: 320px;
+              background: #f8fafc;
+              border-radius: 8px;
+              padding: 14px 16px;
+              border: 1px solid #e2e8f0;
+            }
+            .totals-row {
+              display: flex;
+              justify-content: space-between;
+              padding: 5px 0;
+              font-size: 13px;
+            }
+            .totals-row.final {
+              font-size: 16px;
+              font-weight: 900;
+              border-top: 2px solid #0f172a;
+              margin-top: 6px;
+              padding-top: 10px;
+              color: #0f172a;
+            }
+            .footer {
+              margin-top: 40px;
+              text-align: center;
+              border-top: 1px dashed #cbd5e1;
+              padding-top: 16px;
+              color: #94a3b8;
+              font-size: 11px;
+            }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <h1>HOTEL DASTAN</h1>
+            <p>Banquet & Special Events Consolidated Statement</p>
+            <p>Main Express Hwy, Dastan Complex</p>
+          </div>
+
+          <div class="meta-grid">
+            <div class="meta-column">
+              <p><strong>Invoice No:</strong> ${invoiceData.invoiceNumber || "N/A"}</p>
+              <p><strong>Date:</strong> ${invoiceData.date ? new Date(invoiceData.date).toLocaleString() : new Date().toLocaleString()}</p>
+              <p><strong>Hall:</strong> ${invoiceData.hallName || "Banquet Hall"}</p>
+            </div>
+            <div class="meta-column text-right">
+              <p><strong>Guest Name:</strong> ${invoiceData.customerName || "N/A"}</p>
+              <p><strong>Phone:</strong> ${invoiceData.customerPhone || "N/A"}</p>
+              <p><strong>Event:</strong> ${invoiceData.eventType || "Event"}</p>
+            </div>
+          </div>
+
+          <table>
+            <thead>
+              <tr>
+                <th>Item Description</th>
+                <th class="text-right">Details</th>
+                <th class="text-right">Amount (₹)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Hall Rental Base Price</td>
+                <td class="text-right">Fixed Event Fee</td>
+                <td class="text-right">₹${Number(invoiceData.basePrice || 0).toFixed(2)}</td>
+              </tr>
+              <tr>
+                <td>Plate Catering Cost</td>
+                <td class="text-right">₹${Number(invoiceData.pricePerPlate || 0).toFixed(2)} x ${invoiceData.guestCount || 0} guests</td>
+                <td class="text-right">₹${((invoiceData.guestCount || 0) * Number(invoiceData.pricePerPlate || 0)).toFixed(2)}</td>
+              </tr>
+              ${
+                invoiceData.extras?.decoration > 0
+                  ? `<tr><td>Decoration Charges</td><td class="text-right">Premium Setup</td><td class="text-right">₹${Number(invoiceData.extras.decoration).toFixed(2)}</td></tr>`
+                  : ""
+              }
+              ${
+                invoiceData.extras?.tent > 0
+                  ? `<tr><td>Tent Setup Charges</td><td class="text-right">Premium Seating Setup</td><td class="text-right">₹${Number(invoiceData.extras.tent).toFixed(2)}</td></tr>`
+                  : ""
+              }
+              ${
+                invoiceData.dailyExpensesTotal > 0
+                  ? `<tr><td>Daily Gastronomy Expenses Logged</td><td class="text-right">Multi-day logs</td><td class="text-right">₹${Number(invoiceData.dailyExpensesTotal).toFixed(2)}</td></tr>`
+                  : ""
+              }
+              ${
+                invoiceData.discount > 0
+                  ? `<tr style="color: #dc2626;"><td>Special Manager Discount</td><td class="text-right">Deducted</td><td class="text-right">-₹${Number(invoiceData.discount).toFixed(2)}</td></tr>`
+                  : ""
+              }
+            </tbody>
+          </table>
+
+          <div class="totals-container">
+            <div class="totals-box">
+              <div class="totals-row">
+                <span>Gross Total Invoice:</span>
+                <strong>₹${Number(invoiceData.totalAmount || 0).toFixed(2)}</strong>
+              </div>
+              ${
+                invoiceData.advancePaid > 0
+                  ? `<div class="totals-row" style="color: #16a34a;"><span>Advance Credit Paid:</span><strong>-₹${Number(invoiceData.advancePaid).toFixed(2)}</strong></div>`
+                  : ""
+              }
+              ${
+                invoiceData.closingPaid > 0
+                  ? `<div class="totals-row" style="color: #16a34a;"><span>Closing Paid (${invoiceData.closingPaymentMethod || "CASH"}):</span><strong>-₹${Number(invoiceData.closingPaid).toFixed(2)}</strong></div>`
+                  : ""
+              }
+              <div class="totals-row final">
+                <span>${invoiceData.netPayable > 0 ? "Pending Balance Due:" : "Net Account Status:"}</span>
+                <span style="color: ${invoiceData.netPayable > 0 ? '#dc2626' : '#16a34a'};">
+                  ${invoiceData.netPayable > 0 ? `₹${Number(invoiceData.netPayable).toFixed(2)}` : 'PAID IN FULL'}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="footer">
+            <p>Thank you for booking with Hotel Dastan. An automated statement copy has been saved.</p>
+          </div>
+
+          <script>
+            window.onload = function() {
+              setTimeout(function() {
+                window.print();
+              }, 400);
+            }
+          </script>
+        </body>
+      </html>
+    `;
+
+    printWindow.document.write(htmlContent);
+    printWindow.document.close();
+  };
+
   // Helper datetime functions
   const getCurrentLocalDateTime = () => {
     const d = new Date();
@@ -1114,10 +1335,7 @@ export default function BanquetHallPage() {
                 parseFloat(updatedB.advancePayment?.toString() || "0"),
             };
 
-            setActiveInvoice(invoiceData);
-            setTimeout(() => {
-              window.print();
-            }, 500);
+            printBanquetInvoice(invoiceData);
           }
         } catch (e: any) {
           toast.error(
@@ -1268,10 +1486,7 @@ export default function BanquetHallPage() {
       loadData();
 
       if (response.triggerPrint && response.invoiceData) {
-        setActiveInvoice(response.invoiceData);
-        setTimeout(() => {
-          window.print();
-        }, 500);
+        printBanquetInvoice(response.invoiceData);
       }
     } catch (error: any) {
       console.error("Error closing event:", error);
