@@ -1,6 +1,7 @@
 import { format, isSameDay, parseISO } from "date-fns";
 import {
   AlertCircle,
+  ArrowUpDown,
   Building2,
   Calendar as CalendarIcon,
   Check,
@@ -20,7 +21,7 @@ import {
   Plus,
   Printer,
   Receipt,
-  RotateCcw,
+  Search,
   Settings,
   Trash2,
   Upload,
@@ -472,14 +473,19 @@ export default function BanquetHallPage() {
         customerPhone: newBooking.customerPhone || bookingForm.customerPhone,
         hallName: newBooking.hall?.name || selectedHall.name,
         eventType: newBooking.eventType || bookingForm.eventType,
-        guestCount: newBooking.guestCount || parseInt(bookingForm.guestCount) || 0,
+        guestCount:
+          newBooking.guestCount || parseInt(bookingForm.guestCount) || 0,
         basePrice: parseFloat(selectedHall.basePrice?.toString() || "0"),
-        pricePerPlate: parseFloat(bookingForm.pricePerPerson) || parseFloat(selectedHall.pricePerPlate?.toString() || "0"),
+        pricePerPlate:
+          parseFloat(bookingForm.pricePerPerson) ||
+          parseFloat(selectedHall.pricePerPlate?.toString() || "0"),
         extras: extras,
         discount: 0,
         advancePaid: parseFloat(bookingForm.advancePayment) || 0,
         totalAmount: newBooking.totalAmount || 0,
-        netPayable: (newBooking.totalAmount || 0) - (parseFloat(bookingForm.advancePayment) || 0),
+        netPayable:
+          (newBooking.totalAmount || 0) -
+          (parseFloat(bookingForm.advancePayment) || 0),
       };
 
       resetBookingForm();
@@ -503,7 +509,57 @@ export default function BanquetHallPage() {
     null,
   );
   const [editStep, setEditStep] = useState<1 | 2 | 3>(1);
-  const [selectedVersionSnapshot, setSelectedVersionSnapshot] = useState<any | null>(null);
+  const [selectedVersionSnapshot, setSelectedVersionSnapshot] = useState<
+    any | null
+  >(null);
+
+  // Sorting & Filtering states for Bookings / Inquiries
+  const [sortOrder, setSortOrder] = useState<
+    "event_desc" | "event_asc" | "created_desc" | "total_desc"
+  >("event_desc");
+  const [filterHallId, setFilterHallId] = useState<string>("ALL");
+  const [searchQuery, setSearchQuery] = useState<string>("");
+
+  const getFilteredAndSortedBookings = (list: BanquetBooking[]) => {
+    return list
+      .filter((b) => {
+        if (filterHallId !== "ALL" && b.hallId.toString() !== filterHallId) {
+          return false;
+        }
+        if (searchQuery.trim()) {
+          const q = searchQuery.toLowerCase();
+          const nameMatch = b.customerName?.toLowerCase().includes(q);
+          const phoneMatch = b.customerPhone?.toLowerCase().includes(q);
+          const eventMatch = b.eventType?.toLowerCase().includes(q);
+          const hallMatch = b.hall?.name?.toLowerCase().includes(q);
+          if (!nameMatch && !phoneMatch && !eventMatch && !hallMatch) {
+            return false;
+          }
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        if (sortOrder === "event_desc") {
+          const timeA = new Date(a.startDate || a.createdAt || 0).getTime();
+          const timeB = new Date(b.startDate || b.createdAt || 0).getTime();
+          return timeB - timeA;
+        }
+        if (sortOrder === "event_asc") {
+          const timeA = new Date(a.startDate || a.createdAt || 0).getTime();
+          const timeB = new Date(b.startDate || b.createdAt || 0).getTime();
+          return timeA - timeB;
+        }
+        if (sortOrder === "created_desc") {
+          const timeA = new Date(a.createdAt || 0).getTime();
+          const timeB = new Date(b.createdAt || 0).getTime();
+          return timeB - timeA;
+        }
+        if (sortOrder === "total_desc") {
+          return (b.totalAmount || 0) - (a.totalAmount || 0);
+        }
+        return 0;
+      });
+  };
 
   const getBookingHistory = (booking: BanquetBooking | null) => {
     if (!booking) return [];
@@ -531,7 +587,9 @@ export default function BanquetHallPage() {
             booking.hall?.pricePerPlate?.toString() ||
             "0",
         ),
-        finalPrice: parseFloat((booking.customConfig as any)?.finalPrice || "0"),
+        finalPrice: parseFloat(
+          (booking.customConfig as any)?.finalPrice || "0",
+        ),
         calculatedTotal: booking.totalAmount || 0,
         notes: booking.notes,
         menuPdfUrl: booking.menuPdfUrl,
@@ -573,7 +631,9 @@ export default function BanquetHallPage() {
     const finalPriceVal = parseFloat(bookingForm.finalPrice) || 0;
     if (finalPriceVal > 0) return finalPriceVal;
 
-    const selectedHall = halls.find((h) => h.id === parseInt(bookingForm.hallId));
+    const selectedHall = halls.find(
+      (h) => h.id === parseInt(bookingForm.hallId),
+    );
     const basePrice = parseFloat(selectedHall?.basePrice?.toString() || "0");
     const guests = parseInt(bookingForm.guestCount) || 0;
     const ppp =
@@ -792,14 +852,19 @@ export default function BanquetHallPage() {
         customerPhone: updatedB.customerPhone || bookingForm.customerPhone,
         hallName: updatedB.hall?.name || selectedHall.name,
         eventType: updatedB.eventType || bookingForm.eventType,
-        guestCount: updatedB.guestCount || parseInt(bookingForm.guestCount) || 0,
+        guestCount:
+          updatedB.guestCount || parseInt(bookingForm.guestCount) || 0,
         basePrice: parseFloat(selectedHall.basePrice?.toString() || "0"),
-        pricePerPlate: parseFloat(bookingForm.pricePerPerson) || parseFloat(selectedHall.pricePerPlate?.toString() || "0"),
+        pricePerPlate:
+          parseFloat(bookingForm.pricePerPerson) ||
+          parseFloat(selectedHall.pricePerPlate?.toString() || "0"),
         extras: extras,
         discount: parseFloat(updatedB.discountAmount?.toString() || "0"),
         advancePaid: parseFloat(bookingForm.advancePayment) || 0,
         totalAmount: updatedB.totalAmount || 0,
-        netPayable: (updatedB.totalAmount || 0) - (parseFloat(bookingForm.advancePayment) || 0),
+        netPayable:
+          (updatedB.totalAmount || 0) -
+          (parseFloat(bookingForm.advancePayment) || 0),
       };
 
       resetBookingForm();
@@ -1970,7 +2035,8 @@ export default function BanquetHallPage() {
               const canEditModal =
                 isAdmin ||
                 !editingBooking?.eventManagerId ||
-                (currentUser && editingBooking?.eventManagerId === currentUser.id);
+                (currentUser &&
+                  editingBooking?.eventManagerId === currentUser.id);
 
               return (
                 <Dialog
@@ -1988,7 +2054,10 @@ export default function BanquetHallPage() {
                       <DialogDescription className="space-y-1">
                         <div>
                           Modify details for inquiry #{editingBooking?.id} (
-                          <strong className="text-foreground">{editingBooking?.customerName}</strong>)
+                          <strong className="text-foreground">
+                            {editingBooking?.customerName}
+                          </strong>
+                          )
                         </div>
                         <div className="flex items-center gap-4 text-xs font-semibold text-muted-foreground pt-1 border-t border-accent/10 mt-1 flex-wrap">
                           <span className="flex items-center gap-1 text-primary">
@@ -2033,7 +2102,9 @@ export default function BanquetHallPage() {
                               : "bg-accent/5 text-muted-foreground border-accent/15 hover:bg-accent/10"
                           }`}
                         >
-                          <span className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-[10px]">1</span>
+                          <span className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-[10px]">
+                            1
+                          </span>
                           Step 1: Basic Details
                         </button>
                         <button
@@ -2049,7 +2120,9 @@ export default function BanquetHallPage() {
                               : "bg-accent/5 text-muted-foreground border-accent/15 hover:bg-accent/10"
                           }`}
                         >
-                          <span className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-[10px]">2</span>
+                          <span className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-[10px]">
+                            2
+                          </span>
                           Step 2: Customizations
                         </button>
                         <button
@@ -2065,9 +2138,12 @@ export default function BanquetHallPage() {
                               : "bg-accent/5 text-muted-foreground border-accent/15 hover:bg-accent/10"
                           }`}
                         >
-                          <span className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-[10px]">3</span>
+                          <span className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-[10px]">
+                            3
+                          </span>
                           <History className="h-3.5 w-3.5" />
-                          Version History ({getBookingHistory(editingBooking).length})
+                          Version History (
+                          {getBookingHistory(editingBooking).length})
                         </button>
                       </div>
                     </DialogHeader>
@@ -2083,7 +2159,10 @@ export default function BanquetHallPage() {
                               <Select
                                 value={bookingForm.hallId}
                                 onValueChange={(value) =>
-                                  setBookingForm({ ...bookingForm, hallId: value })
+                                  setBookingForm({
+                                    ...bookingForm,
+                                    hallId: value,
+                                  })
                                 }
                               >
                                 <SelectTrigger className="mt-1">
@@ -2284,7 +2363,10 @@ export default function BanquetHallPage() {
                                 onChange={(e) =>
                                   setBookingForm({
                                     ...bookingForm,
-                                    customerPhone: e.target.value.replace(/\D/g, ""),
+                                    customerPhone: e.target.value.replace(
+                                      /\D/g,
+                                      "",
+                                    ),
                                   })
                                 }
                                 placeholder="Phone number"
@@ -2374,12 +2456,17 @@ export default function BanquetHallPage() {
                                 </SelectTrigger>
                                 <SelectContent>
                                   {users.map((u) => (
-                                    <SelectItem key={u.id} value={u.id.toString()}>
+                                    <SelectItem
+                                      key={u.id}
+                                      value={u.id.toString()}
+                                    >
                                       {u.name} ({u.role})
                                     </SelectItem>
                                   ))}
                                   {currentUser &&
-                                    !users.some((u) => u.id === currentUser.id) && (
+                                    !users.some(
+                                      (u) => u.id === currentUser.id,
+                                    ) && (
                                       <SelectItem
                                         key={currentUser.id}
                                         value={currentUser.id.toString()}
@@ -2418,7 +2505,8 @@ export default function BanquetHallPage() {
                           {/* Dining & Catering Package */}
                           <div className="border border-accent/15 rounded-xl p-4 space-y-3 bg-accent/5">
                             <h4 className="text-xs font-bold text-primary flex items-center gap-1.5 uppercase tracking-wider border-b pb-1.5">
-                              <Utensils className="h-4 w-4" /> Dining & Catering Package
+                              <Utensils className="h-4 w-4" /> Dining & Catering
+                              Package
                             </h4>
                             <div className="grid grid-cols-2 gap-3">
                               <div>
@@ -2445,8 +2533,12 @@ export default function BanquetHallPage() {
                                   </SelectTrigger>
                                   <SelectContent>
                                     {diningPackages.map((pkg) => (
-                                      <SelectItem key={pkg.name} value={pkg.name}>
-                                        {pkg.name} (₹{pkg.pricePerPerson.toFixed(2)}/plate)
+                                      <SelectItem
+                                        key={pkg.name}
+                                        value={pkg.name}
+                                      >
+                                        {pkg.name} (₹
+                                        {pkg.pricePerPerson.toFixed(2)}/plate)
                                       </SelectItem>
                                     ))}
                                   </SelectContent>
@@ -2481,7 +2573,8 @@ export default function BanquetHallPage() {
                           <div className="border border-accent/15 rounded-xl p-4 space-y-3 bg-accent/5">
                             <div className="flex items-center justify-between border-b pb-1.5">
                               <h4 className="text-xs font-bold text-primary flex items-center gap-1.5 uppercase tracking-wider">
-                                <Plus className="h-4 w-4" /> Dynamic Custom Extras & Services
+                                <Plus className="h-4 w-4" /> Dynamic Custom
+                                Extras & Services
                               </h4>
                               <Button
                                 type="button"
@@ -2499,43 +2592,60 @@ export default function BanquetHallPage() {
 
                             {bookingForm.additionalServices.length === 0 ? (
                               <p className="text-xs text-muted-foreground italic text-center py-2">
-                                No custom extra services added yet. Click "+ Add Extra Item" to add custom fees (e.g., DJ, Lighting, Special Sound).
+                                No custom extra services added yet. Click "+ Add
+                                Extra Item" to add custom fees (e.g., DJ,
+                                Lighting, Special Sound).
                               </p>
                             ) : (
                               <div className="space-y-2 max-h-[160px] overflow-y-auto pr-1">
-                                {bookingForm.additionalServices.map((service, index) => (
-                                  <div key={index} className="flex gap-2 items-center">
-                                    <Input
-                                      placeholder="e.g. DJ & Live Music"
-                                      value={service.name}
-                                      onChange={(e) =>
-                                        handleBookingFormServiceChange(index, "name", e.target.value)
-                                      }
-                                      className="h-8 text-xs flex-1"
-                                    />
-                                    <Input
-                                      type="number"
-                                      placeholder="Price (₹)"
-                                      value={service.price}
-                                      onChange={(e) =>
-                                        handleBookingFormServiceChange(index, "price", e.target.value)
-                                      }
-                                      className="h-8 text-xs w-28"
-                                    />
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="icon"
-                                      onClick={(e) => {
-                                        e.preventDefault();
-                                        handleRemoveBookingFormServiceRow(index);
-                                      }}
-                                      className="h-8 w-8 text-rose-500 hover:bg-rose-500/10 rounded-lg flex-shrink-0"
+                                {bookingForm.additionalServices.map(
+                                  (service, index) => (
+                                    <div
+                                      key={index}
+                                      className="flex gap-2 items-center"
                                     >
-                                      <Trash2 className="h-4 w-4" />
-                                    </Button>
-                                  </div>
-                                ))}
+                                      <Input
+                                        placeholder="e.g. DJ & Live Music"
+                                        value={service.name}
+                                        onChange={(e) =>
+                                          handleBookingFormServiceChange(
+                                            index,
+                                            "name",
+                                            e.target.value,
+                                          )
+                                        }
+                                        className="h-8 text-xs flex-1"
+                                      />
+                                      <Input
+                                        type="number"
+                                        placeholder="Price (₹)"
+                                        value={service.price}
+                                        onChange={(e) =>
+                                          handleBookingFormServiceChange(
+                                            index,
+                                            "price",
+                                            e.target.value,
+                                          )
+                                        }
+                                        className="h-8 text-xs w-28"
+                                      />
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        onClick={(e) => {
+                                          e.preventDefault();
+                                          handleRemoveBookingFormServiceRow(
+                                            index,
+                                          );
+                                        }}
+                                        className="h-8 w-8 text-rose-500 hover:bg-rose-500/10 rounded-lg flex-shrink-0"
+                                      >
+                                        <Trash2 className="h-4 w-4" />
+                                      </Button>
+                                    </div>
+                                  ),
+                                )}
                               </div>
                             )}
                           </div>
@@ -2543,7 +2653,10 @@ export default function BanquetHallPage() {
                           {/* Price Override & Shared Menu PDF */}
                           <div className="grid grid-cols-2 gap-3">
                             <div>
-                              <Label htmlFor="edit-finalPrice" className="text-xs font-semibold">
+                              <Label
+                                htmlFor="edit-finalPrice"
+                                className="text-xs font-semibold"
+                              >
                                 Final Price Override (₹) (Optional)
                               </Label>
                               <Input
@@ -2573,8 +2686,12 @@ export default function BanquetHallPage() {
                                     setPdfUploading(true);
                                     setTimeout(() => {
                                       setPdfUploading(false);
-                                      setUploadedPdfUrl(`https://hotel-dastan-shared-menus.pdf/menu-${Date.now().toString().slice(-4)}.pdf`);
-                                      toast.success("PDF Shared Menu attached!");
+                                      setUploadedPdfUrl(
+                                        `https://hotel-dastan-shared-menus.pdf/menu-${Date.now().toString().slice(-4)}.pdf`,
+                                      );
+                                      toast.success(
+                                        "PDF Shared Menu attached!",
+                                      );
                                     }, 1200);
                                   }}
                                   className="h-9 text-xs flex items-center gap-1.5"
@@ -2589,7 +2706,8 @@ export default function BanquetHallPage() {
                               ) : (
                                 <div className="flex items-center gap-2 bg-emerald-500/10 text-emerald-500 px-3 py-2 rounded-lg border border-emerald-500/20 text-xs font-semibold justify-between h-9">
                                   <span className="flex items-center gap-1 truncate">
-                                    <Check className="h-3.5 w-3.5 flex-shrink-0" /> Menu PDF Attached
+                                    <Check className="h-3.5 w-3.5 flex-shrink-0" />{" "}
+                                    Menu PDF Attached
                                   </span>
                                   <button
                                     type="button"
@@ -2608,7 +2726,9 @@ export default function BanquetHallPage() {
 
                           {/* Calculated Grand Total Preview */}
                           <div className="bg-primary/10 rounded-xl p-3.5 border border-primary/20 flex justify-between items-center text-sm font-semibold">
-                            <span className="text-foreground">Calculated Grand Total:</span>
+                            <span className="text-foreground">
+                              Calculated Grand Total:
+                            </span>
                             <span className="text-xl font-extrabold text-primary">
                               ₹{getEditBookingTotal().toFixed(2)}
                             </span>
@@ -2624,111 +2744,151 @@ export default function BanquetHallPage() {
                                 Inquiry Revision & Version History Log
                               </h4>
                               <p className="text-xs text-muted-foreground mt-0.5">
-                                Audit trail of all updates, price adjustments, guest count modifications, and catering setup changes.
+                                Audit trail of all updates, price adjustments,
+                                guest count modifications, and catering setup
+                                changes.
                               </p>
                             </div>
-                            <Badge variant="outline" className="bg-indigo-500/10 text-indigo-600 border-indigo-500/20 text-xs font-extrabold px-3 py-1">
-                              {getBookingHistory(editingBooking).length} Version(s) Saved
+                            <Badge
+                              variant="outline"
+                              className="bg-indigo-500/10 text-indigo-600 border-indigo-500/20 text-xs font-extrabold px-3 py-1"
+                            >
+                              {getBookingHistory(editingBooking).length}{" "}
+                              Version(s) Saved
                             </Badge>
                           </div>
 
                           <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1">
-                            {getBookingHistory(editingBooking).map((v: any, index: number) => {
-                              const isLatest = index === 0;
-                              return (
-                                <div
-                                  key={v.version || index}
-                                  onClick={() => setSelectedVersionSnapshot(v)}
-                                  className={`p-4 rounded-xl border transition-all cursor-pointer hover:border-indigo-500/40 ${
-                                    isLatest
-                                      ? "bg-indigo-500/[0.04] border-indigo-500/30 shadow-sm"
-                                      : "bg-accent/5 border-accent/15 hover:bg-accent/10"
-                                  }`}
-                                >
-                                  <div className="flex items-center justify-between border-b pb-2 mb-3">
-                                    <div className="flex items-center gap-2">
-                                      <Badge
-                                        className={
-                                          isLatest
-                                            ? "bg-indigo-600 text-white font-bold"
-                                            : "bg-muted text-muted-foreground font-semibold"
-                                        }
-                                      >
-                                        v{v.version} {isLatest ? "(Current Active)" : ""}
-                                      </Badge>
-                                      <span className="text-xs text-muted-foreground flex items-center gap-1">
-                                        <Clock className="h-3 w-3 text-indigo-500" />
-                                        {v.timestamp
-                                          ? format(new Date(v.timestamp), "dd/MM/yyyy, hh:mm a")
-                                          : "N/A"}
-                                      </span>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                      <span className="text-xs font-semibold text-foreground">
-                                        By: <span className="text-primary">{v.updatedBy || "Manager"}</span>
-                                      </span>
-                                      <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={(e) => {
-                                          e.preventDefault();
-                                          e.stopPropagation();
-                                          setSelectedVersionSnapshot(v);
-                                        }}
-                                        className="h-6 text-[11px] border-indigo-500/30 text-indigo-600 hover:bg-indigo-500/10 font-bold px-2 flex items-center gap-1"
-                                      >
-                                        <Eye className="h-3 w-3" /> View Details
-                                      </Button>
-                                    </div>
-                                  </div>
-
-                                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-                                    <div>
-                                      <span className="text-muted-foreground block text-[10px]">Event & Hall</span>
-                                      <span className="font-bold text-foreground truncate block">
-                                        {v.eventType} &bull; {v.hallName || "Hall"}
-                                      </span>
-                                    </div>
-                                    <div>
-                                      <span className="text-muted-foreground block text-[10px]">Guests</span>
-                                      <span className="font-bold text-foreground block">
-                                        {v.guestCount} Guests
-                                      </span>
-                                    </div>
-                                    <div>
-                                      <span className="text-muted-foreground block text-[10px]">Catering</span>
-                                      <span className="font-bold text-foreground block truncate">
-                                        {v.foodOption} (₹{v.pricePerPerson}/plate)
-                                      </span>
-                                    </div>
-                                    <div>
-                                      <span className="text-muted-foreground block text-[10px]">Grand Total</span>
-                                      <span className="font-extrabold text-indigo-600 block">
-                                        ₹{Number(v.calculatedTotal || 0).toFixed(2)}
-                                      </span>
-                                    </div>
-                                  </div>
-
-                                  {Array.isArray(v.additionalServices) && v.additionalServices.length > 0 && (
-                                    <div className="mt-2 pt-2 border-t text-[11px] flex items-center gap-1.5 flex-wrap">
-                                      <span className="text-muted-foreground font-semibold">Extras:</span>
-                                      {v.additionalServices.map((s: any, idx: number) => (
-                                        <Badge key={idx} variant="secondary" className="text-[10px] py-0 px-1.5 font-normal">
-                                          {s.name} (+₹{s.price})
+                            {getBookingHistory(editingBooking).map(
+                              (v: any, index: number) => {
+                                const isLatest = index === 0;
+                                return (
+                                  <div
+                                    key={v.version || index}
+                                    onClick={() =>
+                                      setSelectedVersionSnapshot(v)
+                                    }
+                                    className={`p-4 rounded-xl border transition-all cursor-pointer hover:border-indigo-500/40 ${
+                                      isLatest
+                                        ? "bg-indigo-500/[0.04] border-indigo-500/30 shadow-sm"
+                                        : "bg-accent/5 border-accent/15 hover:bg-accent/10"
+                                    }`}
+                                  >
+                                    <div className="flex items-center justify-between border-b pb-2 mb-3">
+                                      <div className="flex items-center gap-2">
+                                        <Badge
+                                          className={
+                                            isLatest
+                                              ? "bg-indigo-600 text-white font-bold"
+                                              : "bg-muted text-muted-foreground font-semibold"
+                                          }
+                                        >
+                                          v{v.version}{" "}
+                                          {isLatest ? "(Current Active)" : ""}
                                         </Badge>
-                                      ))}
+                                        <span className="text-xs text-muted-foreground flex items-center gap-1">
+                                          <Clock className="h-3 w-3 text-indigo-500" />
+                                          {v.timestamp
+                                            ? format(
+                                                new Date(v.timestamp),
+                                                "dd/MM/yyyy, hh:mm a",
+                                              )
+                                            : "N/A"}
+                                        </span>
+                                      </div>
+                                      <div className="flex items-center gap-2">
+                                        <span className="text-xs font-semibold text-foreground">
+                                          By:{" "}
+                                          <span className="text-primary">
+                                            {v.updatedBy || "Manager"}
+                                          </span>
+                                        </span>
+                                        <Button
+                                          type="button"
+                                          variant="outline"
+                                          size="sm"
+                                          onClick={(e) => {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                            setSelectedVersionSnapshot(v);
+                                          }}
+                                          className="h-6 text-[11px] border-indigo-500/30 text-indigo-600 hover:bg-indigo-500/10 font-bold px-2 flex items-center gap-1"
+                                        >
+                                          <Eye className="h-3 w-3" /> View
+                                          Details
+                                        </Button>
+                                      </div>
                                     </div>
-                                  )}
 
-                                  {v.notes && (
-                                    <p className="mt-2 text-[11px] text-muted-foreground italic bg-background/50 p-2 rounded-lg border border-accent/10">
-                                      "{v.notes}"
-                                    </p>
-                                  )}
-                                </div>
-                              );
-                            })}
+                                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                                      <div>
+                                        <span className="text-muted-foreground block text-[10px]">
+                                          Event & Hall
+                                        </span>
+                                        <span className="font-bold text-foreground truncate block">
+                                          {v.eventType} &bull;{" "}
+                                          {v.hallName || "Hall"}
+                                        </span>
+                                      </div>
+                                      <div>
+                                        <span className="text-muted-foreground block text-[10px]">
+                                          Guests
+                                        </span>
+                                        <span className="font-bold text-foreground block">
+                                          {v.guestCount} Guests
+                                        </span>
+                                      </div>
+                                      <div>
+                                        <span className="text-muted-foreground block text-[10px]">
+                                          Catering
+                                        </span>
+                                        <span className="font-bold text-foreground block truncate">
+                                          {v.foodOption} (₹{v.pricePerPerson}
+                                          /plate)
+                                        </span>
+                                      </div>
+                                      <div>
+                                        <span className="text-muted-foreground block text-[10px]">
+                                          Grand Total
+                                        </span>
+                                        <span className="font-extrabold text-indigo-600 block">
+                                          ₹
+                                          {Number(
+                                            v.calculatedTotal || 0,
+                                          ).toFixed(2)}
+                                        </span>
+                                      </div>
+                                    </div>
+
+                                    {Array.isArray(v.additionalServices) &&
+                                      v.additionalServices.length > 0 && (
+                                        <div className="mt-2 pt-2 border-t text-[11px] flex items-center gap-1.5 flex-wrap">
+                                          <span className="text-muted-foreground font-semibold">
+                                            Extras:
+                                          </span>
+                                          {v.additionalServices.map(
+                                            (s: any, idx: number) => (
+                                              <Badge
+                                                key={idx}
+                                                variant="secondary"
+                                                className="text-[10px] py-0 px-1.5 font-normal"
+                                              >
+                                                {s.name} (+₹{s.price})
+                                              </Badge>
+                                            ),
+                                          )}
+                                        </div>
+                                      )}
+
+                                    {v.notes && (
+                                      <p className="mt-2 text-[11px] text-muted-foreground italic bg-background/50 p-2 rounded-lg border border-accent/10">
+                                        "{v.notes}"
+                                      </p>
+                                    )}
+                                  </div>
+                                );
+                              },
+                            )}
                           </div>
                         </div>
                       )}
@@ -2807,7 +2967,8 @@ export default function BanquetHallPage() {
                                 }}
                                 className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center gap-1.5 shadow-md shadow-emerald-600/20"
                               >
-                                <Fingerprint className="h-4 w-4 animate-pulse" /> Confirm Booking
+                                <Fingerprint className="h-4 w-4 animate-pulse" />{" "}
+                                Confirm Booking
                               </Button>
                             </>
                           ) : (
@@ -2842,7 +3003,8 @@ export default function BanquetHallPage() {
                                 }}
                                 className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center gap-1.5 shadow-md shadow-emerald-600/20"
                               >
-                                <Fingerprint className="h-4 w-4 animate-pulse" /> Confirm Booking
+                                <Fingerprint className="h-4 w-4 animate-pulse" />{" "}
+                                Confirm Booking
                               </Button>
                             </>
                           )}
@@ -2866,7 +3028,8 @@ export default function BanquetHallPage() {
                       <div className="flex items-center justify-between">
                         <DialogTitle className="text-xl font-bold flex items-center gap-2 text-foreground">
                           <History className="h-5 w-5 text-indigo-600" />
-                          Version #{selectedVersionSnapshot.version} Snapshot (Read-Only)
+                          Version #{selectedVersionSnapshot.version} Snapshot
+                          (Read-Only)
                         </DialogTitle>
                         <Badge className="bg-indigo-600 text-white font-bold text-xs">
                           v{selectedVersionSnapshot.version}
@@ -2899,37 +3062,49 @@ export default function BanquetHallPage() {
                         </h4>
                         <div className="grid grid-cols-2 gap-3 text-xs">
                           <div>
-                            <span className="text-muted-foreground block text-[11px]">Guest Full Name</span>
+                            <span className="text-muted-foreground block text-[11px]">
+                              Guest Full Name
+                            </span>
                             <span className="font-semibold text-foreground text-sm">
                               {selectedVersionSnapshot.customerName || "N/A"}
                             </span>
                           </div>
                           <div>
-                            <span className="text-muted-foreground block text-[11px]">Phone Number</span>
+                            <span className="text-muted-foreground block text-[11px]">
+                              Phone Number
+                            </span>
                             <span className="font-semibold text-foreground text-sm">
                               {selectedVersionSnapshot.customerPhone || "N/A"}
                             </span>
                           </div>
                           <div>
-                            <span className="text-muted-foreground block text-[11px]">Email Address</span>
+                            <span className="text-muted-foreground block text-[11px]">
+                              Email Address
+                            </span>
                             <span className="font-semibold text-foreground">
                               {selectedVersionSnapshot.customerEmail || "N/A"}
                             </span>
                           </div>
                           <div>
-                            <span className="text-muted-foreground block text-[11px]">Banquet Hall</span>
+                            <span className="text-muted-foreground block text-[11px]">
+                              Banquet Hall
+                            </span>
                             <span className="font-semibold text-foreground">
                               {selectedVersionSnapshot.hallName || "N/A"}
                             </span>
                           </div>
                           <div>
-                            <span className="text-muted-foreground block text-[11px]">Event Description</span>
+                            <span className="text-muted-foreground block text-[11px]">
+                              Event Description
+                            </span>
                             <span className="font-semibold text-foreground">
                               {selectedVersionSnapshot.eventType || "N/A"}
                             </span>
                           </div>
                           <div>
-                            <span className="text-muted-foreground block text-[11px]">Expected Guests</span>
+                            <span className="text-muted-foreground block text-[11px]">
+                              Expected Guests
+                            </span>
                             <span className="font-bold text-primary">
                               {selectedVersionSnapshot.guestCount} Guests
                             </span>
@@ -2940,26 +3115,39 @@ export default function BanquetHallPage() {
                       {/* Catering & Charges Block */}
                       <div className="border border-accent/15 rounded-xl p-4 space-y-3 bg-accent/5">
                         <h4 className="text-xs font-bold text-primary flex items-center gap-1.5 uppercase tracking-wider border-b pb-1.5">
-                          <Utensils className="h-4 w-4" /> Catering & Financial Breakdown
+                          <Utensils className="h-4 w-4" /> Catering & Financial
+                          Breakdown
                         </h4>
                         <div className="grid grid-cols-2 gap-3 text-xs">
                           <div>
-                            <span className="text-muted-foreground block text-[11px]">Dining Package</span>
+                            <span className="text-muted-foreground block text-[11px]">
+                              Dining Package
+                            </span>
                             <span className="font-semibold text-foreground">
-                              {selectedVersionSnapshot.foodOption || "Standard Plate Menu"}
+                              {selectedVersionSnapshot.foodOption ||
+                                "Standard Plate Menu"}
                             </span>
                           </div>
                           <div>
-                            <span className="text-muted-foreground block text-[11px]">Price Per Person</span>
+                            <span className="text-muted-foreground block text-[11px]">
+                              Price Per Person
+                            </span>
                             <span className="font-semibold text-foreground">
-                              ₹{Number(selectedVersionSnapshot.pricePerPerson || 0).toFixed(2)} / plate
+                              ₹
+                              {Number(
+                                selectedVersionSnapshot.pricePerPerson || 0,
+                              ).toFixed(2)}{" "}
+                              / plate
                             </span>
                           </div>
                         </div>
 
                         {/* Extra Services list */}
-                        {Array.isArray(selectedVersionSnapshot.additionalServices) &&
-                          selectedVersionSnapshot.additionalServices.length > 0 && (
+                        {Array.isArray(
+                          selectedVersionSnapshot.additionalServices,
+                        ) &&
+                          selectedVersionSnapshot.additionalServices.length >
+                            0 && (
                             <div className="mt-2 pt-2 border-t text-xs">
                               <span className="text-muted-foreground font-semibold text-[11px] block mb-1.5">
                                 Custom Extra Items Added:
@@ -2972,7 +3160,9 @@ export default function BanquetHallPage() {
                                       className="flex justify-between items-center bg-background/60 px-2.5 py-1 rounded border border-accent/10 text-xs"
                                     >
                                       <span>{svc.name}</span>
-                                      <span className="font-bold text-primary">₹{svc.price}</span>
+                                      <span className="font-bold text-primary">
+                                        ₹{svc.price}
+                                      </span>
                                     </div>
                                   ),
                                 )}
@@ -2983,15 +3173,23 @@ export default function BanquetHallPage() {
                         {/* Final Price Override preview */}
                         {selectedVersionSnapshot.finalPrice > 0 && (
                           <div className="text-xs pt-1 text-amber-600 font-semibold">
-                            * Final Price Override applied: ₹{Number(selectedVersionSnapshot.finalPrice).toFixed(2)}
+                            * Final Price Override applied: ₹
+                            {Number(selectedVersionSnapshot.finalPrice).toFixed(
+                              2,
+                            )}
                           </div>
                         )}
 
                         {/* Grand Total */}
                         <div className="bg-primary/10 rounded-lg p-3 border border-primary/20 flex justify-between items-center text-sm font-semibold mt-2">
-                          <span className="text-foreground">Snapshot Grand Total:</span>
+                          <span className="text-foreground">
+                            Snapshot Grand Total:
+                          </span>
                           <span className="text-lg font-extrabold text-primary">
-                            ₹{Number(selectedVersionSnapshot.calculatedTotal || 0).toFixed(2)}
+                            ₹
+                            {Number(
+                              selectedVersionSnapshot.calculatedTotal || 0,
+                            ).toFixed(2)}
                           </span>
                         </div>
                       </div>
@@ -3012,7 +3210,8 @@ export default function BanquetHallPage() {
                       {selectedVersionSnapshot.menuPdfUrl && (
                         <div className="flex items-center justify-between bg-emerald-500/10 p-3 rounded-xl border border-emerald-500/20 text-xs">
                           <span className="font-semibold text-emerald-600 flex items-center gap-1.5">
-                            <Check className="h-4 w-4" /> PDF Shared Menu attached in this version
+                            <Check className="h-4 w-4" /> PDF Shared Menu
+                            attached in this version
                           </span>
                           <a
                             href={selectedVersionSnapshot.menuPdfUrl}
@@ -3371,6 +3570,82 @@ export default function BanquetHallPage() {
               )}
             </TabsTrigger>
           </TabsList>
+
+          {/* Sorting & Filtering Controls Bar for Lists */}
+          {activeMainTab !== "calendar" && (
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-card border border-accent/15 p-3 rounded-2xl shadow-sm my-4">
+              <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[280px]">
+                {/* Search Bar */}
+                <div className="relative flex-1 min-w-[200px]">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Search by guest name, phone, or event..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="pl-9 h-9 text-xs"
+                  />
+                </div>
+
+                {/* Hall Filter Select */}
+                <Select value={filterHallId} onValueChange={setFilterHallId}>
+                  <SelectTrigger className="w-[170px] h-9 text-xs">
+                    <SelectValue placeholder="All Halls" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL">All Banquet Halls</SelectItem>
+                    {halls.map((h) => (
+                      <SelectItem key={h.id} value={h.id.toString()}>
+                        {h.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Sorting Buttons */}
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
+                  <ArrowUpDown className="h-3.5 w-3.5 text-indigo-500" /> Sort
+                  Date-Wise:
+                </span>
+                <div className="flex items-center gap-1 bg-accent/10 p-1 rounded-xl border border-accent/15">
+                  <button
+                    type="button"
+                    onClick={() => setSortOrder("event_desc")}
+                    className={`px-3 py-1 text-xs font-bold rounded-lg transition-all ${
+                      sortOrder === "event_desc"
+                        ? "bg-indigo-600 text-white shadow-sm"
+                        : "text-muted-foreground hover:bg-accent/10"
+                    }`}
+                  >
+                    Latest First
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSortOrder("event_asc")}
+                    className={`px-3 py-1 text-xs font-bold rounded-lg transition-all ${
+                      sortOrder === "event_asc"
+                        ? "bg-indigo-600 text-white shadow-sm"
+                        : "text-muted-foreground hover:bg-accent/10"
+                    }`}
+                  >
+                    Oldest First
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSortOrder("created_desc")}
+                    className={`px-3 py-1 text-xs font-bold rounded-lg transition-all ${
+                      sortOrder === "created_desc"
+                        ? "bg-indigo-600 text-white shadow-sm"
+                        : "text-muted-foreground hover:bg-accent/10"
+                    }`}
+                  >
+                    Created Date
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Calendar Scheduler */}
           <TabsContent
@@ -3740,99 +4015,100 @@ export default function BanquetHallPage() {
                 </Badge>
               </CardHeader>
               <CardContent className="p-4 space-y-4">
-                {bookings.filter((b) => b.status === "INQUIRY").length === 0 ? (
+                {getFilteredAndSortedBookings(
+                  bookings.filter((b) => b.status === "INQUIRY"),
+                ).length === 0 ? (
                   <div className="text-center py-16 text-muted-foreground flex flex-col items-center justify-center">
                     <AlertCircle className="h-12 w-12 text-muted-foreground/30 mb-3" />
                     <p className="text-base font-semibold">
                       No inquiries logged
                     </p>
                     <p className="text-xs text-muted-foreground mt-1">
-                      Create a new inquiry from the top panel
+                      Create a new inquiry from the top panel or adjust filter
+                      criteria
                     </p>
                   </div>
                 ) : (
-                  bookings
-                    .filter((b) => b.status === "INQUIRY")
-                    .map((booking) => {
-                      // Check if current user is the assigned manager
-                      const isAssignedManager =
-                        booking.eventManagerId === currentUser?.id;
-                      const canEdit = isAssignedManager || isAdmin;
+                  getFilteredAndSortedBookings(
+                    bookings.filter((b) => b.status === "INQUIRY"),
+                  ).map((booking) => {
+                    // Check if current user is the assigned manager
+                    const isAssignedManager =
+                      booking.eventManagerId === currentUser?.id;
+                    const canEdit = isAssignedManager || isAdmin;
 
-                      return (
-                        <div
-                          key={booking.id}
-                          className="p-5 border border-accent/10 rounded-2xl bg-background/50 hover:bg-background/80 transition-all shadow-sm hover:shadow-md relative overflow-hidden group"
-                        >
-                          <div className="absolute top-0 left-0 w-1.5 h-full bg-amber-500" />
-                          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
-                            <div className="space-y-1">
-                              <h4 className="font-bold text-base text-foreground group-hover:text-primary transition-colors">
-                                {booking.customerName}
-                              </h4>
-                              <p className="text-xs text-muted-foreground flex items-center gap-1">
-                                <Phone className="h-3 w-3" />{" "}
-                                {booking.customerPhone}
-                              </p>
-                              <p className="text-xs text-muted-foreground flex items-center gap-1">
-                                <Mail className="h-3 w-3" />{" "}
-                                {booking.customerEmail}
-                              </p>
-                            </div>
+                    return (
+                      <div
+                        key={booking.id}
+                        className="p-5 border border-accent/10 rounded-2xl bg-background/50 hover:bg-background/80 transition-all shadow-sm hover:shadow-md relative overflow-hidden group"
+                      >
+                        <div className="absolute top-0 left-0 w-1.5 h-full bg-amber-500" />
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
+                          <div className="space-y-1">
+                            <h4 className="font-bold text-base text-foreground group-hover:text-primary transition-colors">
+                              {booking.customerName}
+                            </h4>
+                            <p className="text-xs text-muted-foreground flex items-center gap-1">
+                              <Phone className="h-3 w-3" />{" "}
+                              {booking.customerPhone}
+                            </p>
+                            <p className="text-xs text-muted-foreground flex items-center gap-1">
+                              <Mail className="h-3 w-3" />{" "}
+                              {booking.customerEmail}
+                            </p>
+                          </div>
 
-                            <div className="space-y-1">
-                              <p className="text-xs font-semibold text-primary">
-                                {booking.eventType}
-                              </p>
-                              <p className="text-xs font-medium text-foreground">
-                                {booking.hall?.name}
-                              </p>
-                              <p className="text-[10px] text-muted-foreground flex items-center gap-1">
-                                <CalendarIcon className="h-3 w-3" />
-                                {formatBookingRange(booking)}
-                              </p>
-                            </div>
+                          <div className="space-y-1">
+                            <p className="text-xs font-semibold text-primary">
+                              {booking.eventType}
+                            </p>
+                            <p className="text-xs font-medium text-foreground">
+                              {booking.hall?.name}
+                            </p>
+                            <p className="text-[10px] text-muted-foreground flex items-center gap-1">
+                              <CalendarIcon className="h-3 w-3" />
+                              {formatBookingRange(booking)}
+                            </p>
+                          </div>
 
-                            <div className="space-y-1">
-                              <p className="text-xs text-muted-foreground">
-                                Manager:{" "}
-                                <span className="font-medium text-foreground">
-                                  {booking.eventManager?.name || "Unassigned"}
-                                </span>
-                              </p>
-                              {booking.menuPdfUrl ? (
-                                <a
-                                  href={booking.menuPdfUrl}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="text-xs text-primary font-semibold flex items-center gap-1.5 hover:underline mt-1"
-                                >
-                                  <FileText className="h-3.5 w-3.5" /> View
-                                  Shared Menu PDF
-                                </a>
-                              ) : (
-                                <p className="text-[10px] text-muted-foreground italic mt-1">
-                                  No shared menu PDF
-                                </p>
-                              )}
-                            </div>
-
-                            <div className="flex justify-end items-center">
-                              <Button
-                                onClick={() =>
-                                  openEditInquiryModal(booking)
-                                }
-                                disabled={!canEdit}
-                                className="bg-indigo-600 hover:bg-indigo-500 text-white flex items-center gap-1.5 font-bold shadow-md shadow-indigo-600/10 py-1.5"
+                          <div className="space-y-1">
+                            <p className="text-xs text-muted-foreground">
+                              Manager:{" "}
+                              <span className="font-medium text-foreground">
+                                {booking.eventManager?.name || "Unassigned"}
+                              </span>
+                            </p>
+                            {booking.menuPdfUrl ? (
+                              <a
+                                href={booking.menuPdfUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-xs text-primary font-semibold flex items-center gap-1.5 hover:underline mt-1"
                               >
-                                <Pencil className="h-4.5 w-4.5" />
-                                Update Details
-                              </Button>
-                            </div>
+                                <FileText className="h-3.5 w-3.5" /> View Shared
+                                Menu PDF
+                              </a>
+                            ) : (
+                              <p className="text-[10px] text-muted-foreground italic mt-1">
+                                No shared menu PDF
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="flex justify-end items-center">
+                            <Button
+                              onClick={() => openEditInquiryModal(booking)}
+                              disabled={!canEdit}
+                              className="bg-indigo-600 hover:bg-indigo-500 text-white flex items-center gap-1.5 font-bold shadow-md shadow-indigo-600/10 py-1.5"
+                            >
+                              <Pencil className="h-4.5 w-4.5" />
+                              Update Details
+                            </Button>
                           </div>
                         </div>
-                      );
-                    })
+                      </div>
+                    );
+                  })
                 )}
               </CardContent>
             </Card>
@@ -3856,86 +4132,86 @@ export default function BanquetHallPage() {
                 </div>
               </CardHeader>
               <CardContent className="p-4 space-y-4">
-                {bookings.filter(
-                  (b) => b.status === "CONFIRMED" || b.status === "COMPLETED",
+                {getFilteredAndSortedBookings(
+                  bookings.filter(
+                    (b) => b.status === "CONFIRMED" || b.status === "COMPLETED",
+                  ),
                 ).length === 0 ? (
                   <div className="text-center py-16 text-muted-foreground flex flex-col items-center justify-center">
                     <CheckCircle className="h-12 w-12 text-muted-foreground/30 mb-3" />
                     <p className="text-base font-semibold">
-                      No confirmed events yet
+                      No confirmed events found
                     </p>
                   </div>
                 ) : (
-                  bookings
-                    .filter(
+                  getFilteredAndSortedBookings(
+                    bookings.filter(
                       (b) =>
                         b.status === "CONFIRMED" || b.status === "COMPLETED",
-                    )
-                    .map((booking) => {
-                      const isAssignedManager =
-                        booking.eventManagerId === currentUser?.id;
-                      const canEdit = isAssignedManager || isAdmin;
+                    ),
+                  ).map((booking) => {
+                    const isAssignedManager =
+                      booking.eventManagerId === currentUser?.id;
+                    const canEdit = isAssignedManager || isAdmin;
 
-                      return (
-                        <div
-                          key={booking.id}
-                          onClick={() => setSelectedBookingDetails(booking)}
-                          className="p-5 border border-accent/15 rounded-2xl bg-background/70 hover:bg-background transition-all shadow-sm hover:shadow-md relative overflow-hidden group cursor-pointer"
-                        >
-                          <div className="absolute top-0 left-0 w-1.5 h-full bg-emerald-500" />
-                          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-center">
-                            {/* Guest & Event Info */}
-                            <div className="space-y-1">
-                              <h4 className="font-extrabold text-lg text-foreground group-hover:text-primary transition-colors">
-                                {booking.customerName}
-                              </h4>
-                              <p className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
-                                <Phone className="h-3.5 w-3.5" />{" "}
-                                {booking.customerPhone}
-                              </p>
-                              <p className="text-sm font-semibold text-primary">
-                                {booking.eventType}
-                              </p>
-                            </div>
+                    return (
+                      <div
+                        key={booking.id}
+                        onClick={() => setSelectedBookingDetails(booking)}
+                        className="p-5 border border-accent/15 rounded-2xl bg-background/70 hover:bg-background transition-all shadow-sm hover:shadow-md relative overflow-hidden group cursor-pointer"
+                      >
+                        <div className="absolute top-0 left-0 w-1.5 h-full bg-emerald-500" />
+                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-center">
+                          {/* Guest & Event Info */}
+                          <div className="space-y-1">
+                            <h4 className="font-extrabold text-lg text-foreground group-hover:text-primary transition-colors">
+                              {booking.customerName}
+                            </h4>
+                            <p className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
+                              <Phone className="h-3.5 w-3.5" />{" "}
+                              {booking.customerPhone}
+                            </p>
+                            <p className="text-sm font-semibold text-primary">
+                              {booking.eventType}
+                            </p>
+                          </div>
 
-                            {/* Hall & Schedule Info */}
-                            <div className="space-y-1">
-                              <p className="text-base font-bold text-foreground">
-                                {booking.hall?.name}
-                              </p>
-                              <p className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-                                <Clock className="h-3.5 w-3.5 text-primary" />
-                                {formatBookingRange(booking)}
-                              </p>
-                              <p className="text-xs font-semibold text-muted-foreground mt-0.5">
-                                Advance Paid:{" "}
-                                <span className="text-sm font-bold text-emerald-600">
-                                  ₹
-                                  {Number(booking.advancePayment || 0).toFixed(
-                                    2,
-                                  )}
-                                </span>
-                              </p>
-                            </div>
-
-                            {/* Total Amount & Status Badge */}
-                            <div className="flex items-center justify-between lg:justify-end gap-4 text-right">
-                              <span className="text-xs font-bold text-primary hover:underline lg:hidden">
-                                View Details &rarr;
+                          {/* Hall & Schedule Info */}
+                          <div className="space-y-1">
+                            <p className="text-base font-bold text-foreground">
+                              {booking.hall?.name}
+                            </p>
+                            <p className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+                              <Clock className="h-3.5 w-3.5 text-primary" />
+                              {formatBookingRange(booking)}
+                            </p>
+                            <p className="text-xs font-semibold text-muted-foreground mt-0.5">
+                              Advance Paid:{" "}
+                              <span className="text-sm font-bold text-emerald-600">
+                                ₹
+                                {Number(booking.advancePayment || 0).toFixed(2)}
                               </span>
-                              <div>
-                                <p className="font-black text-2xl text-foreground">
-                                  ₹{Number(booking.totalAmount || 0).toFixed(2)}
-                                </p>
-                                <div className="mt-1 flex justify-end">
-                                  {getStatusBadge(booking.status)}
-                                </div>
+                            </p>
+                          </div>
+
+                          {/* Total Amount & Status Badge */}
+                          <div className="flex items-center justify-between lg:justify-end gap-4 text-right">
+                            <span className="text-xs font-bold text-primary hover:underline lg:hidden">
+                              View Details &rarr;
+                            </span>
+                            <div>
+                              <p className="font-black text-2xl text-foreground">
+                                ₹{Number(booking.totalAmount || 0).toFixed(2)}
+                              </p>
+                              <div className="mt-1 flex justify-end">
+                                {getStatusBadge(booking.status)}
                               </div>
                             </div>
                           </div>
                         </div>
-                      );
-                    })
+                      </div>
+                    );
+                  })
                 )}
               </CardContent>
             </Card>
@@ -3961,11 +4237,12 @@ export default function BanquetHallPage() {
                   variant="outline"
                   className="bg-rose-500/10 text-rose-500 border-rose-500/20 font-bold"
                 >
-                  {pendingPayments.length} Parties Pending
+                  {getFilteredAndSortedBookings(pendingPayments).length} Parties
+                  Pending
                 </Badge>
               </CardHeader>
               <CardContent className="p-4 space-y-4">
-                {pendingPayments.length === 0 ? (
+                {getFilteredAndSortedBookings(pendingPayments).length === 0 ? (
                   <div className="text-center py-16 text-muted-foreground flex flex-col items-center justify-center">
                     <CheckCircle className="h-12 w-12 text-emerald-500 mb-3 animate-bounce" />
                     <p className="text-base font-semibold text-emerald-600">
@@ -3973,71 +4250,74 @@ export default function BanquetHallPage() {
                     </p>
                   </div>
                 ) : (
-                  pendingPayments.map((booking) => {
-                    const outstanding =
-                      booking.totalAmount - booking.advancePayment;
-                    return (
-                      <div
-                        key={booking.id}
-                        className="p-5 border border-rose-500/15 rounded-2xl bg-rose-500/[0.02] hover:bg-rose-500/[0.04] transition-all shadow-sm flex justify-between items-center relative overflow-hidden"
-                      >
-                        <div className="absolute left-0 top-0 w-1.5 h-full bg-rose-500" />
+                  getFilteredAndSortedBookings(pendingPayments).map(
+                    (booking) => {
+                      const outstanding =
+                        booking.totalAmount - booking.advancePayment;
+                      return (
+                        <div
+                          key={booking.id}
+                          className="p-5 border border-rose-500/15 rounded-2xl bg-rose-500/[0.02] hover:bg-rose-500/[0.04] transition-all shadow-sm flex justify-between items-center relative overflow-hidden"
+                        >
+                          <div className="absolute left-0 top-0 w-1.5 h-full bg-rose-500" />
 
-                        <div className="space-y-1">
-                          <h4 className="font-bold text-base text-foreground">
-                            {booking.customerName}
-                          </h4>
-                          <p className="text-xs text-muted-foreground flex items-center gap-1">
-                            <Phone className="h-3 w-3" />{" "}
-                            {booking.customerPhone}
-                          </p>
-                          <p className="text-xs text-primary font-semibold">
-                            {booking.eventType} - {booking.hall?.name}
-                          </p>
-                        </div>
+                          <div className="space-y-1">
+                            <h4 className="font-bold text-base text-foreground">
+                              {booking.customerName}
+                            </h4>
+                            <p className="text-xs text-muted-foreground flex items-center gap-1">
+                              <Phone className="h-3 w-3" />{" "}
+                              {booking.customerPhone}
+                            </p>
+                            <p className="text-xs text-primary font-semibold">
+                              {booking.eventType} - {booking.hall?.name}
+                            </p>
+                          </div>
 
-                        <div className="text-right space-y-1">
-                          <p className="text-xs text-muted-foreground">
-                            Total Bill:{" "}
-                            <span className="font-semibold text-foreground">
-                              ₹{Number(booking.totalAmount || 0).toFixed(2)}
-                            </span>
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            Advance Paid:{" "}
-                            <span className="font-semibold text-emerald-600">
-                              ₹{Number(booking.advancePayment || 0).toFixed(2)}
-                            </span>
-                          </p>
-                          <p className="text-sm font-extrabold text-rose-600">
-                            Pending Payable: ₹
-                            {Number(outstanding || 0).toFixed(2)}
-                          </p>
-                        </div>
+                          <div className="text-right space-y-1">
+                            <p className="text-xs text-muted-foreground">
+                              Total Bill:{" "}
+                              <span className="font-semibold text-foreground">
+                                ₹{Number(booking.totalAmount || 0).toFixed(2)}
+                              </span>
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              Advance Paid:{" "}
+                              <span className="font-semibold text-emerald-600">
+                                ₹
+                                {Number(booking.advancePayment || 0).toFixed(2)}
+                              </span>
+                            </p>
+                            <p className="text-sm font-extrabold text-rose-600">
+                              Pending Payable: ₹
+                              {Number(outstanding || 0).toFixed(2)}
+                            </p>
+                          </div>
 
-                        <div>
-                          <Button
-                            className="bg-rose-600 hover:bg-rose-500 text-white font-bold"
-                            onClick={async () => {
-                              try {
-                                await banquetApi.updateBooking(booking.id, {
-                                  advancePayment: booking.totalAmount,
-                                });
-                                toast.success(
-                                  "Outstanding payment successfully marked fully paid!",
-                                );
-                                loadData();
-                              } catch (e: any) {
-                                toast.error("Error updating payments");
-                              }
-                            }}
-                          >
-                            Mark Fully Paid
-                          </Button>
+                          <div>
+                            <Button
+                              className="bg-rose-600 hover:bg-rose-500 text-white font-bold"
+                              onClick={async () => {
+                                try {
+                                  await banquetApi.updateBooking(booking.id, {
+                                    advancePayment: booking.totalAmount,
+                                  });
+                                  toast.success(
+                                    "Outstanding payment successfully marked fully paid!",
+                                  );
+                                  loadData();
+                                } catch (e: any) {
+                                  toast.error("Error updating payments");
+                                }
+                              }}
+                            >
+                              Mark Fully Paid
+                            </Button>
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })
+                      );
+                    },
+                  )
                 )}
               </CardContent>
             </Card>
@@ -4055,108 +4335,124 @@ export default function BanquetHallPage() {
                     <XCircle className="h-5 w-5" /> Cancelled Events & Inquiries
                   </CardTitle>
                   <CardDescription>
-                    Review all banquet hall inquiries and bookings that were cancelled.
+                    Review all banquet hall inquiries and bookings that were
+                    cancelled.
                   </CardDescription>
                 </div>
                 <Badge
                   variant="outline"
                   className="bg-red-500/10 text-red-600 border-red-500/20 font-bold"
                 >
-                  {bookings.filter((b) => b.status === "CANCELLED").length} Cancelled Events
+                  {
+                    getFilteredAndSortedBookings(
+                      bookings.filter((b) => b.status === "CANCELLED"),
+                    ).length
+                  }{" "}
+                  Cancelled Events
                 </Badge>
               </CardHeader>
               <CardContent className="p-4 space-y-4">
-                {bookings.filter((b) => b.status === "CANCELLED").length === 0 ? (
+                {getFilteredAndSortedBookings(
+                  bookings.filter((b) => b.status === "CANCELLED"),
+                ).length === 0 ? (
                   <div className="text-center py-16 text-muted-foreground flex flex-col items-center justify-center">
                     <CheckCircle className="h-12 w-12 text-emerald-500 mb-3" />
                     <p className="text-base font-semibold text-foreground">
                       No cancelled events found
                     </p>
                     <p className="text-xs text-muted-foreground mt-1">
-                      All created banquet hall inquiries and bookings remain active.
+                      All created banquet hall inquiries and bookings remain
+                      active.
                     </p>
                   </div>
                 ) : (
-                  bookings
-                    .filter((b) => b.status === "CANCELLED")
-                    .map((booking) => (
-                      <div
-                        key={booking.id}
-                        className="p-5 border border-red-500/20 rounded-2xl bg-red-500/[0.02] hover:bg-red-500/[0.05] transition-all shadow-sm relative overflow-hidden flex flex-col md:flex-row justify-between items-start md:items-center gap-4"
-                      >
-                        <div className="absolute left-0 top-0 w-1.5 h-full bg-red-500" />
+                  getFilteredAndSortedBookings(
+                    bookings.filter((b) => b.status === "CANCELLED"),
+                  ).map((booking) => (
+                    <div
+                      key={booking.id}
+                      className="p-5 border border-red-500/20 rounded-2xl bg-red-500/[0.02] hover:bg-red-500/[0.05] transition-all shadow-sm relative overflow-hidden flex flex-col md:flex-row justify-between items-start md:items-center gap-4"
+                    >
+                      <div className="absolute left-0 top-0 w-1.5 h-full bg-red-500" />
 
-                        {/* Customer & Event Info */}
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2">
-                            <h4 className="font-extrabold text-base text-foreground">
-                              {booking.customerName}
-                            </h4>
-                            <Badge
-                              variant="outline"
-                              className="bg-red-500/10 text-red-600 border-red-500/20 text-[10px] font-bold"
-                            >
-                              CANCELLED
-                            </Badge>
-                          </div>
-                          <p className="text-xs text-muted-foreground flex items-center gap-1">
-                            <Phone className="h-3 w-3" /> {booking.customerPhone}
-                          </p>
-                          <p className="text-xs text-primary font-semibold">
-                            {booking.eventType} - {booking.hall?.name}
-                          </p>
+                      {/* Customer & Event Info */}
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <h4 className="font-extrabold text-base text-foreground">
+                            {booking.customerName}
+                          </h4>
+                          <Badge
+                            variant="outline"
+                            className="bg-red-500/10 text-red-600 border-red-500/20 text-[10px] font-bold"
+                          >
+                            CANCELLED
+                          </Badge>
                         </div>
+                        <p className="text-xs text-muted-foreground flex items-center gap-1">
+                          <Phone className="h-3 w-3" /> {booking.customerPhone}
+                        </p>
+                        <p className="text-xs text-primary font-semibold">
+                          {booking.eventType} - {booking.hall?.name}
+                        </p>
+                      </div>
 
-                        {/* Schedule & Guest Count */}
-                        <div className="space-y-1 text-left md:text-center">
-                          <p className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
-                            <Clock className="h-3 w-3 text-primary" />
-                            {formatBookingRange(booking)}
-                          </p>
+                      {/* Schedule & Guest Count */}
+                      <div className="space-y-1 text-left md:text-center">
+                        <p className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
+                          <Clock className="h-3 w-3 text-primary" />
+                          {formatBookingRange(booking)}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Guest Count:{" "}
+                          <span className="font-bold text-foreground">
+                            {booking.guestCount} Guests
+                          </span>
+                        </p>
+                      </div>
+
+                      {/* Financials & Actions */}
+                      <div className="flex items-center justify-between md:justify-end gap-4 w-full md:w-auto border-t md:border-t-0 pt-3 md:pt-0">
+                        <div className="text-right">
                           <p className="text-xs text-muted-foreground">
-                            Guest Count: <span className="font-bold text-foreground">{booking.guestCount} Guests</span>
+                            Total Value
+                          </p>
+                          <p className="font-black text-lg text-foreground">
+                            ₹{Number(booking.totalAmount || 0).toFixed(2)}
                           </p>
                         </div>
 
-                        {/* Financials & Actions */}
-                        <div className="flex items-center justify-between md:justify-end gap-4 w-full md:w-auto border-t md:border-t-0 pt-3 md:pt-0">
-                          <div className="text-right">
-                            <p className="text-xs text-muted-foreground">Total Value</p>
-                            <p className="font-black text-lg text-foreground">
-                              ₹{Number(booking.totalAmount || 0).toFixed(2)}
-                            </p>
-                          </div>
-
-                          <div className="flex gap-2">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => setSelectedBookingDetails(booking)}
-                              className="text-xs font-bold rounded-xl"
-                            >
-                              Details
-                            </Button>
-                            <Button
-                              size="sm"
-                              onClick={async () => {
-                                try {
-                                  await banquetApi.updateBooking(booking.id, {
-                                    status: "INQUIRY",
-                                  });
-                                  toast.success("Event status restored to Inquiry!");
-                                  loadData();
-                                } catch (e: any) {
-                                  toast.error("Failed to restore event status");
-                                }
-                              }}
-                              className="bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold rounded-xl"
-                            >
-                              Re-Open Inquiry
-                            </Button>
-                          </div>
+                        <div className="flex gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setSelectedBookingDetails(booking)}
+                            className="text-xs font-bold rounded-xl"
+                          >
+                            Details
+                          </Button>
+                          <Button
+                            size="sm"
+                            onClick={async () => {
+                              try {
+                                await banquetApi.updateBooking(booking.id, {
+                                  status: "INQUIRY",
+                                });
+                                toast.success(
+                                  "Event status restored to Inquiry!",
+                                );
+                                loadData();
+                              } catch (e: any) {
+                                toast.error("Failed to restore event status");
+                              }
+                            }}
+                            className="bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold rounded-xl"
+                          >
+                            Re-Open Inquiry
+                          </Button>
                         </div>
                       </div>
-                    ))
+                    </div>
+                  ))
                 )}
               </CardContent>
             </Card>
@@ -4559,7 +4855,8 @@ export default function BanquetHallPage() {
                       {/* Summary Charges Breakdown */}
                       <div className="border border-accent/15 rounded-xl p-4 space-y-2.5 bg-accent/5">
                         <h4 className="text-xs font-bold text-primary flex items-center gap-1.5 uppercase tracking-wider border-b pb-1.5">
-                          <DollarSign className="h-4 w-4" /> Billing Summary Breakdown
+                          <DollarSign className="h-4 w-4" /> Billing Summary
+                          Breakdown
                         </h4>
                         <div className="space-y-1.5 text-xs">
                           <div className="flex justify-between">
@@ -4567,7 +4864,10 @@ export default function BanquetHallPage() {
                               Hall Base & Booking Extras:
                             </span>
                             <span className="font-semibold text-foreground">
-                              ₹{Number(bookingToClose.totalAmount || 0).toFixed(2)}
+                              ₹
+                              {Number(bookingToClose.totalAmount || 0).toFixed(
+                                2,
+                              )}
                             </span>
                           </div>
                           {b.dailyExpensesTotal > 0 && (
@@ -4595,7 +4895,11 @@ export default function BanquetHallPage() {
                           <div className="flex justify-between border-t border-dashed pt-1.5 font-bold text-xs text-foreground">
                             <span>Current Outstanding Balance:</span>
                             <span className="text-amber-600 font-bold">
-                              ₹{Math.max(0, b.grossTotal - b.advancePaid).toFixed(2)}
+                              ₹
+                              {Math.max(
+                                0,
+                                b.grossTotal - b.advancePaid,
+                              ).toFixed(2)}
                             </span>
                           </div>
                         </div>
@@ -4605,11 +4909,18 @@ export default function BanquetHallPage() {
                       <div className="border border-accent/15 rounded-xl p-4 space-y-3 bg-accent/5">
                         <h4 className="text-xs font-bold text-primary flex items-center justify-between uppercase tracking-wider border-b pb-1.5">
                           <span className="flex items-center gap-1.5">
-                            <Plus className="h-4 w-4" /> Additional Closing Expenses
+                            <Plus className="h-4 w-4" /> Additional Closing
+                            Expenses
                           </span>
                           {closingExtraExpenses.length > 0 && (
-                            <Badge variant="outline" className="text-[10px] bg-primary/10 text-primary border-primary/20">
-                              +₹{closingExtraExpenses.reduce((acc, curr) => acc + curr.price, 0).toFixed(2)}
+                            <Badge
+                              variant="outline"
+                              className="text-[10px] bg-primary/10 text-primary border-primary/20"
+                            >
+                              +₹
+                              {closingExtraExpenses
+                                .reduce((acc, curr) => acc + curr.price, 0)
+                                .toFixed(2)}
                             </Badge>
                           )}
                         </h4>
@@ -4622,7 +4933,10 @@ export default function BanquetHallPage() {
                           <div className="flex flex-wrap gap-1.5">
                             {[
                               { label: "Extra Waiter Staff", price: "500" },
-                              { label: "Vintage Champagne / Drinks", price: "2500" },
+                              {
+                                label: "Vintage Champagne / Drinks",
+                                price: "2500",
+                              },
                               { label: "Damage & Cleaning Fee", price: "1000" },
                               { label: "Overtime Hourly Fee", price: "1500" },
                               { label: "DJ & Sound Extra", price: "2000" },
@@ -4646,7 +4960,10 @@ export default function BanquetHallPage() {
 
                         <div className="grid grid-cols-3 gap-2 items-end">
                           <div className="col-span-2">
-                            <Label htmlFor="closingExpenseDesc" className="text-xs font-semibold">
+                            <Label
+                              htmlFor="closingExpenseDesc"
+                              className="text-xs font-semibold"
+                            >
                               Expense Description
                             </Label>
                             <Input
@@ -4663,7 +4980,10 @@ export default function BanquetHallPage() {
                             />
                           </div>
                           <div>
-                            <Label htmlFor="closingExpensePrice" className="text-xs font-semibold">
+                            <Label
+                              htmlFor="closingExpensePrice"
+                              className="text-xs font-semibold"
+                            >
                               Price (₹)
                             </Label>
                             <Input
@@ -4685,20 +5005,32 @@ export default function BanquetHallPage() {
                         <Button
                           type="button"
                           onClick={() => {
-                            if (!closingExpenseForm.description || !closingExpenseForm.price) {
-                              toast.error("Please provide both expense description and price");
+                            if (
+                              !closingExpenseForm.description ||
+                              !closingExpenseForm.price
+                            ) {
+                              toast.error(
+                                "Please provide both expense description and price",
+                              );
                               return;
                             }
-                            const priceVal = parseFloat(closingExpenseForm.price) || 0;
+                            const priceVal =
+                              parseFloat(closingExpenseForm.price) || 0;
                             if (priceVal <= 0) {
                               toast.error("Please enter a valid price amount");
                               return;
                             }
                             setClosingExtraExpenses([
                               ...closingExtraExpenses,
-                              { description: closingExpenseForm.description, price: priceVal },
+                              {
+                                description: closingExpenseForm.description,
+                                price: priceVal,
+                              },
                             ]);
-                            setClosingExpenseForm({ description: "", price: "" });
+                            setClosingExpenseForm({
+                              description: "",
+                              price: "",
+                            });
                             toast.success("Closing expense item added!");
                           }}
                           size="sm"
@@ -4715,15 +5047,24 @@ export default function BanquetHallPage() {
                               <span>Amount (₹)</span>
                             </div>
                             {closingExtraExpenses.map((item, idx) => (
-                              <div key={idx} className="flex justify-between items-center text-xs font-semibold py-0.5">
-                                <span className="text-foreground">{item.description}</span>
+                              <div
+                                key={idx}
+                                className="flex justify-between items-center text-xs font-semibold py-0.5"
+                              >
+                                <span className="text-foreground">
+                                  {item.description}
+                                </span>
                                 <div className="flex items-center gap-2">
-                                  <span className="text-primary font-bold">₹{item.price.toFixed(2)}</span>
+                                  <span className="text-primary font-bold">
+                                    ₹{item.price.toFixed(2)}
+                                  </span>
                                   <button
                                     type="button"
                                     onClick={() =>
                                       setClosingExtraExpenses(
-                                        closingExtraExpenses.filter((_, i) => i !== idx)
+                                        closingExtraExpenses.filter(
+                                          (_, i) => i !== idx,
+                                        ),
                                       )
                                     }
                                     className="text-red-500 hover:text-red-700 font-bold px-1"
@@ -4746,12 +5087,24 @@ export default function BanquetHallPage() {
                     {/* Quick Billing Summary Header */}
                     <div className="bg-primary/5 border border-primary/20 rounded-xl p-3.5 flex justify-between items-center text-xs font-semibold">
                       <div>
-                        <p className="text-muted-foreground">Gross Event Total</p>
-                        <p className="text-base font-extrabold text-foreground">₹{b.grossTotal.toFixed(2)}</p>
+                        <p className="text-muted-foreground">
+                          Gross Event Total
+                        </p>
+                        <p className="text-base font-extrabold text-foreground">
+                          ₹{b.grossTotal.toFixed(2)}
+                        </p>
                       </div>
                       <div className="text-right">
-                        <p className="text-muted-foreground">Advance Paid: <span className="text-emerald-600 font-bold">-₹{b.advancePaid.toFixed(2)}</span></p>
-                        <p className="text-sm font-black text-amber-600">Net Due: ₹{Math.max(0, b.grossTotal - b.advancePaid).toFixed(2)}</p>
+                        <p className="text-muted-foreground">
+                          Advance Paid:{" "}
+                          <span className="text-emerald-600 font-bold">
+                            -₹{b.advancePaid.toFixed(2)}
+                          </span>
+                        </p>
+                        <p className="text-sm font-black text-amber-600">
+                          Net Due: ₹
+                          {Math.max(0, b.grossTotal - b.advancePaid).toFixed(2)}
+                        </p>
                       </div>
                     </div>
 
@@ -4846,14 +5199,16 @@ export default function BanquetHallPage() {
                       <div className="bg-emerald-500/10 border border-emerald-500/25 rounded-xl p-3 flex items-center gap-2 text-emerald-600 text-xs font-bold">
                         <Check className="h-4 w-4 flex-shrink-0" />
                         <span>
-                          PAID IN FULL: Account fully settled (₹0.00 remaining balance).
+                          PAID IN FULL: Account fully settled (₹0.00 remaining
+                          balance).
                         </span>
                       </div>
                     ) : (
                       <div className="bg-rose-500/10 border border-rose-500/25 rounded-xl p-3.5 space-y-1">
                         <div className="flex justify-between items-center text-xs font-bold text-rose-600">
                           <span className="flex items-center gap-1.5">
-                            <AlertCircle className="h-4 w-4" /> PENDING BALANCE TO PAY:
+                            <AlertCircle className="h-4 w-4" /> PENDING BALANCE
+                            TO PAY:
                           </span>
                           <span className="text-base font-extrabold">
                             ₹{b.netPending.toFixed(2)}
@@ -4863,7 +5218,8 @@ export default function BanquetHallPage() {
                           This uncollected balance of{" "}
                           <strong>₹{b.netPending.toFixed(2)}</strong> will be
                           automatically tracked in the{" "}
-                          <strong>Pending Payments</strong> tab for future payment recovery.
+                          <strong>Pending Payments</strong> tab for future
+                          payment recovery.
                         </p>
                       </div>
                     )}
@@ -4903,7 +5259,8 @@ export default function BanquetHallPage() {
                     onClick={handleConfirmEventClosing}
                     className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center gap-2 shadow-lg shadow-emerald-600/20"
                   >
-                    <Printer className="h-4.5 w-4.5" /> Confirm Payment & Print Bill
+                    <Printer className="h-4.5 w-4.5" /> Confirm Payment & Print
+                    Bill
                   </Button>
                 </>
               )}
