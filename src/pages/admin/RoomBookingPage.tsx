@@ -17,6 +17,7 @@ import {
   Fingerprint,
   Gift,
   Loader2,
+  Pencil,
   Phone,
   Plus,
   Printer,
@@ -207,6 +208,8 @@ export default function RoomBookingPage() {
     null,
   );
   const [editBookingDialogOpen, setEditBookingDialogOpen] = useState(false);
+  const [isEditingBedding, setIsEditingBedding] = useState(false);
+  const [isEditingMeals, setIsEditingMeals] = useState(false);
   const [activeTab, setActiveTab] = useState("rooms");
   const [extraBeddingCost, setExtraBeddingCost] = useState(500);
   const [bookingPrefix, setBookingPrefix] = useState<string>("DN-");
@@ -3511,8 +3514,21 @@ export default function RoomBookingPage() {
           onOpenChange={setViewBookingDialogOpen}
         >
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle>Booking Details</DialogTitle>
+            <DialogHeader className="flex flex-row items-center justify-between pb-2 border-b">
+              <DialogTitle className="text-xl font-bold">Booking Details</DialogTitle>
+              {isAuthenticated && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="border-indigo-200 text-indigo-700 hover:bg-indigo-50 font-semibold flex items-center gap-1.5 mr-6"
+                  onClick={() => {
+                    setEditBookingDialogOpen(true);
+                  }}
+                >
+                  <Pencil className="h-3.5 w-3.5 text-indigo-600" />
+                  Edit Booking Details
+                </Button>
+              )}
             </DialogHeader>
             {selectedBooking && (
               <div className="space-y-6">
@@ -3681,48 +3697,201 @@ export default function RoomBookingPage() {
                 {/* Services & Extras Details */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="p-4 border rounded-xl bg-white shadow-sm space-y-3">
-                    <div className="flex items-center gap-2 border-b pb-2 text-indigo-900 font-semibold">
-                      <BedDouble className="h-4 w-4" />
-                      <span>Extra Bedding</span>
+                    <div className="flex items-center justify-between border-b pb-2">
+                      <div className="flex items-center gap-2 text-indigo-900 font-semibold">
+                        <BedDouble className="h-4 w-4" />
+                        <span>Extra Bedding</span>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs text-indigo-600 hover:text-indigo-900 hover:bg-indigo-50 font-semibold"
+                        onClick={() => setIsEditingBedding(!isEditingBedding)}
+                      >
+                        <Pencil className="h-3 w-3 mr-1" />
+                        {isEditingBedding ? "Cancel" : "Edit Bedding"}
+                      </Button>
                     </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm text-gray-650">
-                        Requested Bedding
-                      </span>
-                      {selectedBooking.hasExtraBedding ? (
-                        <Badge className="bg-amber-100 text-amber-855 border-amber-200 hover:bg-amber-100">
-                          {selectedBooking.extraBeddingCount ?? 0} Extra Bed
-                          {(selectedBooking.extraBeddingCount ?? 0) > 1
-                            ? "s"
-                            : ""}
-                        </Badge>
-                      ) : (
-                        <span className="text-sm text-muted-foreground">
-                          None
+                    {isEditingBedding ? (
+                      <div className="space-y-3 pt-1">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-gray-700">Requires Extra Bedding?</span>
+                          <input
+                            type="checkbox"
+                            checked={selectedBooking.hasExtraBedding || false}
+                            onChange={(e) =>
+                              setSelectedBooking({
+                                ...selectedBooking,
+                                hasExtraBedding: e.target.checked,
+                                extraBeddingCount: e.target.checked
+                                  ? selectedBooking.extraBeddingCount || 1
+                                  : 0,
+                              })
+                            }
+                            className="h-4 w-4 text-indigo-600 rounded border-gray-300 focus:ring-indigo-500 cursor-pointer"
+                          />
+                        </div>
+                        {selectedBooking.hasExtraBedding && (
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-gray-700">Number of Extra Beds</span>
+                            <Input
+                              type="number"
+                              min="1"
+                              value={selectedBooking.extraBeddingCount || 1}
+                              onChange={(e) =>
+                                setSelectedBooking({
+                                  ...selectedBooking,
+                                  extraBeddingCount: parseInt(e.target.value) || 1,
+                                })
+                              }
+                              className="w-24 h-8 text-xs"
+                            />
+                          </div>
+                        )}
+                        <Button
+                          size="sm"
+                          className="w-full bg-indigo-600 hover:bg-indigo-700 text-white h-8 text-xs font-semibold"
+                          onClick={async () => {
+                            try {
+                              const updated = await roomsApi.updateRoomBooking(selectedBooking.id, {
+                                hasExtraBedding: selectedBooking.hasExtraBedding,
+                                extraBeddingCount: selectedBooking.hasExtraBedding ? (selectedBooking.extraBeddingCount || 1) : 0,
+                                roomId: selectedBooking.roomId || selectedBooking.room?.id,
+                              });
+                              setSelectedBooking(updated);
+                              toast.success("Extra bedding updated successfully!");
+                              setIsEditingBedding(false);
+                              fetchData();
+                            } catch (err) {
+                              toast.error("Failed to update extra bedding");
+                            }
+                          }}
+                        >
+                          Save Bedding Changes
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm text-gray-650">
+                          Requested Bedding
                         </span>
-                      )}
-                    </div>
+                        {selectedBooking.hasExtraBedding ? (
+                          <Badge className="bg-amber-100 text-amber-855 border-amber-200 hover:bg-amber-100">
+                            {selectedBooking.extraBeddingCount ?? 0} Extra Bed
+                            {(selectedBooking.extraBeddingCount ?? 0) > 1
+                              ? "s"
+                              : ""}
+                          </Badge>
+                        ) : (
+                          <span className="text-sm text-muted-foreground">
+                            None
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   <div className="p-4 border rounded-xl bg-white shadow-sm space-y-3">
-                    <div className="flex items-center gap-2 border-b pb-2 text-indigo-900 font-semibold">
-                      <Coffee className="h-4 w-4" />
-                      <span>Meals Plan</span>
+                    <div className="flex items-center justify-between border-b pb-2">
+                      <div className="flex items-center gap-2 text-indigo-900 font-semibold">
+                        <Coffee className="h-4 w-4" />
+                        <span>Meals Plan</span>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs text-indigo-600 hover:text-indigo-900 hover:bg-indigo-50 font-semibold"
+                        onClick={() => setIsEditingMeals(!isEditingMeals)}
+                      >
+                        <Pencil className="h-3 w-3 mr-1" />
+                        {isEditingMeals ? "Cancel" : "Edit Meals"}
+                      </Button>
                     </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm text-gray-650">
-                        Included Meals
-                      </span>
-                      {selectedBooking.mealsIncluded ? (
-                        <Badge className="bg-emerald-100 text-emerald-850 border-emerald-200 hover:bg-emerald-100 uppercase tracking-wide text-[10px]">
-                          {selectedBooking.includedMeals?.join(", ") || "Yes"}
-                        </Badge>
-                      ) : (
-                        <span className="text-sm text-muted-foreground">
-                          None
+                    {isEditingMeals ? (
+                      <div className="space-y-3 pt-1">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-gray-700">Include Meals Plan?</span>
+                          <input
+                            type="checkbox"
+                            checked={selectedBooking.mealsIncluded || false}
+                            onChange={(e) =>
+                              setSelectedBooking({
+                                ...selectedBooking,
+                                mealsIncluded: e.target.checked,
+                                includedMeals: e.target.checked
+                                  ? selectedBooking.includedMeals?.length ? selectedBooking.includedMeals : ["BREAKFAST"]
+                                  : [],
+                              })
+                            }
+                            className="h-4 w-4 text-indigo-600 rounded border-gray-300 focus:ring-indigo-500 cursor-pointer"
+                          />
+                        </div>
+                        {selectedBooking.mealsIncluded && (
+                          <div className="space-y-1.5 bg-gray-50 p-2.5 rounded-lg border border-gray-200 text-xs">
+                            <Label className="text-xs font-semibold text-gray-700 block mb-1">Select Meals Included</Label>
+                            {["BREAKFAST", "LUNCH", "DINNER"].map((meal) => {
+                              const isChecked = selectedBooking.includedMeals?.includes(meal) || false;
+                              return (
+                                <label key={meal} className="flex items-center gap-2 cursor-pointer py-0.5">
+                                  <input
+                                    type="checkbox"
+                                    checked={isChecked}
+                                    onChange={(ev) => {
+                                      const current = selectedBooking.includedMeals || [];
+                                      const next = ev.target.checked
+                                        ? [...current, meal]
+                                        : current.filter((m) => m !== meal);
+                                      setSelectedBooking({
+                                        ...selectedBooking,
+                                        includedMeals: next,
+                                      });
+                                    }}
+                                    className="h-3.5 w-3.5 text-indigo-600 rounded border-gray-300"
+                                  />
+                                  <span className="capitalize font-medium text-gray-800">{meal.toLowerCase()}</span>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        )}
+                        <Button
+                          size="sm"
+                          className="w-full bg-indigo-600 hover:bg-indigo-700 text-white h-8 text-xs font-semibold"
+                          onClick={async () => {
+                            try {
+                              const updated = await roomsApi.updateRoomBooking(selectedBooking.id, {
+                                mealsIncluded: selectedBooking.mealsIncluded,
+                                includedMeals: selectedBooking.mealsIncluded ? (selectedBooking.includedMeals || []) : [],
+                                roomId: selectedBooking.roomId || selectedBooking.room?.id,
+                              });
+                              setSelectedBooking(updated);
+                              toast.success("Meal plan updated successfully!");
+                              setIsEditingMeals(false);
+                              fetchData();
+                            } catch (err) {
+                              toast.error("Failed to update meal plan");
+                            }
+                          }}
+                        >
+                          Save Meal Plan Changes
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm text-gray-650">
+                          Included Meals
                         </span>
-                      )}
-                    </div>
+                        {selectedBooking.mealsIncluded ? (
+                          <Badge className="bg-emerald-100 text-emerald-850 border-emerald-200 hover:bg-emerald-100 uppercase tracking-wide text-[10px]">
+                            {selectedBooking.includedMeals?.join(", ") || "Yes"}
+                          </Badge>
+                        ) : (
+                          <span className="text-sm text-muted-foreground">
+                            None
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -3833,6 +4002,18 @@ export default function RoomBookingPage() {
                   >
                     <Clock className="h-4 w-4 text-amber-600" />
                     Extend Stay
+                  </Button>
+                )}
+                {isAuthenticated && (
+                  <Button
+                    variant="outline"
+                    className="border-indigo-300 text-indigo-900 hover:bg-indigo-50 flex items-center gap-1.5 font-medium"
+                    onClick={() => {
+                      setEditBookingDialogOpen(true);
+                    }}
+                  >
+                    <Pencil className="h-4 w-4 text-indigo-600" />
+                    Edit Booking Details
                   </Button>
                 )}
               </div>
@@ -4188,6 +4369,67 @@ export default function RoomBookingPage() {
                     />
                   </div>
                 </div>
+
+                {selectedBooking.customerEmail !== undefined && (
+                  <div className="space-y-2">
+                    <Label>Customer Email (Optional)</Label>
+                    <Input
+                      value={selectedBooking.customerEmail || ""}
+                      onChange={(e) =>
+                        setSelectedBooking({
+                          ...selectedBooking,
+                          customerEmail: e.target.value,
+                        })
+                      }
+                      placeholder="Email address"
+                    />
+                  </div>
+                )}
+
+                {selectedBooking.bookingType === "CORPORATE" && (
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-3 bg-indigo-50/40 rounded-xl border border-indigo-100">
+                    <div className="space-y-1">
+                      <Label className="text-xs">Company Name</Label>
+                      <Input
+                        value={selectedBooking.companyName || ""}
+                        onChange={(e) =>
+                          setSelectedBooking({
+                            ...selectedBooking,
+                            companyName: e.target.value,
+                          })
+                        }
+                        className="h-9 text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs">Company GSTIN</Label>
+                      <Input
+                        value={selectedBooking.companyGST || ""}
+                        onChange={(e) =>
+                          setSelectedBooking({
+                            ...selectedBooking,
+                            companyGST: e.target.value,
+                          })
+                        }
+                        className="h-9 text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs">Reg. Number</Label>
+                      <Input
+                        value={selectedBooking.companyNumber || ""}
+                        onChange={(e) =>
+                          setSelectedBooking({
+                            ...selectedBooking,
+                            companyNumber: e.target.value,
+                          })
+                        }
+                        className="h-9 text-xs"
+                      />
+                    </div>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="space-y-2">
                     <Label>Occupancy</Label>
@@ -4216,7 +4458,7 @@ export default function RoomBookingPage() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label>Total Amount</Label>
+                    <Label>Total Amount (₹)</Label>
                     <Input
                       type="number"
                       step="0.01"
@@ -4224,7 +4466,7 @@ export default function RoomBookingPage() {
                       onChange={(e) =>
                         setSelectedBooking({
                           ...selectedBooking,
-                          totalAmount: parseFloat(e.target.value),
+                          totalAmount: parseFloat(e.target.value) || 0,
                         })
                       }
                     />
@@ -4291,6 +4533,135 @@ export default function RoomBookingPage() {
                     </Select>
                   </div>
                 </div>
+
+                {/* Extra Bedding & Meal Plan in Edit Booking Dialog */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-t pt-3">
+                  <div className="space-y-2 p-3 bg-indigo-50/40 rounded-xl border border-indigo-100">
+                    <div className="flex items-center justify-between">
+                      <Label className="font-bold text-xs text-indigo-950 uppercase tracking-wider flex items-center gap-1.5 cursor-pointer">
+                        <BedDouble className="h-4 w-4 text-indigo-600" />
+                        Extra Bedding
+                      </Label>
+                      <input
+                        type="checkbox"
+                        checked={selectedBooking.hasExtraBedding || false}
+                        onChange={(e) =>
+                          setSelectedBooking({
+                            ...selectedBooking,
+                            hasExtraBedding: e.target.checked,
+                            extraBeddingCount: e.target.checked
+                              ? selectedBooking.extraBeddingCount || 1
+                              : 0,
+                          })
+                        }
+                        className="h-4 w-4 text-indigo-600 rounded border-gray-300 cursor-pointer"
+                      />
+                    </div>
+                    {selectedBooking.hasExtraBedding && (
+                      <div className="flex items-center justify-between pt-1">
+                        <span className="text-xs text-gray-700 font-medium">Extra Bed Count</span>
+                        <Input
+                          type="number"
+                          min="1"
+                          value={selectedBooking.extraBeddingCount || 1}
+                          onChange={(e) =>
+                            setSelectedBooking({
+                              ...selectedBooking,
+                              extraBeddingCount: parseInt(e.target.value) || 1,
+                            })
+                          }
+                          className="w-24 h-8 text-xs"
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="space-y-2 p-3 bg-indigo-50/40 rounded-xl border border-indigo-100">
+                    <div className="flex items-center justify-between">
+                      <Label className="font-bold text-xs text-indigo-950 uppercase tracking-wider flex items-center gap-1.5 cursor-pointer">
+                        <Coffee className="h-4 w-4 text-indigo-600" />
+                        Meal Plan
+                      </Label>
+                      <input
+                        type="checkbox"
+                        checked={selectedBooking.mealsIncluded || false}
+                        onChange={(e) =>
+                          setSelectedBooking({
+                            ...selectedBooking,
+                            mealsIncluded: e.target.checked,
+                            includedMeals: e.target.checked
+                              ? selectedBooking.includedMeals?.length ? selectedBooking.includedMeals : ["BREAKFAST"]
+                              : [],
+                          })
+                        }
+                        className="h-4 w-4 text-indigo-600 rounded border-gray-300 cursor-pointer"
+                      />
+                    </div>
+                    {selectedBooking.mealsIncluded && (
+                      <div className="flex items-center gap-3 pt-1 text-xs">
+                        {["BREAKFAST", "LUNCH", "DINNER"].map((meal) => (
+                          <label key={meal} className="flex items-center gap-1 cursor-pointer font-medium text-gray-800">
+                            <input
+                              type="checkbox"
+                              checked={selectedBooking.includedMeals?.includes(meal) || false}
+                              onChange={(e) => {
+                                const current = selectedBooking.includedMeals || [];
+                                const next = e.target.checked
+                                  ? [...current, meal]
+                                  : current.filter((m) => m !== meal);
+                                setSelectedBooking({
+                                  ...selectedBooking,
+                                  includedMeals: next,
+                                });
+                              }}
+                              className="h-3.5 w-3.5 text-indigo-600 rounded"
+                            />
+                            <span className="capitalize">{meal.toLowerCase()}</span>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Additional Companions Editing */}
+                {selectedBooking.occupancy > 1 && (
+                  <div className="space-y-3 p-3 bg-indigo-50/30 rounded-xl border border-indigo-100 text-xs">
+                    <Label className="font-bold text-xs text-indigo-950 uppercase tracking-wider flex items-center gap-1.5">
+                      <Users className="h-4 w-4 text-indigo-600" />
+                      Companion Details ({selectedBooking.occupancy - 1} Guest{selectedBooking.occupancy > 2 ? "s" : ""})
+                    </Label>
+                    <div className="space-y-2">
+                      {Array.from({ length: selectedBooking.occupancy - 1 }).map((_, idx) => {
+                        const currentGuests = Array.isArray(selectedBooking.guestDetails) ? [...selectedBooking.guestDetails] : [];
+                        const guest = currentGuests[idx] || { name: "", phone: "" };
+                        return (
+                          <div key={idx} className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-2 bg-white rounded-lg border">
+                            <Input
+                              placeholder={`Guest ${idx + 2} Name`}
+                              value={guest.name || ""}
+                              onChange={(e) => {
+                                currentGuests[idx] = { ...guest, name: e.target.value };
+                                setSelectedBooking({ ...selectedBooking, guestDetails: currentGuests });
+                              }}
+                              className="h-8 text-xs"
+                            />
+                            <PhoneInputWithCountry
+                              placeholder={`Guest ${idx + 2} Phone`}
+                              value={guest.phone || ""}
+                              onChange={(val) => {
+                                currentGuests[idx] = { ...guest, phone: val };
+                                setSelectedBooking({ ...selectedBooking, guestDetails: currentGuests });
+                              }}
+                              className="h-8 text-xs"
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 <div className="space-y-2">
                   <Label>Notes</Label>
                   <Textarea
@@ -4316,15 +4687,24 @@ export default function RoomBookingPage() {
               <Button
                 onClick={async () => {
                   if (selectedBooking) {
-                    await roomsApi.updateRoomBooking(selectedBooking.id, {
+                    const updated = await roomsApi.updateRoomBooking(selectedBooking.id, {
                       customerName: selectedBooking.customerName,
                       customerPhone: selectedBooking.customerPhone,
+                      customerEmail: selectedBooking.customerEmail,
+                      companyName: selectedBooking.companyName,
+                      companyGST: selectedBooking.companyGST,
+                      companyNumber: selectedBooking.companyNumber,
                       occupancy: selectedBooking.occupancy,
                       totalAmount: selectedBooking.totalAmount,
                       notes: selectedBooking.notes,
-                      roomId:
-                        selectedBooking.roomId || selectedBooking.room?.id,
+                      roomId: selectedBooking.roomId || selectedBooking.room?.id,
+                      hasExtraBedding: selectedBooking.hasExtraBedding,
+                      extraBeddingCount: selectedBooking.hasExtraBedding ? (selectedBooking.extraBeddingCount || 1) : 0,
+                      mealsIncluded: selectedBooking.mealsIncluded,
+                      includedMeals: selectedBooking.mealsIncluded ? (selectedBooking.includedMeals || []) : [],
+                      guestDetails: selectedBooking.guestDetails,
                     });
+                    setSelectedBooking(updated);
                     toast.success("Booking updated successfully!");
                     setEditBookingDialogOpen(false);
                     fetchData();
