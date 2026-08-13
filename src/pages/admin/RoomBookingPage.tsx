@@ -4171,7 +4171,7 @@ export default function RoomBookingPage() {
 
         {/* Edit Final Bill Dialog (Admin Override) */}
         <Dialog open={editFinalBillOpen} onOpenChange={setEditFinalBillOpen}>
-          <DialogContent className="max-w-md">
+          <DialogContent className="sm:max-w-xl max-w-[92vw] w-full">
             <DialogHeader>
               <DialogTitle className="text-lg font-bold flex items-center gap-2 text-indigo-900">
                 <Receipt className="h-5 w-5 text-indigo-600" />
@@ -4239,8 +4239,9 @@ export default function RoomBookingPage() {
               </div>
             )}
 
-            <DialogFooter className="flex flex-col sm:flex-row gap-2">
+            <DialogFooter className="flex flex-col sm:flex-row items-center justify-between gap-2 pt-2 border-t">
               <Button
+                type="button"
                 variant="outline"
                 onClick={() => setEditFinalBillOpen(false)}
                 disabled={submittingFinalBill}
@@ -4248,34 +4249,38 @@ export default function RoomBookingPage() {
               >
                 Cancel
               </Button>
-              <Button
-                variant="outline"
-                onClick={handleSendBillApproval}
-                disabled={submittingFinalBill}
-                className="border-amber-400 text-amber-900 hover:bg-amber-50 font-bold flex items-center justify-center gap-1.5 w-full sm:w-auto"
-              >
-                <Clock className="h-4 w-4 text-amber-600" />
-                Send for Admin Approval
-              </Button>
-              {isAuthenticated && (
+              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
                 <Button
-                  onClick={handleSaveFinalBill}
+                  type="button"
+                  variant="outline"
+                  onClick={handleSendBillApproval}
                   disabled={submittingFinalBill}
-                  className="bg-indigo-600 hover:bg-indigo-700 font-bold flex items-center justify-center gap-1.5 w-full sm:w-auto"
+                  className="border-amber-400 text-amber-900 hover:bg-amber-50 font-bold flex items-center justify-center gap-1.5 flex-1 sm:flex-none"
                 >
-                  {submittingFinalBill ? (
-                    <>
-                      <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
-                      Saving...
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle className="h-4 w-4" />
-                      Save & Update Directly
-                    </>
-                  )}
+                  <Clock className="h-4 w-4 text-amber-600" />
+                  Send for Admin Approval
                 </Button>
-              )}
+                {isAuthenticated && (
+                  <Button
+                    type="button"
+                    onClick={handleSaveFinalBill}
+                    disabled={submittingFinalBill}
+                    className="bg-indigo-600 hover:bg-indigo-700 font-bold flex items-center justify-center gap-1.5 flex-1 sm:flex-none"
+                  >
+                    {submittingFinalBill ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+                        Saving...
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle className="h-4 w-4" />
+                        Save & Update Directly
+                      </>
+                    )}
+                  </Button>
+                )}
+              </div>
             </DialogFooter>
           </DialogContent>
         </Dialog>
