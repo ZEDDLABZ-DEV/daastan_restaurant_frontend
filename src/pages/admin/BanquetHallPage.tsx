@@ -35,6 +35,7 @@ import { DashboardLayout } from "../../components/layout/DashboardLayout";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Calendar } from "../../components/ui/calendar";
+import { DateTimePickerDDMMYYYY } from "../../components/ui/date-picker-ddmmyyyy";
 import {
   Card,
   CardContent,
@@ -4018,7 +4019,7 @@ export default function BanquetHallPage() {
                     </CardTitle>
                     <CardDescription className="text-xs">
                       {selectedDate
-                        ? `Date: ${format(selectedDate, "dd MMM yyyy")}`
+                        ? `Date: ${format(selectedDate, "dd/MM/yyyy")}`
                         : "Setup new guest inquiry"}
                     </CardDescription>
                   </CardHeader>
@@ -4153,12 +4154,9 @@ export default function BanquetHallPage() {
                           >
                             Start Date & Time
                           </Label>
-                          <Input
-                            id="sideStartDate"
-                            type="datetime-local"
+                          <DateTimePickerDDMMYYYY
                             value={bookingForm.startDate}
-                            onChange={(e) => {
-                              const startVal = e.target.value;
+                            onChange={(startVal) => {
                               const endVal = calculateDefaultEndTime(startVal);
                               setBookingForm({
                                 ...bookingForm,
@@ -4167,7 +4165,6 @@ export default function BanquetHallPage() {
                               });
                             }}
                             className="mt-1 h-9 text-xs"
-                            required
                           />
                         </div>
                         <div>
@@ -4177,18 +4174,15 @@ export default function BanquetHallPage() {
                           >
                             End Date & Time
                           </Label>
-                          <Input
-                            id="sideEndDate"
-                            type="datetime-local"
+                          <DateTimePickerDDMMYYYY
                             value={bookingForm.endDate}
-                            onChange={(e) =>
+                            onChange={(endVal) =>
                               setBookingForm({
                                 ...bookingForm,
-                                endDate: e.target.value,
+                                endDate: endVal,
                               })
                             }
                             className="mt-1 h-9 text-xs"
-                            required
                           />
                         </div>
                       </div>
