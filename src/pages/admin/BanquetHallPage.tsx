@@ -458,9 +458,32 @@ export default function BanquetHallPage() {
 
       setBookings([newBooking, ...bookings]);
       setShowBookingDialog(false);
-      resetBookingForm();
       toast.success("Inquiry created successfully!");
       loadData();
+
+      // Trigger print window for the newly created inquiry slip
+      const invoiceData = {
+        invoiceNumber: `INQ-${newBooking.id || Date.now().toString().slice(-4)}`,
+        date: new Date().toISOString(),
+        customerName: newBooking.customerName || bookingForm.customerName,
+        customerPhone: newBooking.customerPhone || bookingForm.customerPhone,
+        hallName: newBooking.hall?.name || selectedHall.name,
+        eventType: newBooking.eventType || bookingForm.eventType,
+        guestCount: newBooking.guestCount || parseInt(bookingForm.guestCount) || 0,
+        basePrice: parseFloat(selectedHall.basePrice?.toString() || "0"),
+        pricePerPlate: parseFloat(bookingForm.pricePerPerson) || parseFloat(selectedHall.pricePerPlate?.toString() || "0"),
+        extras: extras,
+        discount: 0,
+        advancePaid: parseFloat(bookingForm.advancePayment) || 0,
+        totalAmount: newBooking.totalAmount || 0,
+        netPayable: (newBooking.totalAmount || 0) - (parseFloat(bookingForm.advancePayment) || 0),
+      };
+
+      resetBookingForm();
+      setActiveInvoice(invoiceData);
+      setTimeout(() => {
+        window.print();
+      }, 500);
     } catch (error: any) {
       console.error("Error creating booking:", error);
       toast.error(error.response?.data?.error || "Failed to create inquiry");
@@ -580,7 +603,7 @@ export default function BanquetHallPage() {
         ? bookingForm.rangeEndDate
         : bookingForm.endDate;
 
-      await banquetApi.updateBooking(editingBooking.id, {
+      const response = await banquetApi.updateBooking(editingBooking.id, {
         hallId: parseInt(bookingForm.hallId),
         customerName: bookingForm.customerName,
         customerEmail: bookingForm.customerEmail,
@@ -611,9 +634,32 @@ export default function BanquetHallPage() {
 
       toast.success("Inquiry updated successfully!");
       setShowEditInquiryDialog(false);
+      const updatedB = response?.booking || editingBooking;
       setEditingBooking(null);
-      resetBookingForm();
       loadData();
+
+      const invoiceData = {
+        invoiceNumber: `INQ-${updatedB.id}`,
+        date: new Date().toISOString(),
+        customerName: updatedB.customerName || bookingForm.customerName,
+        customerPhone: updatedB.customerPhone || bookingForm.customerPhone,
+        hallName: updatedB.hall?.name || selectedHall.name,
+        eventType: updatedB.eventType || bookingForm.eventType,
+        guestCount: updatedB.guestCount || parseInt(bookingForm.guestCount) || 0,
+        basePrice: parseFloat(selectedHall.basePrice?.toString() || "0"),
+        pricePerPlate: parseFloat(bookingForm.pricePerPerson) || parseFloat(selectedHall.pricePerPlate?.toString() || "0"),
+        extras: extras,
+        discount: parseFloat(updatedB.discountAmount?.toString() || "0"),
+        advancePaid: parseFloat(bookingForm.advancePayment) || 0,
+        totalAmount: updatedB.totalAmount || 0,
+        netPayable: (updatedB.totalAmount || 0) - (parseFloat(bookingForm.advancePayment) || 0),
+      };
+
+      resetBookingForm();
+      setActiveInvoice(invoiceData);
+      setTimeout(() => {
+        window.print();
+      }, 500);
     } catch (error: any) {
       console.error("Error updating inquiry:", error);
       toast.error(error.response?.data?.error || "Failed to update inquiry");
