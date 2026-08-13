@@ -1916,14 +1916,31 @@ export default function BanquetHallPage() {
                       Modify details for inquiry #{editingBooking?.id} (
                       <strong className="text-foreground">{editingBooking?.customerName}</strong>)
                     </div>
-                    <div className="text-xs font-semibold text-indigo-600 flex items-center gap-1.5 pt-0.5">
-                      <Clock className="h-3.5 w-3.5 text-indigo-500" />
-                      Last Updated At:{" "}
-                      {editingBooking?.updatedAt
-                        ? format(new Date(editingBooking.updatedAt), "dd/MM/yyyy, hh:mm a")
-                        : editingBooking?.createdAt
-                          ? format(new Date(editingBooking.createdAt), "dd/MM/yyyy, hh:mm a")
-                          : format(new Date(), "dd/MM/yyyy, hh:mm a")}
+                    <div className="flex items-center gap-4 text-xs font-semibold text-muted-foreground pt-1 border-t border-accent/10 mt-1 flex-wrap">
+                      <span className="flex items-center gap-1 text-primary">
+                        <CalendarIcon className="h-3.5 w-3.5" />
+                        Created At:{" "}
+                        <strong className="text-foreground">
+                          {editingBooking?.createdAt
+                            ? format(
+                                new Date(editingBooking.createdAt),
+                                "dd/MM/yyyy, hh:mm a",
+                              )
+                            : "N/A"}
+                        </strong>
+                      </span>
+                      <span className="flex items-center gap-1 text-indigo-600">
+                        <Clock className="h-3.5 w-3.5 text-indigo-500" />
+                        Last Updated At:{" "}
+                        <strong className="text-foreground">
+                          {editingBooking?.updatedAt
+                            ? format(
+                                new Date(editingBooking.updatedAt),
+                                "dd/MM/yyyy, hh:mm a",
+                              )
+                            : "N/A"}
+                        </strong>
+                      </span>
                     </div>
                   </DialogDescription>
 
@@ -2223,25 +2240,21 @@ export default function BanquetHallPage() {
                           />
                         </div>
                         <div>
-                          <Label
-                            htmlFor="edit-advancePayment"
-                            className="text-sm font-semibold"
-                          >
-                            Advance Collected (₹)
+                          <Label className="text-sm font-semibold">
+                            Enquiry Created Date & Time
                           </Label>
                           <Input
-                            id="edit-advancePayment"
-                            type="number"
-                            step="0.01"
-                            value={bookingForm.advancePayment}
-                            onChange={(e) =>
-                              setBookingForm({
-                                ...bookingForm,
-                                advancePayment: e.target.value,
-                              })
+                            readOnly
+                            disabled
+                            value={
+                              editingBooking?.createdAt
+                                ? format(
+                                    new Date(editingBooking.createdAt),
+                                    "dd/MM/yyyy, hh:mm a",
+                                  )
+                                : "N/A"
                             }
-                            placeholder="₹0.00"
-                            className="mt-1"
+                            className="mt-1 bg-accent/10 font-semibold cursor-not-allowed text-xs"
                           />
                         </div>
                         <div>
