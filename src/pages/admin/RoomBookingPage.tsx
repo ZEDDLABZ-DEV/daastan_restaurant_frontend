@@ -1,6 +1,5 @@
 import {
   AlertCircle,
-  ArrowLeft,
   ArrowRight,
   BedDouble,
   Briefcase,
@@ -27,7 +26,7 @@ import {
   Trash2,
   User,
   Users,
-  XCircle,
+  XCircle
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -46,6 +45,10 @@ import {
 } from "../../components/ui/card";
 import { Checkbox } from "../../components/ui/checkbox";
 import {
+  DatePickerDDMMYYYY,
+  DateTimePickerDDMMYYYY,
+} from "../../components/ui/date-picker-ddmmyyyy";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -60,12 +63,8 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { Input } from "../../components/ui/input";
-import {
-  DatePickerDDMMYYYY,
-  DateTimePickerDDMMYYYY,
-} from "../../components/ui/date-picker-ddmmyyyy";
-import { PhoneInputWithCountry } from "../../components/ui/phone-input-with-country";
 import { Label } from "../../components/ui/label";
+import { PhoneInputWithCountry } from "../../components/ui/phone-input-with-country";
 import {
   Select,
   SelectContent,
@@ -81,9 +80,9 @@ import {
   TabsTrigger,
 } from "../../components/ui/tabs";
 import { Textarea } from "../../components/ui/textarea";
+import { approvalApi } from "../../lib/api/approvals";
 import { roomsApi } from "../../lib/api/rooms";
 import { settingsApi } from "../../lib/api/settings";
-import { approvalApi } from "../../lib/api/approvals";
 import { useAuth } from "../../lib/AuthContext";
 
 interface RoomType {
@@ -539,7 +538,11 @@ export default function RoomBookingPage() {
 
   const getFilteredBills = (bookingList: any[]) => {
     return bookingList.filter((booking) => {
-      if (booking.status !== "COMPLETED") return false;
+      if (
+        booking.status !== "COMPLETED" &&
+        booking.status !== "PAYMENT_PENDING"
+      )
+        return false;
       const rawDate =
         booking.checkOutTime || booking.checkInTime || booking.createdAt;
       if (rawDate) {
@@ -1117,6 +1120,11 @@ export default function RoomBookingPage() {
   };
 
   const openCheckoutConfirm = (booking: any) => {
+    if (booking.status === "PAYMENT_PENDING") {
+      openCompletePayment(booking);
+      return;
+    }
+
     const currentCheckoutTime = new Date().toISOString();
     const preparedBooking = {
       ...booking,
@@ -1128,6 +1136,35 @@ export default function RoomBookingPage() {
     setCheckoutPaymentMethod("CASH");
     setCheckoutNotes("");
     setCheckoutStep(1);
+    setCheckoutExtraExpenses([]);
+    setCheckoutExpenseForm({ description: "", price: "" });
+
+    setIsSplitPayment(false);
+    setPaymentSplits([
+      {
+        id: "1",
+        method: "CASH",
+        amount:
+          invoice.netOutstanding > 0 ? invoice.netOutstanding.toString() : "0",
+      },
+    ]);
+
+    setCheckoutConfirmOpen(true);
+  };
+
+  const openCompletePayment = (booking: any) => {
+    const currentCheckoutTime =
+      booking.checkOutTime || new Date().toISOString();
+    const preparedBooking = {
+      ...booking,
+      checkOutTime: currentCheckoutTime,
+    };
+    const invoice = calculateInvoiceBill(preparedBooking);
+
+    setCheckoutBooking(preparedBooking);
+    setCheckoutPaymentMethod("CASH");
+    setCheckoutNotes("");
+    setCheckoutStep(2);
     setCheckoutExtraExpenses([]);
     setCheckoutExpenseForm({ description: "", price: "" });
 
@@ -1175,6 +1212,48 @@ export default function RoomBookingPage() {
       gstPercentage,
     );
     toast.success("Bill sent to printer!");
+  };
+
+  const handleProceedToPayment = async () => {
+    if (!checkoutBooking) return;
+    commitPendingExpense();
+
+    const invoice = calculateInvoiceBill(checkoutBooking);
+    let fullNotes = checkoutNotes || "";
+
+    if (checkoutExtraExpenses.length > 0) {
+      const extraDesc = checkoutExtraExpenses
+        .map((e) => `${e.description} (₹${e.price})`)
+        .join(", ");
+      fullNotes = fullNotes
+        ? `${fullNotes} | Extras: ${extraDesc}`
+        : `Extras: ${extraDesc}`;
+    }
+
+    try {
+      const updatedBooking = await roomsApi.checkoutRoomBooking(
+        checkoutBooking.id,
+        {
+          checkOutTime: new Date().toISOString(),
+          finalAmount: invoice.totalInvoice,
+          notes: fullNotes || undefined,
+          status: "PAYMENT_PENDING",
+        },
+      );
+
+      setCheckoutBooking((prev: any) => ({
+        ...prev,
+        ...updatedBooking,
+        foodOrders: prev?.foodOrders || [],
+      }));
+
+      fetchData();
+    } catch (err) {
+      console.error("Error setting checkout status to PAYMENT_PENDING", err);
+    }
+
+    handlePrintBillInCheckout();
+    setCheckoutStep(2);
   };
 
   const handleConfirmCheckout = async () => {
@@ -1859,6 +1938,11 @@ export default function RoomBookingPage() {
                         (b.room?.id === room.id || b.roomId === room.id) &&
                         isUpcoming(b),
                     );
+                    const pendingPaymentBooking = bookings.find(
+                      (b) =>
+                        (b.room?.id === room.id || b.roomId === room.id) &&
+                        b.status === "PAYMENT_PENDING",
+                    );
                     const roomPrice = room.type?.id
                       ? getSelectedRoomPricing(room.type.id.toString())
                       : room.type?.basePrice;
@@ -1903,6 +1987,11 @@ export default function RoomBookingPage() {
                                   OCCUPIED
                                 </Badge>
                               )
+                            ) : pendingPaymentBooking ? (
+                              <Badge className="bg-amber-100 text-amber-900 border border-amber-300 font-bold flex items-center gap-1">
+                                <AlertCircle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                                PAYMENT PENDING
+                              </Badge>
                             ) : reservedTodayBooking ? (
                               <Badge className="bg-purple-100 text-purple-800 border border-purple-300 font-semibold flex items-center gap-1">
                                 <Calendar className="h-3 w-3 text-purple-600" />
@@ -2181,18 +2270,41 @@ export default function RoomBookingPage() {
                                 View Reservation Details
                               </Button>
                             ) : (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleRoomCardClick(room);
-                                }}
-                                className="w-full border-indigo-200 text-indigo-700 hover:bg-indigo-50"
-                              >
-                                <Plus className="h-3.5 w-3.5 mr-1" />
-                                Book / Check-in Room
-                              </Button>
+                              <div className="flex flex-col gap-2 w-full">
+                                {pendingPaymentBooking && (
+                                  <Button
+                                    size="sm"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openCompletePayment(
+                                        pendingPaymentBooking,
+                                      );
+                                    }}
+                                    className="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold flex items-center justify-center gap-1.5 shadow-sm"
+                                  >
+                                    <CreditCard className="h-4 w-4" />
+                                    Complete Payment (
+                                    {formatPrice(
+                                      calculateInvoiceBill(
+                                        pendingPaymentBooking,
+                                      ).netOutstanding,
+                                    )}
+                                    )
+                                  </Button>
+                                )}
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleRoomCardClick(room);
+                                  }}
+                                  className="w-full border-indigo-200 text-indigo-700 hover:bg-indigo-50 font-semibold"
+                                >
+                                  <Plus className="h-3.5 w-3.5 mr-1" />
+                                  Book / Check-in Room
+                                </Button>
+                              </div>
                             )}
                           </div>
                         </CardContent>
@@ -2549,16 +2661,20 @@ export default function RoomBookingPage() {
                                 className={`px-2.5 py-0.5 font-semibold text-[10px] rounded-full ${
                                   booking.status === "COMPLETED"
                                     ? "bg-emerald-100 text-emerald-800 border-emerald-200"
-                                    : booking.status === "ACTIVE"
-                                      ? "bg-blue-100 text-blue-800 border-blue-200"
-                                      : booking.status === "CANCELLED"
-                                        ? "bg-red-100 text-red-800 border-red-200"
-                                        : "bg-purple-100 text-purple-800 border-purple-200"
+                                    : booking.status === "PAYMENT_PENDING"
+                                      ? "bg-amber-100 text-amber-900 border-amber-300 font-bold"
+                                      : booking.status === "ACTIVE"
+                                        ? "bg-blue-100 text-blue-800 border-blue-200"
+                                        : booking.status === "CANCELLED"
+                                          ? "bg-red-100 text-red-800 border-red-200"
+                                          : "bg-purple-100 text-purple-800 border-purple-200"
                                 }`}
                               >
                                 {booking.status === "COMPLETED"
                                   ? "PAID / CHECKED OUT"
-                                  : booking.status}
+                                  : booking.status === "PAYMENT_PENDING"
+                                    ? "PAYMENT PENDING"
+                                    : booking.status}
                               </Badge>
                             </div>
                           </CardHeader>
@@ -2645,7 +2761,17 @@ export default function RoomBookingPage() {
                             </div>
                           </CardContent>
                           <CardContent className="pt-0">
-                            <div className="flex gap-2">
+                            <div className="flex gap-2 flex-wrap">
+                              {booking.status === "PAYMENT_PENDING" && (
+                                <Button
+                                  size="sm"
+                                  className="h-8 text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white"
+                                  onClick={() => openCompletePayment(booking)}
+                                >
+                                  <CreditCard className="h-3.5 w-3.5 mr-1" />
+                                  Complete Payment
+                                </Button>
+                              )}
                               <PrintBillDropdownButton booking={booking} />
                               <Button
                                 size="sm"
@@ -5823,6 +5949,14 @@ export default function RoomBookingPage() {
                           {checkoutBooking.room?.roomNumber}
                         </span>
                       </div>
+                      <div className="flex justify-between items-center border-t border-indigo-100 pt-2 text-sm">
+                        <span className="text-gray-600 font-medium">
+                          Bill Status:
+                        </span>
+                        <Badge className="bg-amber-100 text-amber-900 border border-amber-300 font-bold uppercase text-[11px]">
+                          PAYMENT PENDING
+                        </Badge>
+                      </div>
                       <div className="flex justify-between items-center border-t border-indigo-100 pt-2 text-base">
                         <span className="font-semibold text-gray-700">
                           Net Outstanding to Pay:
@@ -6129,11 +6263,7 @@ export default function RoomBookingPage() {
                   </Button>
                   <div className="flex items-center gap-2 w-full sm:w-auto">
                     <Button
-                      onClick={() => {
-                        commitPendingExpense();
-                        handlePrintBillInCheckout();
-                        setCheckoutStep(2);
-                      }}
+                      onClick={handleProceedToPayment}
                       className="bg-indigo-600 hover:bg-indigo-700 text-white flex items-center gap-1.5 flex-1 sm:flex-none font-medium"
                     >
                       Confirm & Proceed to Payment
@@ -6142,23 +6272,13 @@ export default function RoomBookingPage() {
                   </div>
                 </>
               ) : (
-                <>
-                  <Button
-                    variant="outline"
-                    onClick={() => setCheckoutStep(1)}
-                    className="flex items-center gap-1.5"
-                  >
-                    <ArrowLeft className="h-4 w-4" />
-                    Back to Bill & Expenses
-                  </Button>
-                  <Button
-                    onClick={handleConfirmCheckout}
-                    className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center gap-1.5 shadow-lg"
-                  >
-                    <Printer className="h-4.5 w-4.5" /> Confirm Payment &
-                    Checkout & Print Bill
-                  </Button>
-                </>
+                <Button
+                  onClick={handleConfirmCheckout}
+                  className="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center gap-1.5 shadow-lg w-full sm:w-auto"
+                >
+                  <Printer className="h-4.5 w-4.5" /> Confirm Payment & Checkout
+                  & Print Bill
+                </Button>
               )}
             </DialogFooter>
           </DialogContent>

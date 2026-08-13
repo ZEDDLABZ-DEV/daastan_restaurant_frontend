@@ -82,6 +82,7 @@ export const roomsApi = {
     finalAmount?: number;
     notes?: string;
     paymentMethod?: string;
+    status?: string;
   }) => (await apiClient.post(`/rooms/bookings/${id}/checkout`, data)).data,
   cancelRoomBooking: async (id: number, data: { notes?: string }) => (await apiClient.post(`/rooms/bookings/${id}/cancel`, data)).data,
   getRoomDayClosingSummary: async (date: string) => (await apiClient.get(`/rooms/day-closing?date=${date}`)).data,
