@@ -60,6 +60,7 @@ import {
 } from "../../components/ui/dropdown-menu";
 import { Input } from "../../components/ui/input";
 import { DatePickerDDMMYYYY, DateTimePickerDDMMYYYY } from "../../components/ui/date-picker-ddmmyyyy";
+import { PhoneInputWithCountry } from "../../components/ui/phone-input-with-country";
 import { Label } from "../../components/ui/label";
 import {
   Select,
@@ -2957,17 +2958,15 @@ export default function RoomBookingPage() {
                                       <Label className="text-xs font-semibold text-gray-700">
                                         Companion {gIdx + 1} Phone Number
                                       </Label>
-                                      <Input
-                                        type="tel"
-                                        inputMode="numeric"
+                                      <PhoneInputWithCountry
                                         placeholder={`Guest ${gIdx + 2} Phone Number`}
                                         value={guest.phone || ""}
-                                        onChange={(e) =>
+                                        onChange={(val) =>
                                           updateCompanionGuestDetail(
                                             selection.id,
                                             gIdx,
                                             "phone",
-                                            e.target.value,
+                                            val,
                                           )
                                         }
                                         className="h-9 text-xs"
@@ -4178,14 +4177,12 @@ export default function RoomBookingPage() {
                   </div>
                   <div className="space-y-2">
                     <Label>Phone Number</Label>
-                    <Input
-                      type="tel"
-                      inputMode="numeric"
+                    <PhoneInputWithCountry
                       value={selectedBooking.customerPhone}
-                      onChange={(e) =>
+                      onChange={(val) =>
                         setSelectedBooking({
                           ...selectedBooking,
-                          customerPhone: e.target.value.replace(/\D/g, ""),
+                          customerPhone: val,
                         })
                       }
                     />
