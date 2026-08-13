@@ -384,25 +384,33 @@ export default function RoomBookingPage() {
     return checkInDate <= todayDate;
   };
 
+  const isReservedToday = (booking: RoomBooking) => {
+    if (booking.status !== "CONFIRMED" && booking.status !== "RESERVED") return false;
+    const checkIn = new Date(booking.checkInTime);
+    const now = new Date();
+    return (
+      checkIn.getFullYear() === now.getFullYear() &&
+      checkIn.getMonth() === now.getMonth() &&
+      checkIn.getDate() === now.getDate()
+    );
+  };
+
   const isUpcoming = (booking: RoomBooking) => {
-    if (booking.status === "CONFIRMED" || booking.status === "RESERVED")
-      return true;
-    if (booking.status === "ACTIVE") {
-      const checkIn = new Date(booking.checkInTime);
-      const now = new Date();
-      const checkInDate = new Date(
-        checkIn.getFullYear(),
-        checkIn.getMonth(),
-        checkIn.getDate(),
-      );
-      const todayDate = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate(),
-      );
-      return checkInDate > todayDate;
-    }
-    return false;
+    if (booking.status !== "CONFIRMED" && booking.status !== "RESERVED" && booking.status !== "ACTIVE")
+      return false;
+    const checkIn = new Date(booking.checkInTime);
+    const now = new Date();
+    const checkInDate = new Date(
+      checkIn.getFullYear(),
+      checkIn.getMonth(),
+      checkIn.getDate(),
+    );
+    const todayDate = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate(),
+    );
+    return checkInDate > todayDate;
   };
 
   const isWithinLastThreeDays = (booking: any) => {
@@ -1294,44 +1302,49 @@ export default function RoomBookingPage() {
   };
 
   const handleRoomCardClick = (room: Room) => {
-    if (room.status === "AVAILABLE") {
-      if (!isAuthenticated) {
-        toast.error("Please sign in to book rooms");
-        return;
-      }
-      if (!isRoomChecklistCompleted(room)) {
-        toast.warning(
-          `Room ${room.roomNumber} has a pending checklist and cannot be booked yet.`,
-        );
-        return;
-      }
-      resetBookingForm();
-      setRoomSelections([
-        {
-          id: Date.now().toString(),
-          roomTypeId: room.type?.id?.toString() || "",
-          roomId: room.id.toString(),
-          occupancy: 1,
-          guestDetails: [],
-          hasExtraBedding: false,
-          extraBeddingCount: 0,
-          mealsIncluded: false,
-          includedMeals: [],
-        },
-      ]);
-      setBookingDialogOpen(true);
-    } else {
-      const activeBooking = bookings.find(
-        (b) => b.room?.id === room.id && b.status === "ACTIVE",
-      );
-      if (activeBooking) {
-        openViewBooking(activeBooking);
-      } else {
-        toast.info(
-          `Room is ${room.status.toLowerCase()}, but no active booking details found.`,
-        );
-      }
+    const activeBooking = bookings.find(
+      (b) => (b.room?.id === room.id || b.roomId === room.id) && isActiveToday(b),
+    );
+    const reservedToday = bookings.find(
+      (b) => (b.room?.id === room.id || b.roomId === room.id) && isReservedToday(b),
+    );
+
+    if (activeBooking) {
+      openViewBooking(activeBooking);
+      return;
     }
+
+    if (reservedToday) {
+      openViewBooking(reservedToday);
+      return;
+    }
+
+    // Otherwise, room is available for booking today!
+    if (!isAuthenticated) {
+      toast.error("Please sign in to book rooms");
+      return;
+    }
+    if (!isRoomChecklistCompleted(room)) {
+      toast.warning(
+        `Room ${room.roomNumber} has a pending checklist and cannot be booked yet.`,
+      );
+      return;
+    }
+    resetBookingForm();
+    setRoomSelections([
+      {
+        id: Date.now().toString(),
+        roomTypeId: room.type?.id?.toString() || "",
+        roomId: room.id.toString(),
+        occupancy: 1,
+        guestDetails: [],
+        hasExtraBedding: false,
+        extraBeddingCount: 0,
+        mealsIncluded: false,
+        includedMeals: [],
+      },
+    ]);
+    setBookingDialogOpen(true);
   };
 
   const getFilteredRooms = (roomTypeId: string, currentSelectionId: string) =>
@@ -1346,7 +1359,15 @@ export default function RoomBookingPage() {
         )
       )
         return false;
-      return room.status === "AVAILABLE" && isRoomChecklistCompleted(room);
+
+      const activeBooking = bookings.find(
+        (b) => (b.room?.id === room.id || b.roomId === room.id) && isActiveToday(b),
+      );
+      const reservedToday = bookings.find(
+        (b) => (b.room?.id === room.id || b.roomId === room.id) && isReservedToday(b),
+      );
+
+      return !activeBooking && !reservedToday && isRoomChecklistCompleted(room);
     });
 
   const addRoomSelection = () => {
@@ -1642,12 +1663,15 @@ export default function RoomBookingPage() {
                     activeBooking &&
                     activeBooking.checkOutTime &&
                     new Date(activeBooking.checkOutTime) < new Date();
-                  const reservedBooking = bookings.find(
+                  const reservedTodayBooking = bookings.find(
                     (b) =>
                       (b.room?.id === room.id || b.roomId === room.id) &&
-                      (b.status === "CONFIRMED" ||
-                        b.status === "RESERVED" ||
-                        isUpcoming(b)),
+                      isReservedToday(b),
+                  );
+                  const futureBooking = bookings.find(
+                    (b) =>
+                      (b.room?.id === room.id || b.roomId === room.id) &&
+                      isUpcoming(b),
                   );
                   const roomPrice = room.type?.id
                     ? getSelectedRoomPricing(room.type.id.toString())
@@ -1682,25 +1706,7 @@ export default function RoomBookingPage() {
                               </CardDescription>
                             )}
                           </div>
-                          {room.status === "AVAILABLE" ? (
-                            isRoomChecklistCompleted(room) ? (
-                              <Badge
-                                variant="default"
-                                className="bg-emerald-600 hover:bg-emerald-700"
-                              >
-                                AVAILABLE
-                              </Badge>
-                            ) : (
-                              <Badge className="bg-amber-100 text-amber-800 border border-amber-200 hover:bg-amber-100 font-semibold">
-                                DIRTY
-                              </Badge>
-                            )
-                          ) : room.status === "RESERVED" || reservedBooking ? (
-                            <Badge className="bg-purple-100 text-purple-800 border border-purple-300 font-semibold flex items-center gap-1">
-                              <Calendar className="h-3 w-3 text-purple-600" />
-                              RESERVED
-                            </Badge>
-                          ) : room.status === "OCCUPIED" || activeBooking ? (
+                          {activeBooking ? (
                             isCheckoutPending ? (
                               <Badge className="bg-amber-100 text-amber-900 border border-amber-300 font-bold flex items-center gap-1">
                                 <AlertCircle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
@@ -1711,8 +1717,22 @@ export default function RoomBookingPage() {
                                 OCCUPIED
                               </Badge>
                             )
+                          ) : reservedTodayBooking ? (
+                            <Badge className="bg-purple-100 text-purple-800 border border-purple-300 font-semibold flex items-center gap-1">
+                              <Calendar className="h-3 w-3 text-purple-600" />
+                              RESERVED
+                            </Badge>
+                          ) : isRoomChecklistCompleted(room) ? (
+                            <Badge
+                              variant="default"
+                              className="bg-emerald-600 hover:bg-emerald-700"
+                            >
+                              AVAILABLE
+                            </Badge>
                           ) : (
-                            <Badge variant="secondary">{room.status}</Badge>
+                            <Badge className="bg-amber-100 text-amber-800 border border-amber-200 hover:bg-amber-100 font-semibold">
+                              DIRTY
+                            </Badge>
                           )}
                         </div>
                       </CardHeader>
@@ -1773,58 +1793,84 @@ export default function RoomBookingPage() {
                                 </div>
                               )}
                           </div>
-                        ) : reservedBooking ? (
+                        ) : reservedTodayBooking ? (
                           <div className="p-3 bg-purple-50 rounded-lg border border-purple-100 text-xs text-purple-900 space-y-1">
                             <div className="font-semibold flex items-center gap-1.5 text-purple-900">
                               <Calendar className="h-4 w-4 text-purple-600" />
-                              Reserved for: {reservedBooking.customerName}
+                              Reserved for: {reservedTodayBooking.customerName}
                             </div>
                             <div className="text-[11px] text-purple-750">
-                              Phone: {reservedBooking.customerPhone} •{" "}
-                              {reservedBooking.occupancy} guests
+                              Phone: {reservedTodayBooking.customerPhone} •{" "}
+                              {reservedTodayBooking.occupancy} guests
                             </div>
                             <div className="text-[11px] text-purple-750 font-medium">
                               Expected Check-in:{" "}
-                              {formatDateTime(reservedBooking.checkInTime)}
-                            </div>
-                          </div>
-                        ) : isRoomChecklistCompleted(room) ? (
-                          <div className="space-y-2.5 bg-emerald-50/50 p-3.5 rounded-lg border border-emerald-100 text-xs">
-                            <div className="flex justify-between items-center">
-                              <span className="font-semibold text-emerald-950 flex items-center gap-1.5">
-                                <BedDouble className="h-4 w-4 text-emerald-700 shrink-0" />
-                                {room.type?.name || "Standard Room"}
-                              </span>
-                              {!!roomPrice && roomPrice > 0 && (
-                                <span className="font-bold text-emerald-900 bg-white px-2 py-0.5 rounded border border-emerald-200 text-xs">
-                                  {formatPrice(roomPrice)}/night
-                                </span>
-                              )}
-                            </div>
-                            <div className="flex items-center justify-end text-gray-600 text-[11px] pt-1 border-t border-emerald-100">
-                              <span className="text-emerald-700 font-medium bg-emerald-100/70 px-1.5 py-0.5 rounded text-[10px]">
-                                Ready for Guest
-                              </span>
+                              {formatDateTime(reservedTodayBooking.checkInTime)}
                             </div>
                           </div>
                         ) : (
-                          <div className="space-y-2.5 bg-amber-50/50 p-3.5 rounded-lg border border-amber-200/80 text-xs">
-                            <div className="flex justify-between items-center">
-                              <span className="font-semibold text-amber-950 flex items-center gap-1.5">
-                                <BedDouble className="h-4 w-4 text-amber-700 shrink-0" />
-                                {room.type?.name || "Standard Room"}
-                              </span>
-                              {!!roomPrice && roomPrice > 0 && (
-                                <span className="font-bold text-amber-900 bg-white px-2 py-0.5 rounded border border-amber-200 text-xs">
-                                  {formatPrice(roomPrice)}/night
+                          <div className="space-y-2">
+                            <div
+                              className={`space-y-2.5 ${
+                                isRoomChecklistCompleted(room)
+                                  ? "bg-emerald-50/50 border-emerald-100"
+                                  : "bg-amber-50/50 border-amber-200/80"
+                              } p-3.5 rounded-lg border text-xs`}
+                            >
+                              <div className="flex justify-between items-center">
+                                <span
+                                  className={`font-semibold ${
+                                    isRoomChecklistCompleted(room)
+                                      ? "text-emerald-950"
+                                      : "text-amber-950"
+                                  } flex items-center gap-1.5`}
+                                >
+                                  <BedDouble
+                                    className={`h-4 w-4 ${
+                                      isRoomChecklistCompleted(room)
+                                        ? "text-emerald-700"
+                                        : "text-amber-700"
+                                    } shrink-0`}
+                                  />
+                                  {room.type?.name || "Standard Room"}
                                 </span>
-                              )}
+                                {!!roomPrice && roomPrice > 0 && (
+                                  <span
+                                    className={`font-bold ${
+                                      isRoomChecklistCompleted(room)
+                                        ? "text-emerald-900 border-emerald-200"
+                                        : "text-amber-900 border-amber-200"
+                                    } bg-white px-2 py-0.5 rounded border text-xs`}
+                                  >
+                                    {formatPrice(roomPrice)}/night
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-center justify-end text-gray-600 text-[11px] pt-1 border-t border-emerald-100">
+                                <span
+                                  className={`font-medium px-1.5 py-0.5 rounded text-[10px] ${
+                                    isRoomChecklistCompleted(room)
+                                      ? "text-emerald-700 bg-emerald-100/70"
+                                      : "text-amber-800 bg-amber-100"
+                                  }`}
+                                >
+                                  {isRoomChecklistCompleted(room)
+                                    ? "Ready for Guest"
+                                    : "Housekeeping Pending"}
+                                </span>
+                              </div>
                             </div>
-                            <div className="flex items-center justify-end text-amber-900 text-[11px] pt-1 border-t border-amber-200/60">
-                              <span className="text-amber-800 font-semibold bg-amber-100 px-1.5 py-0.5 rounded text-[10px]">
-                                Housekeeping Pending
-                              </span>
-                            </div>
+                            {futureBooking && (
+                              <div className="p-2 bg-indigo-50/70 border border-indigo-100 rounded-lg text-xs flex justify-between items-center text-indigo-950">
+                                <span className="flex items-center gap-1.5 font-medium text-[11px]">
+                                  <Calendar className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
+                                  Upcoming: {formatDateTime(futureBooking.checkInTime)}
+                                </span>
+                                <span className="font-bold text-[11px] truncate max-w-[120px]">
+                                  {futureBooking.customerName}
+                                </span>
+                              </div>
+                            )}
                           </div>
                         )}
 
@@ -1929,13 +1975,13 @@ export default function RoomBookingPage() {
                                 </Button>
                               )}
                             </>
-                          ) : reservedBooking ? (
+                          ) : reservedTodayBooking ? (
                             <Button
                               size="sm"
                               variant="outline"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                openViewBooking(reservedBooking);
+                                openViewBooking(reservedTodayBooking);
                               }}
                               className="w-full"
                             >
