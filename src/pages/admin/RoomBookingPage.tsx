@@ -1564,13 +1564,24 @@ export default function RoomBookingPage() {
 
   const getSelectedRoomPricing = (
     roomTypeId: string | number | undefined | null,
+    category?: string,
   ) => {
     if (!roomTypeId) return 0;
     const targetIdStr = roomTypeId.toString();
-    const pricing = roomPricing.find(
+    const targetCat = (category || bookingForm?.bookingType || "INDIVIDUAL").toUpperCase();
+
+    const categoryPricing = roomPricing.find(
+      (p) =>
+        p.roomType?.id?.toString() === targetIdStr &&
+        p.category?.toUpperCase() === targetCat &&
+        p.isActive,
+    );
+    if (categoryPricing) return Number(categoryPricing.basePrice);
+
+    const fallbackPricing = roomPricing.find(
       (p) => p.roomType?.id?.toString() === targetIdStr && p.isActive,
     );
-    return pricing ? Number(pricing.basePrice) : 0;
+    return fallbackPricing ? Number(fallbackPricing.basePrice) : 0;
   };
 
   const handleScanFingerprint = () => {
@@ -2956,7 +2967,7 @@ export default function RoomBookingPage() {
                               </SelectTrigger>
                               <SelectContent>
                                 {roomTypes.map((type) => {
-                                  const basePrice = getSelectedRoomPricing(type.id);
+                                  const basePrice = getSelectedRoomPricing(type.id, bookingForm.bookingType);
                                   return (
                                     <SelectItem
                                       key={type.id}
@@ -2966,7 +2977,7 @@ export default function RoomBookingPage() {
                                         <span>{type.name}</span>
                                         {basePrice > 0 && (
                                           <span className="text-xs font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100 ml-2">
-                                            ₹{basePrice.toLocaleString('en-IN')}/night
+                                            ₹{basePrice.toLocaleString('en-IN')}/night ({bookingForm.bookingType === 'CORPORATE' ? 'Corporate' : 'Individual'})
                                           </span>
                                         )}
                                       </div>
@@ -2994,7 +3005,7 @@ export default function RoomBookingPage() {
                                   </SelectItem>
                                 ) : (
                                   filteredRoomsForType.map((room) => {
-                                    const roomPrice = getSelectedRoomPricing(room.typeId || room.type?.id);
+                                    const roomPrice = getSelectedRoomPricing(room.typeId || room.type?.id, bookingForm.bookingType);
                                     return (
                                       <SelectItem
                                         key={room.id}

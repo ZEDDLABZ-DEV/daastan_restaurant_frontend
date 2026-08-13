@@ -1,5 +1,46 @@
-import { useState, useEffect, useMemo } from "react";
 import { motion } from "framer-motion";
+import {
+  Activity,
+  BadgeIndianRupee,
+  BarChart3,
+  BedDouble,
+  Building,
+  CheckCircle,
+  ChefHat,
+  Clock,
+  CreditCard,
+  DollarSign,
+  Layers,
+  Loader2,
+  PieChart as PieChartIcon,
+  Printer,
+  Receipt,
+  Search,
+  ShoppingBag,
+  Table as TableIcon,
+  TrendingUp,
+  Users,
+  Utensils,
+} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Legend,
+  Line,
+  LineChart,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { DashboardLayout } from "../../components/layout/DashboardLayout";
+import { Badge } from "../../components/ui/badge";
+import { Button } from "../../components/ui/button";
 import {
   Card,
   CardContent,
@@ -7,16 +48,7 @@ import {
   CardHeader,
   CardTitle,
 } from "../../components/ui/card";
-import { DashboardLayout } from "../../components/layout/DashboardLayout";
-import { authApi } from "../../lib/api/user";
-import { menuItemsApi } from "../../lib/api/menuItems";
-import { tablesApi } from "../../lib/api/tables";
-import { categoriesApi } from "../../lib/api/categories";
-import { pulseApi } from "../../lib/api/pulse";
-import { ordersApi, WaiterOrder } from "../../lib/api/orders";
-import { roomsApi } from "../../lib/api/rooms";
 import { Input } from "../../components/ui/input";
-import { Badge } from "../../components/ui/badge";
 import {
   Table,
   TableBody,
@@ -26,56 +58,18 @@ import {
   TableRow,
 } from "../../components/ui/table";
 import {
-  ChefHat,
-  Users,
-  Receipt,
-  Utensils,
-  Loader2,
-  TrendingUp,
-  Wallet,
-  DollarSign,
-  Printer,
-  Activity,
-  CheckCircle,
-  BedDouble,
-  Table as TableIcon,
-  BadgeIndianRupee,
-  BarChart3,
-  PieChart as PieChartIcon,
-  Calendar,
-  Clock,
-  Search,
-  XCircle,
-  CreditCard,
-  ShoppingBag,
-  Layers,
-  Building,
-  Filter,
-  ArrowUpRight,
-} from "lucide-react";
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-  Legend,
-  LineChart,
-  Line,
-} from "recharts";
-import { Button } from "../../components/ui/button";
-import { Skeleton } from "../../components/ui/skeleton";
-import {
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
 } from "../../components/ui/tabs";
+import { categoriesApi } from "../../lib/api/categories";
+import { menuItemsApi } from "../../lib/api/menuItems";
+import { ordersApi, WaiterOrder } from "../../lib/api/orders";
+import { pulseApi } from "../../lib/api/pulse";
+import { roomsApi } from "../../lib/api/rooms";
+import { tablesApi } from "../../lib/api/tables";
+import { authApi } from "../../lib/api/user";
 
 interface User {
   id: number;
@@ -574,7 +568,8 @@ export default function ReportsPage() {
               <Card className="bg-gradient-to-br from-purple-50 to-purple-100/60 dark:from-purple-950/20 dark:to-purple-900/10 border-purple-200 overflow-hidden">
                 <CardContent className="p-4 flex flex-col items-start min-w-0">
                   <div className="flex items-center gap-2 mb-1 text-purple-600 font-medium text-xs">
-                    <BadgeIndianRupee className="h-4 w-4 shrink-0" /> Total Revenue
+                    <BadgeIndianRupee className="h-4 w-4 shrink-0" /> Total
+                    Revenue
                   </div>
                   <div className="text-xl md:text-2xl font-bold text-purple-900 dark:text-purple-200 truncate w-full">
                     ₹
@@ -786,7 +781,10 @@ export default function ReportsPage() {
                         Cash Payments
                       </p>
                       <p className="text-lg font-bold text-blue-900">
-                        ₹{Number(paymentBreakdown.amounts.cashAmount || 0).toLocaleString("en-IN")}
+                        ₹
+                        {Number(
+                          paymentBreakdown.amounts.cashAmount || 0,
+                        ).toLocaleString("en-IN")}
                       </p>
                     </div>
                     <Badge
@@ -802,7 +800,10 @@ export default function ReportsPage() {
                         Card / Digital Payments
                       </p>
                       <p className="text-lg font-bold text-green-900">
-                        ₹{Number(paymentBreakdown.amounts.cardAmount || 0).toLocaleString("en-IN")}
+                        ₹
+                        {Number(
+                          paymentBreakdown.amounts.cardAmount || 0,
+                        ).toLocaleString("en-IN")}
                       </p>
                     </div>
                     <Badge
@@ -818,7 +819,10 @@ export default function ReportsPage() {
                         Complimentary Orders
                       </p>
                       <p className="text-lg font-bold text-purple-900">
-                        ₹{Number(paymentBreakdown.amounts.complimentaryAmount || 0).toLocaleString("en-IN")}
+                        ₹
+                        {Number(
+                          paymentBreakdown.amounts.complimentaryAmount || 0,
+                        ).toLocaleString("en-IN")}
                       </p>
                     </div>
                     <Badge

@@ -3,7 +3,7 @@ import { apiClient } from './client';
 export const roomsApi = {
   // Room Types
   getRoomTypes: async () => (await apiClient.get('/rooms/types')).data,
-  createRoomType: async (data: { name: string; description?: string; basePrice?: string | number }) => (await apiClient.post('/rooms/types', data)).data,
+  createRoomType: async (data: { name: string; description?: string; basePrice?: string | number; corporatePrice?: string | number }) => (await apiClient.post('/rooms/types', data)).data,
   deleteRoomType: async (id: number) => (await apiClient.delete(`/rooms/types/${id}`)).data,
 
   // Rooms
