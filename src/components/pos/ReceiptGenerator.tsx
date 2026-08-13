@@ -33,6 +33,29 @@ export function ReceiptGenerator({
   const [duplicateReason, setDuplicateReason] = useState("");
   const [generatingDuplicate, setGeneratingDuplicate] = useState(false);
 
+  const [gstInfo, setGstInfo] = useState<{ gstNumber: string; foodLicenseNumber: string }>({
+    gstNumber: "03ANPPC7864G1ZV",
+    foodLicenseNumber: "",
+  });
+
+  useEffect(() => {
+    const fetchGstInfo = async () => {
+      try {
+        const { settingsApi } = await import("../../lib/api/settings");
+        const settings = await settingsApi.getGstSettings();
+        if (settings) {
+          setGstInfo({
+            gstNumber: settings.gstNumber || "03ANPPC7864G1ZV",
+            foodLicenseNumber: settings.foodLicenseNumber || "",
+          });
+        }
+      } catch (err) {
+        console.log("Using default GST info for receipts");
+      }
+    };
+    fetchGstInfo();
+  }, []);
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Print with Alt+P
@@ -259,7 +282,8 @@ export function ReceiptGenerator({
               <h1>Hotel Dastan</h1>
               <p>Faridkot-Kotkapura Road, NH-15, Highway, Faridkot, Punjab 151203</p>
               <p>Mobile- 9876543210</p>
-              <p>GSTIN- 03ANPPC7864G1ZV</p>
+              ${gstInfo.gstNumber ? `<p>GSTIN- ${gstInfo.gstNumber}</p>` : ''}
+              ${gstInfo.foodLicenseNumber ? `<p>FSSAI License- ${gstInfo.foodLicenseNumber}</p>` : ''}
               <p>Receipt</p>
               ${order.isDuplicate ? `<p style="color: #ea580c; font-weight: bold; margin: 4px 0;">DUPLICATE BILL</p>` : ''}
               ${order.billNumber ? `<p style="font-weight: bold; margin: 2px 0;">Bill #: ${order.billNumber}</p>` : ''}
@@ -386,7 +410,8 @@ export function ReceiptGenerator({
             <h2 className="text-xl font-bold">Hotel Dastan</h2>
             <p>DC Complex,4th Floor, Royal City, Chahal Road, Faridkot, Punjab</p>
             <p>Mobile- 9876543210</p>
-            <p>GSTIN- 03ANPPC7864G1ZV</p>
+            {gstInfo.gstNumber && <p>GSTIN- {gstInfo.gstNumber}</p>}
+            {gstInfo.foodLicenseNumber && <p>FSSAI License- {gstInfo.foodLicenseNumber}</p>}
             <p className="text-xs text-muted-foreground">Receipt</p>
             {order.isDuplicate && (
               <Badge variant="outline" className="mt-2 mb-2 border-orange-500 text-orange-600">
@@ -650,7 +675,9 @@ export const generateRoomBookingReceipt = (
   bookingPrefix = "DN-",
   corporateBookingPrefix = "CORP-",
   billType: 'COMBINED' | 'ROOM_ONLY' | 'FOOD_ONLY' = 'COMBINED',
-  gstRate: number = 18
+  gstRate: number = 18,
+  gstNumber: string = "03ANPPC7864G1ZV",
+  foodLicenseNumber: string = ""
 ) => {
   const printWindow = window.open("", "_blank", "width=800,height=900");
   if (!printWindow) return;
@@ -676,201 +703,27 @@ export const generateRoomBookingReceipt = (
     printWindow.document.write(`
       <html>
         <head>
-          <title>Check-in Registration Card - ${bookingNumber}</title>
+          <title>Check-in Card - ${bookingNumber}</title>
           <style>
-            @page {
-              size: A4;
-              margin: 1.2cm 1.5cm 1.2cm 1.5cm;
-            }
-            body {
-              font-family: Arial, sans-serif;
-              margin: 0;
-              padding: 0;
-              font-size: 13px;
-              line-height: 1.4;
-              color: #000;
-            }
-            .logo-container {
-              text-align: center;
-              margin-bottom: 5px;
-            }
-            .logo-container img {
-              max-height: 70px;
-            }
-            .datetime-container {
-              text-align: right;
-              font-weight: bold;
-              font-size: 13px;
-              margin-bottom: 15px;
-            }
-            .box {
-              border: 1.5px solid #000;
-              padding: 12px;
-              margin-bottom: 15px;
-              border-radius: 4px;
-            }
-            .box-title {
-              font-weight: bold;
-              font-size: 13px;
-              margin-bottom: 10px;
-              text-transform: uppercase;
-            }
-            .form-table {
-              width: 100%;
-              border-collapse: collapse;
-            }
-            .form-table td {
-              padding: 6px 0;
-              vertical-align: bottom;
-            }
-            .underline-field {
-              border-bottom: 1px solid #000;
-              display: inline-block;
-              font-weight: bold;
-              padding-left: 5px;
-            }
-            .policies-container {
-              margin-top: 15px;
-            }
-            .policies-title {
-              font-weight: bold;
-              font-size: 13px;
-              margin-bottom: 8px;
-            }
-            .policies-list {
-              margin: 0 0 15px 0;
-              padding-left: 20px;
-              font-size: 11.5px;
-              line-height: 1.5;
-            }
-            .policies-list li {
-              margin-bottom: 5px;
-              text-align: justify;
-            }
-            .signature-section {
-              margin-top: 25px;
-              font-size: 12px;
-            }
-            .signature-line {
-              margin-top: 15px;
-              font-weight: bold;
-            }
+            @page { size: A4; margin: 1.5cm; }
+            body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 20px; font-size: 13px; line-height: 1.5; color: #1e293b; }
+            .header { text-align: center; border-bottom: 2px solid #1e1b4b; padding-bottom: 15px; margin-bottom: 20px; }
+            .hotel-name { font-size: 22px; font-weight: 800; color: #1e1b4b; letter-spacing: 1px; }
+            .hotel-sub { font-size: 11px; color: #64748b; margin-top: 2px; }
+            .card-title { font-size: 16px; font-weight: 700; color: #4f46e5; text-transform: uppercase; margin-top: 10px; letter-spacing: 0.5px; }
+            .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px; }
+            .box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 12px; }
+            .box-title { font-weight: 700; font-size: 12px; color: #1e1b4b; text-transform: uppercase; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; margin-bottom: 8px; }
+            .row { display: flex; justify-content: space-between; margin-bottom: 6px; }
+            .row:last-child { margin-bottom: 0; }
+            .label { color: #64748b; font-weight: 500; }
+            .val { font-weight: 600; color: #0f172a; }
+            .terms { font-size: 10px; color: #64748b; border: 1px solid #e2e8f0; padding: 10px; border-radius: 6px; margin-top: 20px; background: #fff; }
+            .signatures { display: flex; justify-content: space-between; margin-top: 40px; padding-top: 10px; }
+            .sig-line { border-top: 1px dashed #64748b; width: 40%; text-align: center; font-size: 11px; font-weight: 600; color: #334155; padding-top: 5px; }
           </style>
         </head>
         <body>
-          <div class="logo-container">
-            <img src="${logoUrl}" alt="Dastan Hotel Logo" />
-          </div>
-          
-          <div class="datetime-container">
-            Date & Time: ${checkInDateStr}
-          </div>
-
-          <div class="box">
-            <div class="box-title">PRIMARY GUEST</div>
-            <table class="form-table">
-              <tr>
-                <td style="width: 55%;">
-                  PRIMARY GUEST: <span class="underline-field" style="width: calc(100% - 130px);">${booking.customerName}</span>
-                </td>
-                <td style="width: 45%;">
-                  SECOND GUEST: <span class="underline-field" style="width: calc(100% - 120px);">${secondGuest?.name || ''}</span>
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  CONTACT NO: <span class="underline-field" style="width: calc(100% - 110px);">${booking.customerPhone}</span>
-                </td>
-                <td>
-                  CONTACT NO: <span class="underline-field" style="width: calc(100% - 110px);">${secondGuest?.phone || ''}</span>
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  ADDRESS: <span class="underline-field" style="width: calc(100% - 90px);">&nbsp;</span>
-                </td>
-                <td>
-                  ADDRESS: <span class="underline-field" style="width: calc(100% - 90px);">&nbsp;</span>
-                </td>
-              </tr>
-            </table>
-          </div>
-
-          <div class="box">
-            <table class="form-table">
-              <tr>
-                <td style="width: 55%;">
-                  COMING FROM: <span class="underline-field" style="width: calc(100% - 120px);">&nbsp;</span>
-                </td>
-                <td style="width: 45%;">
-                  GOING TO: <span class="underline-field" style="width: calc(100% - 90px);">&nbsp;</span>
-                </td>
-              </tr>
-              <tr>
-                <td>
-                  NUMBER OF NIGHTS FOR STAY: <span class="underline-field" style="width: calc(100% - 220px);">${diffDays}</span>
-                </td>
-                <td>
-                  PURPOSE OF STAY: <span class="underline-field" style="width: calc(100% - 140px);">&nbsp;</span>
-                </td>
-              </tr>
-            </table>
-          </div>
-
-          <div class="box">
-            <div class="box-title">IN CASE FOR EXTRA BEDDING</div>
-            <table class="form-table">
-              <tr>
-                <td style="width: 55%;">
-                  GUEST NAME: <span class="underline-field" style="width: calc(100% - 110px);">${booking.hasExtraBedding && booking.extraBeddingCount ? 'Yes (' + booking.extraBeddingCount + ' bed(s))' : ''}</span>
-                </td>
-                <td style="width: 45%;">
-                  PHONE NUMBER: <span class="underline-field" style="width: calc(100% - 130px);">&nbsp;</span>
-                </td>
-              </tr>
-            </table>
-          </div>
-
-          <div class="policies-container">
-            <div class="policies-title">HOTEL POLICIES</div>
-            <ol class="policies-list">
-              <li>I am checking in to the hotel as a guest, and all the information provided above is true and correct to the best of my knowledge.</li>
-              <li>I agree to abide by the hotel's rules and policies during my stay.</li>
-              <li>I shall not engage in any illegal, disruptive, or unsafe activities on hotel premises.</li>
-              <li>I understand that smoking, use of narcotic substances in prohibited in hotel premises.</li>
-              <li>I will be responsible for any loss or damage to the hotel property caused by me or any of my accompanying guests.</li>
-              <li>I understand that the hotel management is not liable for the loss of any valuables left unattended in the room or premises.</li>
-              <li>I authorize the hotel to use my identification details for legal verification and record-keeping purposes.</li>
-            </ol>
-            
-            <div style="font-size: 11px; font-weight: bold; margin-top: 10px;">
-              The Information provided above is true and correct to the best of my personal knowledge.<br/>
-              If the information is found to be false, I shall be liable for prosecution.
-            </div>
-
-            <div class="signature-section">
-              <div class="signature-line">
-                Signature . <span style="display:inline-block; border-bottom:1px solid #000; width:250px;">&nbsp;</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="box" style="margin-top: 25px;">
-            <div class="box-title">FOR OFFICE USE</div>
-            <table class="form-table">
-              <tr>
-                <td style="width: 55%;">
-                  ROOM NUMBER: <span class="underline-field" style="width: calc(100% - 130px);">${booking.room?.roomNumber || ''}</span>
-                </td>
-                <td style="width: 45%;">
-                  NO. OF PERSONS: <span class="underline-field" style="width: calc(100% - 140px);">${booking.occupancy || ''}</span>
-                </td>
-              </tr>
-    <html>
-      <head>
-        <title>Check-in Card - ${bookingNumber}</title>
-        <style>
-          @page { size: A4; margin: 1.5cm; }
           body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 20px; font-size: 13px; line-height: 1.5; color: #1e293b; }
           .header { text-align: center; border-bottom: 2px solid #1e1b4b; padding-bottom: 15px; margin-bottom: 20px; }
           .hotel-name { font-size: 22px; font-weight: 800; color: #1e1b4b; letter-spacing: 1px; }
@@ -1046,8 +899,8 @@ export const generateRoomBookingReceipt = (
           <img src="${logoUrl}" alt="Dastan Hotel Logo" />
         </div>
         <div class="header">
-          <div class="hotel-details">NH-58, Delhi-Dehradun Highway, Meerut, Uttar Pradesh - 250001<br>
-            Phone: +91 9876543210 | Email: contact@dastan.com | GSTIN: 09AAACD1234F1Z0
+          <div class="hotel-details">Faridkot-Kotkapura Road, NH-15, Highway, Faridkot, Punjab 151203<br>
+            Phone: +91 9876543210 | Email: contact@dastan.com ${gstNumber ? `| GSTIN: ${gstNumber}` : ''} ${foodLicenseNumber ? `| FSSAI: ${foodLicenseNumber}` : ''}
           </div>
           <div class="receipt-title">${invoiceTitle}</div>
           <div class="booking-id">Booking ID: ${bookingNumber}</div>

@@ -441,6 +441,44 @@ export default function SettingsPage() {
                             </p>
                           </div>
 
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                              <Label htmlFor="gst-number">GST Number (GSTIN)</Label>
+                              <Input
+                                id="gst-number"
+                                value={gstSettings.gstNumber || ""}
+                                onChange={(e) =>
+                                  setGstSettings((prev) => ({
+                                    ...prev,
+                                    gstNumber: e.target.value,
+                                  }))
+                                }
+                                placeholder="e.g. 03ANPPC7864G1ZV"
+                              />
+                              <p className="text-xs text-muted-foreground">
+                                GSTIN printed on customer bills, receipts & invoices.
+                              </p>
+                            </div>
+
+                            <div className="space-y-2">
+                              <Label htmlFor="food-license">Food License Number (FSSAI)</Label>
+                              <Input
+                                id="food-license"
+                                value={gstSettings.foodLicenseNumber || ""}
+                                onChange={(e) =>
+                                  setGstSettings((prev) => ({
+                                    ...prev,
+                                    foodLicenseNumber: e.target.value,
+                                  }))
+                                }
+                                placeholder="e.g. 10020063001742"
+                              />
+                              <p className="text-xs text-muted-foreground">
+                                FSSAI License number printed on customer bills & receipts.
+                              </p>
+                            </div>
+                          </div>
+
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 bg-indigo-50 border border-indigo-100 rounded-xl">
                             <div>
                               <span className="text-xs text-indigo-750 uppercase tracking-wider block font-bold">
@@ -465,7 +503,7 @@ export default function SettingsPage() {
 
                     <div className="pt-4 border-t">
                       <Button onClick={handleGstUpdate} disabled={savingGst}>
-                        {savingGst ? "Saving..." : "Save GST Settings"}
+                        {savingGst ? "Saving..." : "Save GST & License Settings"}
                       </Button>
                     </div>
                   </>

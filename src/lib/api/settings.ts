@@ -3,6 +3,8 @@ import { apiClient } from './client';
 export interface GstSettings {
   isGstApplicable: boolean;
   gstPercentage: number;
+  gstNumber?: string;
+  foodLicenseNumber?: string;
 }
 
 export interface SettingsResponse<T = any> {
