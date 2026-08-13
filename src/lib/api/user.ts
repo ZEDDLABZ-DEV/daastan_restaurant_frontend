@@ -7,10 +7,13 @@ export type UserRole = 'admin' | 'chef' | 'waiter' | 'customer' | 'pos-admin' | 
 export const authApi = {
   login: async (identifier: string, password: string) => {
     try {
-      const isEmail = identifier.includes("@");
-      const payload = isEmail 
-        ? { email: identifier, password } 
-        : { phone: identifier, password };
+      const cleanIdentifier = identifier.trim();
+      const payload = {
+        userCode: cleanIdentifier,
+        email: cleanIdentifier,
+        phone: cleanIdentifier,
+        password
+      };
       const response = await apiClient.post("/users/login", payload);
       console.log("login response", response.data);
       return response.data;
@@ -24,8 +27,15 @@ export const authApi = {
     }
   },
   
-  signup: async (name: string, email: string, password: string) => {
-    const response = await apiClient.post("/users/signup", { name, email, password });
+  signup: async (data: {
+    name: string;
+    email?: string;
+    password: string;
+    userCode: string;
+    aadharCard: string;
+    termsAccepted: boolean;
+  }) => {
+    const response = await apiClient.post("/users/signup", data);
     return response.data;
   },
   
