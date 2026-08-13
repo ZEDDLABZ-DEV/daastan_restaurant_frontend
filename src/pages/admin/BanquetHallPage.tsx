@@ -4356,19 +4356,47 @@ export default function BanquetHallPage() {
                       booking.eventManagerId === currentUser?.id;
                     const canEdit = isAssignedManager || isAdmin;
 
+                    const endStr =
+                      booking.isDateRange && booking.rangeEndDate
+                        ? booking.rangeEndDate
+                        : booking.endDate;
+                    const isReadyForClosing =
+                      booking.status === "CONFIRMED" &&
+                      endStr &&
+                      new Date() >= new Date(endStr);
+
                     return (
                       <div
                         key={booking.id}
                         onClick={() => setSelectedBookingDetails(booking)}
-                        className="p-5 border border-accent/15 rounded-2xl bg-background/70 hover:bg-background transition-all shadow-sm hover:shadow-md relative overflow-hidden group cursor-pointer"
+                        className={cn(
+                          "p-5 rounded-2xl transition-all shadow-sm hover:shadow-md relative overflow-hidden group cursor-pointer border",
+                          isReadyForClosing
+                            ? "border-orange-500 bg-orange-500/[0.08] dark:bg-orange-500/[0.15] shadow-orange-500/10 ring-2 ring-orange-500/30"
+                            : "border-accent/15 bg-background/70 hover:bg-background",
+                        )}
                       >
-                        <div className="absolute top-0 left-0 w-1.5 h-full bg-emerald-500" />
+                        <div
+                          className={cn(
+                            "absolute top-0 left-0 w-1.5 h-full",
+                            isReadyForClosing
+                              ? "bg-orange-500"
+                              : "bg-emerald-500",
+                          )}
+                        />
                         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-center">
                           {/* Guest & Event Info */}
                           <div className="space-y-1">
-                            <h4 className="font-extrabold text-lg text-foreground group-hover:text-primary transition-colors">
-                              {booking.customerName}
-                            </h4>
+                            <div className="flex items-center gap-2">
+                              <h4 className="font-extrabold text-lg text-foreground group-hover:text-primary transition-colors">
+                                {booking.customerName}
+                              </h4>
+                              {isReadyForClosing && (
+                                <Badge className="bg-orange-500 text-white font-bold text-[10px] uppercase tracking-wider px-2 py-0.5">
+                                  End Time Reached
+                                </Badge>
+                              )}
+                            </div>
                             <p className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
                               <Phone className="h-3.5 w-3.5" />{" "}
                               {booking.customerPhone}
@@ -4405,8 +4433,14 @@ export default function BanquetHallPage() {
                               <p className="font-black text-2xl text-foreground">
                                 ₹{Number(booking.totalAmount || 0).toFixed(2)}
                               </p>
-                              <div className="mt-1 flex justify-end">
-                                {getStatusBadge(booking.status)}
+                              <div className="mt-1 flex flex-col items-end gap-1">
+                                {isReadyForClosing ? (
+                                  <Badge className="bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs flex items-center gap-1 shadow-sm animate-pulse">
+                                    <Clock className="h-3 w-3" /> Ready for Closing
+                                  </Badge>
+                                ) : (
+                                  getStatusBadge(booking.status)
+                                )}
                               </div>
                             </div>
                           </div>
