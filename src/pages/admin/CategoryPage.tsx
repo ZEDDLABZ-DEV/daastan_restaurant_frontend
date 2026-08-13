@@ -117,9 +117,10 @@ export default function CategoryPage() {
       );
       toast.success("Category deleted successfully");
       setDeleteDialogOpen(false);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error deleting category:", error);
-      toast.error("Failed to delete category");
+      const msg = error.response?.data?.message || error.response?.data?.error || "Failed to delete category";
+      toast.error(msg);
     }
   };
 

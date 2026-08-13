@@ -162,7 +162,7 @@ export default function ItemPage() {
   }, [menuId, navigate]);
 
   // Handle add/edit item
-  const handleAddEditItem = async (formData: any): Promise<MenuItem> => {
+  const handleAddEditItem = async (formData: any): Promise<MenuItem | undefined> => {
     try {
       // Show loading toast for image uploads
       if (formData.image) {
@@ -186,9 +186,11 @@ export default function ItemPage() {
         image: data.image ? "Image present" : "No image"
       });
 
+      let savedItem: MenuItem;
+
       if (currentItem) {
         // Update existing item
-        const updatedItem = await menuItemsApi.update(currentItem.id, data);
+        savedItem = await menuItemsApi.update(currentItem.id, data);
         
         // Dismiss loading toast
         if (formData.image) {
@@ -196,7 +198,7 @@ export default function ItemPage() {
         }
         
         // Check if the image URL was returned
-        if (formData.image && !updatedItem.imageUrl) {
+        if (formData.image && !savedItem.imageUrl) {
           console.warn("Image was uploaded but no imageUrl was returned from the server");
           toast.warning("Image may not have been uploaded correctly");
         }
@@ -204,14 +206,14 @@ export default function ItemPage() {
         setMenuItems((prev) =>
           prev.map((item) =>
             item.id === currentItem.id
-              ? updatedItem
+              ? savedItem
               : item
           )
         );
         toast.success("Menu item updated successfully");
       } else {
         // Create new item
-        const newItem = await menuItemsApi.create(data);
+        savedItem = await menuItemsApi.create(data);
         
         // Dismiss loading toast
         if (formData.image) {
@@ -219,17 +221,17 @@ export default function ItemPage() {
         }
         
         // Check if the image URL was returned
-        if (formData.image && !newItem.imageUrl) {
+        if (formData.image && !savedItem.imageUrl) {
           console.warn("Image was uploaded but no imageUrl was returned from the server");
           toast.warning("Image may not have been uploaded correctly");
         }
         
-        setMenuItems((prev) => [...prev, newItem]);
+        setMenuItems((prev) => [...prev, savedItem]);
         
         // If we're in a specific menu context, add the item to the menu
         if (menuId && currentMenu) {
           try {
-            await menusApi.addItem(menuId, newItem.id);
+            await menusApi.addItem(menuId, savedItem.id);
             toast.success("Item added to menu successfully");
           } catch (error) {
             console.error("Error adding item to menu:", error);
@@ -238,19 +240,17 @@ export default function ItemPage() {
         }
         
         toast.success("Menu item created successfully");
-        
-        // Return the created item so MenuItemDialog can save inventory links
-        return newItem;
       }
       
-      // Return updated item for consistency
-      return updatedItem;
-    } catch (error) {
+      return savedItem;
+    } catch (error: any) {
       console.error("Error saving menu item:", error);
       
       // Dismiss loading toast and show error
       toast.dismiss("image-upload");
-      toast.error(currentItem ? "Failed to update menu item" : "Failed to create menu item");
+      const msg = error.response?.data?.message || error.response?.data?.error || (currentItem ? "Failed to update menu item" : "Failed to create menu item");
+      toast.error(msg);
+      return undefined;
     }
   };
 
@@ -266,9 +266,10 @@ export default function ItemPage() {
           setMenuItems(prev => prev.filter(item => item.id !== currentItem.id));
           toast.success("Item removed from menu successfully");
           return;
-        } catch (removeError) {
+        } catch (removeError: any) {
           console.error("Error removing item from menu:", removeError);
-          toast.error("Failed to remove item from menu");
+          const msg = removeError.response?.data?.message || removeError.response?.data?.error || "Failed to remove item from menu";
+          toast.error(msg);
           return;
         }
       }
@@ -278,9 +279,10 @@ export default function ItemPage() {
       setMenuItems(prev => prev.filter(item => item.id !== currentItem.id));
       setAllMenuItems(prev => prev.filter(item => item.id !== currentItem.id));
       toast.success("Menu item deleted successfully");
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error deleting menu item:", error);
-      toast.error("Failed to delete menu item");
+      const msg = error.response?.data?.message || error.response?.data?.error || "Failed to delete menu item";
+      toast.error(msg);
       throw error;
     }
   };

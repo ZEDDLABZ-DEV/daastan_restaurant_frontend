@@ -364,9 +364,10 @@ export default function ManageMenusPage() {
         setMenus(prev => [...prev, newMenu]);
         toast.success("Menu created successfully");
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error saving menu:", error);
-      toast.error(currentMenu ? "Failed to update menu" : "Failed to create menu");
+      const msg = error.response?.data?.message || error.response?.data?.error || (currentMenu ? "Failed to update menu" : "Failed to create menu");
+      toast.error(msg);
       throw error;
     }
   };
@@ -378,9 +379,10 @@ export default function ManageMenusPage() {
       await menusApi.delete(currentMenu.id);
       setMenus(prev => prev.filter(menu => menu.id !== currentMenu.id));
       toast.success("Menu deleted successfully");
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error deleting menu:", error);
-      toast.error("Failed to delete menu");
+      const msg = error.response?.data?.message || error.response?.data?.error || "Failed to delete menu";
+      toast.error(msg);
       throw error;
     }
   };
