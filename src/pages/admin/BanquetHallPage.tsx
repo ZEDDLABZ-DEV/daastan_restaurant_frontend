@@ -1956,7 +1956,11 @@ export default function BanquetHallPage() {
                         <div className="flex items-center gap-2 mt-3 pt-2 border-t">
                           <button
                             type="button"
-                            onClick={() => setEditStep(1)}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setEditStep(1);
+                            }}
                             className={`flex-1 py-2 px-3 text-xs font-bold rounded-lg border transition-all flex items-center justify-center gap-2 ${
                               editStep === 1
                                 ? "bg-indigo-600 text-white border-indigo-600 shadow-md"
@@ -1968,7 +1972,11 @@ export default function BanquetHallPage() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => setEditStep(2)}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setEditStep(2);
+                            }}
                             className={`flex-1 py-2 px-3 text-xs font-bold rounded-lg border transition-all flex items-center justify-center gap-2 ${
                               editStep === 2
                                 ? "bg-indigo-600 text-white border-indigo-600 shadow-md"
@@ -2396,7 +2404,10 @@ export default function BanquetHallPage() {
                                   type="button"
                                   variant="outline"
                                   size="sm"
-                                  onClick={handleAddBookingFormServiceRow}
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    handleAddBookingFormServiceRow();
+                                  }}
                                   className="h-7 text-xs border-primary/30 text-primary hover:bg-primary/10 flex items-center gap-1 font-bold"
                                 >
                                   <Plus className="h-3.5 w-3.5" /> Add Extra Item
@@ -2432,7 +2443,10 @@ export default function BanquetHallPage() {
                                         type="button"
                                         variant="ghost"
                                         size="icon"
-                                        onClick={() => handleRemoveBookingFormServiceRow(index)}
+                                        onClick={(e) => {
+                                          e.preventDefault();
+                                          handleRemoveBookingFormServiceRow(index);
+                                        }}
                                         className="h-8 w-8 text-rose-500 hover:bg-rose-500/10 rounded-lg flex-shrink-0"
                                       >
                                         <Trash2 className="h-4 w-4" />
@@ -2471,7 +2485,8 @@ export default function BanquetHallPage() {
                                     variant="outline"
                                     size="sm"
                                     disabled={pdfUploading}
-                                    onClick={() => {
+                                    onClick={(e) => {
+                                      e.preventDefault();
                                       setPdfUploading(true);
                                       setTimeout(() => {
                                         setPdfUploading(false);
@@ -2495,7 +2510,10 @@ export default function BanquetHallPage() {
                                     </span>
                                     <button
                                       type="button"
-                                      onClick={() => setUploadedPdfUrl(null)}
+                                      onClick={(e) => {
+                                        e.preventDefault();
+                                        setUploadedPdfUrl(null);
+                                      }}
                                       className="text-xs text-rose-500 font-bold ml-1 hover:underline"
                                     >
                                       Remove
@@ -2521,7 +2539,9 @@ export default function BanquetHallPage() {
                             type="button"
                             variant="outline"
                             disabled={!canEditModal}
-                            onClick={() => {
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
                               if (editingBooking) {
                                 setShowEditInquiryDialog(false);
                                 handleDeleteBooking(editingBooking);
@@ -2537,13 +2557,6 @@ export default function BanquetHallPage() {
                             {editStep === 1 ? (
                               <>
                                 <Button
-                                  type="button"
-                                  variant="outline"
-                                  onClick={() => setShowEditInquiryDialog(false)}
-                                >
-                                  Cancel
-                                </Button>
-                                <Button
                                   type="submit"
                                   variant="secondary"
                                   className="font-bold"
@@ -2552,7 +2565,11 @@ export default function BanquetHallPage() {
                                 </Button>
                                 <Button
                                   type="button"
-                                  onClick={() => setEditStep(2)}
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    setEditStep(2);
+                                  }}
                                   className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold flex items-center gap-1.5"
                                 >
                                   Next: Customizations &rarr;
@@ -2563,7 +2580,11 @@ export default function BanquetHallPage() {
                                 <Button
                                   type="button"
                                   variant="outline"
-                                  onClick={() => setEditStep(1)}
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    setEditStep(1);
+                                  }}
                                 >
                                   &larr; Back to Step 1
                                 </Button>
@@ -2573,23 +2594,23 @@ export default function BanquetHallPage() {
                                 >
                                   Save All Data
                                 </Button>
+                                <Button
+                                  type="button"
+                                  disabled={!canEditModal}
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    if (editingBooking) {
+                                      setShowEditInquiryDialog(false);
+                                      handleDirectConfirmInquiry(editingBooking);
+                                    }
+                                  }}
+                                  className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center gap-1.5 shadow-md shadow-emerald-600/20"
+                                >
+                                  <Fingerprint className="h-4 w-4 animate-pulse" /> Confirm Booking
+                                </Button>
                               </>
                             )}
-
-                            {/* Confirm Booking Action Button */}
-                            <Button
-                              type="button"
-                              disabled={!canEditModal}
-                              onClick={() => {
-                                if (editingBooking) {
-                                  setShowEditInquiryDialog(false);
-                                  handleDirectConfirmInquiry(editingBooking);
-                                }
-                              }}
-                              className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center gap-1.5 shadow-md shadow-emerald-600/20"
-                            >
-                              <Fingerprint className="h-4 w-4 animate-pulse" /> Confirm Booking
-                            </Button>
                           </div>
                         </DialogFooter>
                       </form>
