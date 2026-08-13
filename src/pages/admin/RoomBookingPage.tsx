@@ -673,70 +673,53 @@ export default function RoomBookingPage() {
       setRoomPricing(pricingData);
       setBookings(bookingsData);
       setChecklistItems(checklistData || []);
+      setLoading(false);
 
-      try {
-        const costSetting = await settingsApi.getSetting("extraBeddingCost");
-        if (costSetting && costSetting.value) {
-          setExtraBeddingCost(Number(costSetting.value) || 500);
-        }
-      } catch (e) {
-        console.error("Failed to fetch extraBeddingCost setting", e);
-      }
-
-      try {
-        const gstConfig = await settingsApi.getGstSettings();
-        if (gstConfig) {
-          setGstPercentage(gstConfig.gstPercentage ?? 18);
-          setIsGlobalGstApplicable(gstConfig.isGstApplicable ?? true);
-        }
-      } catch {
-        console.log("No custom GST settings found");
-      }
-
-      try {
-        const prefixSetting = await settingsApi.getSetting("roomBookingPrefix");
-        if (prefixSetting && prefixSetting.value) {
-          setBookingPrefix(prefixSetting.value.prefix || "DN-");
-        }
-      } catch {
-        console.log("No custom room booking prefix found, using default");
-      }
-
-      try {
-        const corpPrefixSetting = await settingsApi.getSetting(
-          "corporateBookingPrefix",
-        );
-        if (corpPrefixSetting && corpPrefixSetting.value) {
-          setCorporateBookingPrefix(corpPrefixSetting.value.prefix || "CORP-");
-        }
-      } catch {
-        console.log(
-          "No custom corporate room booking prefix found, using default",
-        );
-      }
-
-      try {
-        const filterSetting = await settingsApi.getSetting("defaultBillFilter");
-        if (filterSetting && filterSetting.value) {
-          const allowed = Array.isArray(filterSetting.value.allowedModes) && filterSetting.value.allowedModes.length > 0
-            ? filterSetting.value.allowedModes
-            : ["TODAY", "3_DAYS"];
-          setAllowedBillFilterModes(allowed);
-
-          if (filterSetting.value.mode && allowed.includes(filterSetting.value.mode)) {
-            setBillFilterMode(filterSetting.value.mode);
-          } else if (allowed.length > 0) {
-            setBillFilterMode(allowed[0] as any);
-          }
-        }
-      } catch {
-        console.log("No custom default bill filter mode found, using TODAY");
-      }
+      // Load optional settings asynchronously without blocking UI
+      loadBackgroundSettings();
     } catch (error) {
       console.error("Error fetching data:", error);
       toast.error("Failed to load data");
-    } finally {
       setLoading(false);
+    }
+  };
+
+  const loadBackgroundSettings = async () => {
+    try {
+      const [costSetting, gstConfig, prefixSetting, corpPrefixSetting, filterSetting] = await Promise.allSettled([
+        settingsApi.getSetting("extraBeddingCost"),
+        settingsApi.getGstSettings(),
+        settingsApi.getSetting("roomBookingPrefix"),
+        settingsApi.getSetting("corporateBookingPrefix"),
+        settingsApi.getSetting("defaultBillFilter"),
+      ]);
+
+      if (costSetting.status === "fulfilled" && costSetting.value?.value) {
+        setExtraBeddingCost(Number(costSetting.value.value) || 500);
+      }
+      if (gstConfig.status === "fulfilled" && gstConfig.value) {
+        setGstPercentage(gstConfig.value.gstPercentage ?? 18);
+        setIsGlobalGstApplicable(gstConfig.value.isGstApplicable ?? true);
+      }
+      if (prefixSetting.status === "fulfilled" && prefixSetting.value?.value?.prefix) {
+        setBookingPrefix(prefixSetting.value.value.prefix);
+      }
+      if (corpPrefixSetting.status === "fulfilled" && corpPrefixSetting.value?.value?.prefix) {
+        setCorporateBookingPrefix(corpPrefixSetting.value.value.prefix);
+      }
+      if (filterSetting.status === "fulfilled" && filterSetting.value?.value) {
+        const allowed = Array.isArray(filterSetting.value.value.allowedModes) && filterSetting.value.value.allowedModes.length > 0
+          ? filterSetting.value.value.allowedModes
+          : ["TODAY", "3_DAYS"];
+        setAllowedBillFilterModes(allowed);
+        if (filterSetting.value.value.mode && allowed.includes(filterSetting.value.value.mode)) {
+          setBillFilterMode(filterSetting.value.value.mode);
+        } else if (allowed.length > 0) {
+          setBillFilterMode(allowed[0] as any);
+        }
+      }
+    } catch (e) {
+      console.error("Failed to fetch background settings", e);
     }
   };
 
@@ -1513,15 +1496,7 @@ export default function RoomBookingPage() {
     }, 2000);
   };
 
-  if (loading) {
-    return (
-      <AdminLayout>
-        <div className="flex justify-center items-center h-64">
-          <Loader2 className="h-8 w-8 animate-spin" />
-        </div>
-      </AdminLayout>
-    );
-  }
+
 
   return (
     <AdminLayout>
@@ -1605,7 +1580,15 @@ export default function RoomBookingPage() {
           )}
 
           <TabsContent value="rooms" className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {loading ? (
+              <div className="flex flex-col items-center justify-center py-20 bg-white rounded-xl border shadow-sm">
+                <Loader2 className="h-8 w-8 animate-spin text-primary mb-3" />
+                <p className="text-sm font-semibold text-muted-foreground">
+                  Loading room status & bookings...
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {rooms
                 .filter((room) => {
                   if (searchQuery.trim()) {
@@ -2012,10 +1995,19 @@ export default function RoomBookingPage() {
                   );
                 })}
             </div>
+            )}
           </TabsContent>
 
           <TabsContent value="upcoming-bookings" className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {loading ? (
+              <div className="flex flex-col items-center justify-center py-20 bg-white rounded-xl border shadow-sm">
+                <Loader2 className="h-8 w-8 animate-spin text-primary mb-3" />
+                <p className="text-sm font-semibold text-muted-foreground">
+                  Loading upcoming bookings...
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {getFilteredAndSortedBookings(bookings.filter(isUpcoming))
                 .length === 0 ? (
                 <div className="col-span-full text-center py-12 text-muted-foreground bg-gray-50 rounded-lg border border-dashed">
@@ -2115,11 +2107,21 @@ export default function RoomBookingPage() {
                 )
               )}
             </div>
+            )}
           </TabsContent>
 
           {/* Generated Bills Tab */}
           <TabsContent value="bills" className="space-y-4">
-            <div className="bg-white border border-indigo-100 p-4 rounded-xl shadow-sm space-y-3">
+            {loading ? (
+              <div className="flex flex-col items-center justify-center py-20 bg-white rounded-xl border shadow-sm">
+                <Loader2 className="h-8 w-8 animate-spin text-primary mb-3" />
+                <p className="text-sm font-semibold text-muted-foreground">
+                  Loading room bills & statements...
+                </p>
+              </div>
+            ) : (
+              <>
+                <div className="bg-white border border-indigo-100 p-4 rounded-xl shadow-sm space-y-3">
               {/* Filter Header & Preset Buttons */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100">
                 <div className="flex items-center gap-2">
@@ -2438,11 +2440,21 @@ export default function RoomBookingPage() {
                 })
               )}
             </div>
+              </>
+            )}
           </TabsContent>
 
           {/* Room Checklist Tab */}
           <TabsContent value="checklist" className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {loading ? (
+              <div className="flex flex-col items-center justify-center py-20 bg-white rounded-xl border shadow-sm">
+                <Loader2 className="h-8 w-8 animate-spin text-primary mb-3" />
+                <p className="text-sm font-semibold text-muted-foreground">
+                  Loading room checklist...
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {rooms.filter((room) => !isRoomChecklistCompleted(room))
                 .length === 0 ? (
                 <div className="col-span-full text-center py-16 text-muted-foreground flex flex-col items-center justify-center">
@@ -2631,6 +2643,7 @@ export default function RoomBookingPage() {
                   ))
               )}
             </div>
+            )}
           </TabsContent>
         </Tabs>
 
