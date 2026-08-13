@@ -489,10 +489,6 @@ export default function BanquetHallPage() {
       };
 
       resetBookingForm();
-      setActiveInvoice(invoiceData);
-      setTimeout(() => {
-        window.print();
-      }, 500);
     } catch (error: any) {
       console.error("Error creating booking:", error);
       toast.error(error.response?.data?.error || "Failed to create inquiry");
@@ -868,10 +864,6 @@ export default function BanquetHallPage() {
       };
 
       resetBookingForm();
-      setActiveInvoice(invoiceData);
-      setTimeout(() => {
-        window.print();
-      }, 500);
     } catch (error: any) {
       console.error("Error updating inquiry:", error);
       toast.error(error.response?.data?.error || "Failed to update inquiry");
@@ -1098,14 +1090,6 @@ export default function BanquetHallPage() {
               prev.map((b) => (b.id === booking.id ? response.booking : b)),
             );
             loadData();
-
-            // Immediately set active print invoice layout
-            if (response.triggerPrint && response.invoiceData) {
-              setActiveInvoice(response.invoiceData);
-              setTimeout(() => {
-                window.print();
-              }, 500);
-            }
           }
         } catch (e: any) {
           toast.error(
