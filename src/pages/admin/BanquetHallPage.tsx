@@ -3655,29 +3655,10 @@ export default function BanquetHallPage() {
                       )}
                     </div>
 
-                    {/* Footer Actions: Log Expense & Close Event */}
-                    <DialogFooter className="flex items-center justify-between gap-3 pt-2">
-                      <Button
-                        variant="outline"
-                        onClick={() => setSelectedBookingDetails(null)}
-                      >
-                        Close
-                      </Button>
-
+                    {/* Footer Actions: Cancel Event & Close Event */}
+                    <DialogFooter className="flex items-center justify-end gap-3 pt-2">
                       {selectedBookingDetails.status === "CONFIRMED" && (
                         <div className="flex gap-2 items-center flex-wrap sm:flex-nowrap">
-                          <Button
-                            variant="outline"
-                            onClick={() => {
-                              const b = selectedBookingDetails;
-                              setSelectedBookingDetails(null);
-                              setSelectedBookingForExpense(b);
-                              setShowExpenseDialog(true);
-                            }}
-                            className="border-primary/20 hover:bg-primary/5 hover:text-primary transition-all text-xs font-bold"
-                          >
-                            Log Expense
-                          </Button>
 
                           <Button
                             variant="outline"
