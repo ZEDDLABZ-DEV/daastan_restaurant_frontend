@@ -1904,655 +1904,698 @@ export default function BanquetHallPage() {
               onOpenChange={setShowEditInquiryDialog}
             >
               <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto border-accent/25 shadow-2xl backdrop-blur-md">
-                <DialogHeader>
-                  <div className="flex items-center justify-between">
-                    <DialogTitle className="text-2xl font-bold flex items-center gap-2">
-                      <Pencil className="h-5 w-5 text-indigo-600" />
-                      Update Guest Inquiry Data
-                    </DialogTitle>
-                  </div>
-                  <DialogDescription className="space-y-1">
-                    <div>
-                      Modify details for inquiry #{editingBooking?.id} (
-                      <strong className="text-foreground">{editingBooking?.customerName}</strong>)
-                    </div>
-                    <div className="flex items-center gap-4 text-xs font-semibold text-muted-foreground pt-1 border-t border-accent/10 mt-1 flex-wrap">
-                      <span className="flex items-center gap-1 text-primary">
-                        <CalendarIcon className="h-3.5 w-3.5" />
-                        Created At:{" "}
-                        <strong className="text-foreground">
-                          {editingBooking?.createdAt
-                            ? format(
-                                new Date(editingBooking.createdAt),
-                                "dd/MM/yyyy, hh:mm a",
-                              )
-                            : "N/A"}
-                        </strong>
-                      </span>
-                      <span className="flex items-center gap-1 text-indigo-600">
-                        <Clock className="h-3.5 w-3.5 text-indigo-500" />
-                        Last Updated At:{" "}
-                        <strong className="text-foreground">
-                          {editingBooking?.updatedAt
-                            ? format(
-                                new Date(editingBooking.updatedAt),
-                                "dd/MM/yyyy, hh:mm a",
-                              )
-                            : "N/A"}
-                        </strong>
-                      </span>
-                    </div>
-                  </DialogDescription>
+                {(() => {
+                  const canEditModal =
+                    isAdmin ||
+                    !editingBooking?.eventManagerId ||
+                    (currentUser && editingBooking?.eventManagerId === currentUser.id);
 
-                  {/* Step Tabs Navigation */}
-                  <div className="flex items-center gap-2 mt-3 pt-2 border-t">
-                    <button
-                      type="button"
-                      onClick={() => setEditStep(1)}
-                      className={`flex-1 py-2 px-3 text-xs font-bold rounded-lg border transition-all flex items-center justify-center gap-2 ${
-                        editStep === 1
-                          ? "bg-indigo-600 text-white border-indigo-600 shadow-md"
-                          : "bg-accent/5 text-muted-foreground border-accent/15 hover:bg-accent/10"
-                      }`}
-                    >
-                      <span className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-[10px]">1</span>
-                      Step 1: Basic Inquiry Details
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditStep(2)}
-                      className={`flex-1 py-2 px-3 text-xs font-bold rounded-lg border transition-all flex items-center justify-center gap-2 ${
-                        editStep === 2
-                          ? "bg-indigo-600 text-white border-indigo-600 shadow-md"
-                          : "bg-accent/5 text-muted-foreground border-accent/15 hover:bg-accent/10"
-                      }`}
-                    >
-                      <span className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-[10px]">2</span>
-                      Step 2: Event Customizations & Packages
-                    </button>
-                  </div>
-                </DialogHeader>
-
-                <form onSubmit={handleEditInquirySubmit}>
-                  {editStep === 1 ? (
-                    <div className="grid gap-5 py-4">
-                      <div className="grid grid-cols-2 gap-4">
-                        <div>
-                          <Label className="text-sm font-semibold">
-                            Select Banquet Hall
-                          </Label>
-                          <Select
-                            value={bookingForm.hallId}
-                            onValueChange={(value) =>
-                              setBookingForm({ ...bookingForm, hallId: value })
-                            }
-                          >
-                            <SelectTrigger className="mt-1">
-                              <SelectValue placeholder="Choose a hall" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {halls.map((hall) => (
-                                <SelectItem
-                                  key={hall.id}
-                                  value={hall.id.toString()}
-                                >
-                                  {hall.name} (Cap: {hall.capacity})
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div>
-                          <Label
-                            htmlFor="edit-eventType"
-                            className="text-sm font-semibold"
-                          >
-                            Event Description
-                          </Label>
-                          <Input
-                            id="edit-eventType"
-                            value={bookingForm.eventType}
-                            onChange={(e) =>
-                              setBookingForm({
-                                ...bookingForm,
-                                eventType: e.target.value,
-                              })
-                            }
-                            placeholder="e.g. Corporate AGM / Wedding Sangeet"
-                            className="mt-1"
-                            required
-                          />
-                        </div>
-                      </div>
-
-                      {/* Date scheduling block */}
-                      <div className="border border-accent/15 rounded-lg p-3 space-y-3 bg-accent/5">
+                  return (
+                    <>
+                      <DialogHeader>
                         <div className="flex items-center justify-between">
-                          <Label
-                            htmlFor="edit-isDateRange"
-                            className="text-sm font-semibold"
-                          >
-                            Provide Date Range for Future Booking
-                          </Label>
-                          <Switch
-                            id="edit-isDateRange"
-                            checked={bookingForm.isDateRange}
-                            onCheckedChange={(checked) =>
-                              setBookingForm({
-                                ...bookingForm,
-                                isDateRange: checked,
-                              })
-                            }
-                          />
+                          <DialogTitle className="text-2xl font-bold flex items-center gap-2">
+                            <Pencil className="h-5 w-5 text-indigo-600" />
+                            Update Guest Inquiry Data
+                          </DialogTitle>
                         </div>
+                        <DialogDescription className="space-y-1">
+                          <div>
+                            Modify details for inquiry #{editingBooking?.id} (
+                            <strong className="text-foreground">{editingBooking?.customerName}</strong>)
+                          </div>
+                          <div className="flex items-center gap-4 text-xs font-semibold text-muted-foreground pt-1 border-t border-accent/10 mt-1 flex-wrap">
+                            <span className="flex items-center gap-1 text-primary">
+                              <CalendarIcon className="h-3.5 w-3.5" />
+                              Created At:{" "}
+                              <strong className="text-foreground">
+                                {editingBooking?.createdAt
+                                  ? format(
+                                      new Date(editingBooking.createdAt),
+                                      "dd/MM/yyyy, hh:mm a",
+                                    )
+                                  : "N/A"}
+                              </strong>
+                            </span>
+                            <span className="flex items-center gap-1 text-indigo-600">
+                              <Clock className="h-3.5 w-3.5 text-indigo-500" />
+                              Last Updated At:{" "}
+                              <strong className="text-foreground">
+                                {editingBooking?.updatedAt
+                                  ? format(
+                                      new Date(editingBooking.updatedAt),
+                                      "dd/MM/yyyy, hh:mm a",
+                                    )
+                                  : "N/A"}
+                              </strong>
+                            </span>
+                          </div>
+                        </DialogDescription>
 
-                        {!bookingForm.isDateRange ? (
-                          <div className="grid grid-cols-2 gap-4">
-                            <div>
-                              <Label
-                                htmlFor="edit-startDate"
-                                className="text-xs font-semibold"
-                              >
-                                Start Date & Time
-                              </Label>
-                              <Input
-                                id="edit-startDate"
-                                type="datetime-local"
-                                value={bookingForm.startDate}
-                                onChange={(e) => {
-                                  const startVal = e.target.value;
-                                  const endVal =
-                                    calculateDefaultEndTime(startVal);
-                                  setBookingForm({
-                                    ...bookingForm,
-                                    startDate: startVal,
-                                    endDate: endVal || bookingForm.endDate,
-                                  });
-                                }}
-                                className="mt-1"
-                                required={!bookingForm.isDateRange}
-                              />
+                        {/* Step Tabs Navigation */}
+                        <div className="flex items-center gap-2 mt-3 pt-2 border-t">
+                          <button
+                            type="button"
+                            onClick={() => setEditStep(1)}
+                            className={`flex-1 py-2 px-3 text-xs font-bold rounded-lg border transition-all flex items-center justify-center gap-2 ${
+                              editStep === 1
+                                ? "bg-indigo-600 text-white border-indigo-600 shadow-md"
+                                : "bg-accent/5 text-muted-foreground border-accent/15 hover:bg-accent/10"
+                            }`}
+                          >
+                            <span className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-[10px]">1</span>
+                            Step 1: Basic Inquiry Details
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditStep(2)}
+                            className={`flex-1 py-2 px-3 text-xs font-bold rounded-lg border transition-all flex items-center justify-center gap-2 ${
+                              editStep === 2
+                                ? "bg-indigo-600 text-white border-indigo-600 shadow-md"
+                                : "bg-accent/5 text-muted-foreground border-accent/15 hover:bg-accent/10"
+                            }`}
+                          >
+                            <span className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-[10px]">2</span>
+                            Step 2: Event Customizations & Packages
+                          </button>
+                        </div>
+                      </DialogHeader>
+
+                      <form onSubmit={handleEditInquirySubmit}>
+                        {editStep === 1 ? (
+                          <div className="grid gap-5 py-4">
+                            <div className="grid grid-cols-2 gap-4">
+                              <div>
+                                <Label className="text-sm font-semibold">
+                                  Select Banquet Hall
+                                </Label>
+                                <Select
+                                  value={bookingForm.hallId}
+                                  onValueChange={(value) =>
+                                    setBookingForm({ ...bookingForm, hallId: value })
+                                  }
+                                >
+                                  <SelectTrigger className="mt-1">
+                                    <SelectValue placeholder="Choose a hall" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {halls.map((hall) => (
+                                      <SelectItem
+                                        key={hall.id}
+                                        value={hall.id.toString()}
+                                      >
+                                        {hall.name} (Cap: {hall.capacity})
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                              <div>
+                                <Label
+                                  htmlFor="edit-eventType"
+                                  className="text-sm font-semibold"
+                                >
+                                  Event Description
+                                </Label>
+                                <Input
+                                  id="edit-eventType"
+                                  value={bookingForm.eventType}
+                                  onChange={(e) =>
+                                    setBookingForm({
+                                      ...bookingForm,
+                                      eventType: e.target.value,
+                                    })
+                                  }
+                                  placeholder="e.g. Corporate AGM / Wedding Sangeet"
+                                  className="mt-1"
+                                  required
+                                />
+                              </div>
                             </div>
+
+                            {/* Date scheduling block */}
+                            <div className="border border-accent/15 rounded-lg p-3 space-y-3 bg-accent/5">
+                              <div className="flex items-center justify-between">
+                                <Label
+                                  htmlFor="edit-isDateRange"
+                                  className="text-sm font-semibold"
+                                >
+                                  Provide Date Range for Future Booking
+                                </Label>
+                                <Switch
+                                  id="edit-isDateRange"
+                                  checked={bookingForm.isDateRange}
+                                  onCheckedChange={(checked) =>
+                                    setBookingForm({
+                                      ...bookingForm,
+                                      isDateRange: checked,
+                                    })
+                                  }
+                                />
+                              </div>
+
+                              {!bookingForm.isDateRange ? (
+                                <div className="grid grid-cols-2 gap-4">
+                                  <div>
+                                    <Label
+                                      htmlFor="edit-startDate"
+                                      className="text-xs font-semibold"
+                                    >
+                                      Start Date & Time
+                                    </Label>
+                                    <Input
+                                      id="edit-startDate"
+                                      type="datetime-local"
+                                      value={bookingForm.startDate}
+                                      onChange={(e) => {
+                                        const startVal = e.target.value;
+                                        const endVal =
+                                          calculateDefaultEndTime(startVal);
+                                        setBookingForm({
+                                          ...bookingForm,
+                                          startDate: startVal,
+                                          endDate: endVal || bookingForm.endDate,
+                                        });
+                                      }}
+                                      className="mt-1"
+                                      required={!bookingForm.isDateRange}
+                                    />
+                                  </div>
+                                  <div>
+                                    <Label
+                                      htmlFor="edit-endDate"
+                                      className="text-xs font-semibold"
+                                    >
+                                      End Date & Time
+                                    </Label>
+                                    <Input
+                                      id="edit-endDate"
+                                      type="datetime-local"
+                                      value={bookingForm.endDate}
+                                      onChange={(e) =>
+                                        setBookingForm({
+                                          ...bookingForm,
+                                          endDate: e.target.value,
+                                        })
+                                      }
+                                      className="mt-1"
+                                      required={!bookingForm.isDateRange}
+                                    />
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="grid grid-cols-2 gap-4">
+                                  <div>
+                                    <Label
+                                      htmlFor="edit-rangeStartDate"
+                                      className="text-xs font-semibold"
+                                    >
+                                      Range Start Date
+                                    </Label>
+                                    <Input
+                                      id="edit-rangeStartDate"
+                                      type="datetime-local"
+                                      value={bookingForm.rangeStartDate}
+                                      onChange={(e) => {
+                                        const startVal = e.target.value;
+                                        const endVal =
+                                          calculateDefaultEndTime(startVal);
+                                        setBookingForm({
+                                          ...bookingForm,
+                                          rangeStartDate: startVal,
+                                          rangeEndDate:
+                                            endVal || bookingForm.rangeEndDate,
+                                        });
+                                      }}
+                                      className="mt-1"
+                                      required={bookingForm.isDateRange}
+                                    />
+                                  </div>
+                                  <div>
+                                    <Label
+                                      htmlFor="edit-rangeEndDate"
+                                      className="text-xs font-semibold"
+                                    >
+                                      Range End Date
+                                    </Label>
+                                    <Input
+                                      id="edit-rangeEndDate"
+                                      type="datetime-local"
+                                      value={bookingForm.rangeEndDate}
+                                      onChange={(e) =>
+                                        setBookingForm({
+                                          ...bookingForm,
+                                          rangeEndDate: e.target.value,
+                                        })
+                                      }
+                                      className="mt-1"
+                                      required={bookingForm.isDateRange}
+                                    />
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="grid grid-cols-3 gap-4">
+                              <div>
+                                <Label
+                                  htmlFor="edit-customerName"
+                                  className="text-sm font-semibold"
+                                >
+                                  Guest Full Name
+                                </Label>
+                                <Input
+                                  id="edit-customerName"
+                                  value={bookingForm.customerName}
+                                  onChange={(e) =>
+                                    setBookingForm({
+                                      ...bookingForm,
+                                      customerName: e.target.value,
+                                    })
+                                  }
+                                  placeholder="e.g. Richard Hendricks"
+                                  className="mt-1"
+                                  required
+                                />
+                              </div>
+                              <div>
+                                <Label
+                                  htmlFor="edit-customerPhone"
+                                  className="text-sm font-semibold"
+                                >
+                                  Phone Number
+                                </Label>
+                                <Input
+                                  id="edit-customerPhone"
+                                  type="tel"
+                                  inputMode="numeric"
+                                  value={bookingForm.customerPhone}
+                                  onChange={(e) =>
+                                    setBookingForm({
+                                      ...bookingForm,
+                                      customerPhone: e.target.value.replace(/\D/g, ""),
+                                    })
+                                  }
+                                  placeholder="Phone number"
+                                  className="mt-1"
+                                  required
+                                />
+                              </div>
+                              <div>
+                                <Label
+                                  htmlFor="edit-customerEmail"
+                                  className="text-sm font-semibold"
+                                >
+                                  Email Address
+                                </Label>
+                                <Input
+                                  id="edit-customerEmail"
+                                  type="email"
+                                  value={bookingForm.customerEmail}
+                                  onChange={(e) =>
+                                    setBookingForm({
+                                      ...bookingForm,
+                                      customerEmail: e.target.value,
+                                    })
+                                  }
+                                  placeholder="e.g. email@example.com"
+                                  className="mt-1"
+                                />
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-3 gap-4">
+                              <div>
+                                <Label
+                                  htmlFor="edit-guestCount"
+                                  className="text-sm font-semibold"
+                                >
+                                  Expected Guests
+                                </Label>
+                                <Input
+                                  id="edit-guestCount"
+                                  type="number"
+                                  value={bookingForm.guestCount}
+                                  onChange={(e) =>
+                                    setBookingForm({
+                                      ...bookingForm,
+                                      guestCount: e.target.value,
+                                    })
+                                  }
+                                  placeholder="e.g. 150"
+                                  className="mt-1"
+                                  required
+                                />
+                              </div>
+                              <div>
+                                <Label className="text-sm font-semibold">
+                                  Enquiry Created Date & Time
+                                </Label>
+                                <Input
+                                  readOnly
+                                  disabled
+                                  value={
+                                    editingBooking?.createdAt
+                                      ? format(
+                                          new Date(editingBooking.createdAt),
+                                          "dd/MM/yyyy, hh:mm a",
+                                        )
+                                      : "N/A"
+                                  }
+                                  className="mt-1 bg-accent/10 font-semibold cursor-not-allowed text-xs"
+                                />
+                              </div>
+                              <div>
+                                <Label className="text-sm font-semibold">
+                                  Assigned Manager
+                                </Label>
+                                <Select
+                                  value={bookingForm.eventManagerId}
+                                  onValueChange={(value) =>
+                                    setBookingForm({
+                                      ...bookingForm,
+                                      eventManagerId: value,
+                                    })
+                                  }
+                                >
+                                  <SelectTrigger className="mt-1">
+                                    <SelectValue placeholder="Choose Manager" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {users.map((u) => (
+                                      <SelectItem key={u.id} value={u.id.toString()}>
+                                        {u.name} ({u.role})
+                                      </SelectItem>
+                                    ))}
+                                    {currentUser &&
+                                      !users.some((u) => u.id === currentUser.id) && (
+                                        <SelectItem
+                                          key={currentUser.id}
+                                          value={currentUser.id.toString()}
+                                        >
+                                          {currentUser.name}
+                                        </SelectItem>
+                                      )}
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                            </div>
+
                             <div>
                               <Label
-                                htmlFor="edit-endDate"
-                                className="text-xs font-semibold"
+                                htmlFor="edit-notes"
+                                className="text-sm font-semibold"
                               >
-                                End Date & Time
+                                Internal Notes & Instructions
                               </Label>
-                              <Input
-                                id="edit-endDate"
-                                type="datetime-local"
-                                value={bookingForm.endDate}
+                              <Textarea
+                                id="edit-notes"
+                                value={bookingForm.notes}
                                 onChange={(e) =>
                                   setBookingForm({
                                     ...bookingForm,
-                                    endDate: e.target.value,
+                                    notes: e.target.value,
                                   })
                                 }
-                                className="mt-1"
-                                required={!bookingForm.isDateRange}
+                                placeholder="Add special instructions, food details, seating arrangements..."
+                                className="mt-1 h-20"
                               />
                             </div>
                           </div>
                         ) : (
-                          <div className="grid grid-cols-2 gap-4">
-                            <div>
-                              <Label
-                                htmlFor="edit-rangeStartDate"
-                                className="text-xs font-semibold"
-                              >
-                                Range Start Date
-                              </Label>
-                              <Input
-                                id="edit-rangeStartDate"
-                                type="datetime-local"
-                                value={bookingForm.rangeStartDate}
-                                onChange={(e) => {
-                                  const startVal = e.target.value;
-                                  const endVal =
-                                    calculateDefaultEndTime(startVal);
-                                  setBookingForm({
-                                    ...bookingForm,
-                                    rangeStartDate: startVal,
-                                    rangeEndDate:
-                                      endVal || bookingForm.rangeEndDate,
-                                  });
-                                }}
-                                className="mt-1"
-                                required={bookingForm.isDateRange}
-                              />
+                          <div className="space-y-4 py-4">
+                            {/* Dining & Catering Package */}
+                            <div className="border border-accent/15 rounded-xl p-4 space-y-3 bg-accent/5">
+                              <h4 className="text-xs font-bold text-primary flex items-center gap-1.5 uppercase tracking-wider border-b pb-1.5">
+                                <Utensils className="h-4 w-4" /> Dining & Catering Package
+                              </h4>
+                              <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                  <Label className="text-xs font-semibold">
+                                    Catering Package
+                                  </Label>
+                                  <Select
+                                    value={bookingForm.foodOption}
+                                    onValueChange={(value) => {
+                                      const pkg = diningPackages.find(
+                                        (p) => p.name === value,
+                                      );
+                                      setBookingForm({
+                                        ...bookingForm,
+                                        foodOption: value,
+                                        pricePerPerson: pkg
+                                          ? pkg.pricePerPerson.toString()
+                                          : bookingForm.pricePerPerson,
+                                      });
+                                    }}
+                                  >
+                                    <SelectTrigger className="mt-1 h-9 text-xs">
+                                      <SelectValue placeholder="Select dining package" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {diningPackages.map((pkg) => (
+                                        <SelectItem key={pkg.name} value={pkg.name}>
+                                          {pkg.name} (₹{pkg.pricePerPerson.toFixed(2)}/plate)
+                                        </SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+                                <div>
+                                  <Label
+                                    htmlFor="edit-pricePerPerson"
+                                    className="text-xs font-semibold"
+                                  >
+                                    Price per Person (₹)
+                                  </Label>
+                                  <Input
+                                    id="edit-pricePerPerson"
+                                    type="number"
+                                    step="0.01"
+                                    value={bookingForm.pricePerPerson}
+                                    onChange={(e) =>
+                                      setBookingForm({
+                                        ...bookingForm,
+                                        pricePerPerson: e.target.value,
+                                      })
+                                    }
+                                    placeholder="Rate per plate"
+                                    className="mt-1 h-9 text-xs"
+                                  />
+                                </div>
+                              </div>
                             </div>
-                            <div>
-                              <Label
-                                htmlFor="edit-rangeEndDate"
-                                className="text-xs font-semibold"
-                              >
-                                Range End Date
-                              </Label>
-                              <Input
-                                id="edit-rangeEndDate"
-                                type="datetime-local"
-                                value={bookingForm.rangeEndDate}
-                                onChange={(e) =>
-                                  setBookingForm({
-                                    ...bookingForm,
-                                    rangeEndDate: e.target.value,
-                                  })
-                                }
-                                className="mt-1"
-                                required={bookingForm.isDateRange}
-                              />
+
+                            {/* Dynamic Extras List with (+) button */}
+                            <div className="border border-accent/15 rounded-xl p-4 space-y-3 bg-accent/5">
+                              <div className="flex items-center justify-between border-b pb-1.5">
+                                <h4 className="text-xs font-bold text-primary flex items-center gap-1.5 uppercase tracking-wider">
+                                  <Plus className="h-4 w-4" /> Dynamic Custom Extras & Services
+                                </h4>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={handleAddBookingFormServiceRow}
+                                  className="h-7 text-xs border-primary/30 text-primary hover:bg-primary/10 flex items-center gap-1 font-bold"
+                                >
+                                  <Plus className="h-3.5 w-3.5" /> Add Extra Item
+                                </Button>
+                              </div>
+
+                              {bookingForm.additionalServices.length === 0 ? (
+                                <p className="text-xs text-muted-foreground italic text-center py-2">
+                                  No custom extra services added yet. Click "+ Add Extra Item" to add custom fees (e.g., DJ, Lighting, Special Sound).
+                                </p>
+                              ) : (
+                                <div className="space-y-2 max-h-[160px] overflow-y-auto pr-1">
+                                  {bookingForm.additionalServices.map((service, index) => (
+                                    <div key={index} className="flex gap-2 items-center">
+                                      <Input
+                                        placeholder="e.g. DJ & Live Music"
+                                        value={service.name}
+                                        onChange={(e) =>
+                                          handleBookingFormServiceChange(index, "name", e.target.value)
+                                        }
+                                        className="h-8 text-xs flex-1"
+                                      />
+                                      <Input
+                                        type="number"
+                                        placeholder="Price (₹)"
+                                        value={service.price}
+                                        onChange={(e) =>
+                                          handleBookingFormServiceChange(index, "price", e.target.value)
+                                        }
+                                        className="h-8 text-xs w-28"
+                                      />
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        onClick={() => handleRemoveBookingFormServiceRow(index)}
+                                        className="h-8 w-8 text-rose-500 hover:bg-rose-500/10 rounded-lg flex-shrink-0"
+                                      >
+                                        <Trash2 className="h-4 w-4" />
+                                      </Button>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Price Override & Shared Menu PDF */}
+                            <div className="grid grid-cols-2 gap-3">
+                              <div>
+                                <Label htmlFor="edit-finalPrice" className="text-xs font-semibold">
+                                  Final Price Override (₹) (Optional)
+                                </Label>
+                                <Input
+                                  id="edit-finalPrice"
+                                  type="number"
+                                  value={bookingForm.finalPrice}
+                                  onChange={(e) =>
+                                    setBookingForm({
+                                      ...bookingForm,
+                                      finalPrice: e.target.value,
+                                    })
+                                  }
+                                  placeholder="Overrides calculations..."
+                                  className="mt-1 h-9 text-xs"
+                                />
+                              </div>
+
+                              <div className="flex flex-col justify-end">
+                                {!uploadedPdfUrl ? (
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={pdfUploading}
+                                    onClick={() => {
+                                      setPdfUploading(true);
+                                      setTimeout(() => {
+                                        setPdfUploading(false);
+                                        setUploadedPdfUrl(`https://hotel-dastan-shared-menus.pdf/menu-${Date.now().toString().slice(-4)}.pdf`);
+                                        toast.success("PDF Shared Menu attached!");
+                                      }, 1200);
+                                    }}
+                                    className="h-9 text-xs flex items-center gap-1.5"
+                                  >
+                                    {pdfUploading ? (
+                                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    ) : (
+                                      <Upload className="h-3.5 w-3.5" />
+                                    )}
+                                    Attach Shared Menu PDF
+                                  </Button>
+                                ) : (
+                                  <div className="flex items-center gap-2 bg-emerald-500/10 text-emerald-500 px-3 py-2 rounded-lg border border-emerald-500/20 text-xs font-semibold justify-between h-9">
+                                    <span className="flex items-center gap-1 truncate">
+                                      <Check className="h-3.5 w-3.5 flex-shrink-0" /> Menu PDF Attached
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => setUploadedPdfUrl(null)}
+                                      className="text-xs text-rose-500 font-bold ml-1 hover:underline"
+                                    >
+                                      Remove
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Calculated Grand Total Preview */}
+                            <div className="bg-primary/10 rounded-xl p-3.5 border border-primary/20 flex justify-between items-center text-sm font-semibold">
+                              <span className="text-foreground">Calculated Grand Total:</span>
+                              <span className="text-xl font-extrabold text-primary">
+                                ₹{getEditBookingTotal().toFixed(2)}
+                              </span>
                             </div>
                           </div>
                         )}
-                      </div>
 
-                      <div className="grid grid-cols-3 gap-4">
-                        <div>
-                          <Label
-                            htmlFor="edit-customerName"
-                            className="text-sm font-semibold"
-                          >
-                            Guest Full Name
-                          </Label>
-                          <Input
-                            id="edit-customerName"
-                            value={bookingForm.customerName}
-                            onChange={(e) =>
-                              setBookingForm({
-                                ...bookingForm,
-                                customerName: e.target.value,
-                              })
-                            }
-                            placeholder="e.g. Richard Hendricks"
-                            className="mt-1"
-                            required
-                          />
-                        </div>
-                        <div>
-                          <Label
-                            htmlFor="edit-customerPhone"
-                            className="text-sm font-semibold"
-                          >
-                            Phone Number
-                          </Label>
-                          <Input
-                            id="edit-customerPhone"
-                            type="tel"
-                            inputMode="numeric"
-                            value={bookingForm.customerPhone}
-                            onChange={(e) =>
-                              setBookingForm({
-                                ...bookingForm,
-                                customerPhone: e.target.value.replace(/\D/g, ""),
-                              })
-                            }
-                            placeholder="Phone number"
-                            className="mt-1"
-                            required
-                          />
-                        </div>
-                        <div>
-                          <Label
-                            htmlFor="edit-customerEmail"
-                            className="text-sm font-semibold"
-                          >
-                            Email Address
-                          </Label>
-                          <Input
-                            id="edit-customerEmail"
-                            type="email"
-                            value={bookingForm.customerEmail}
-                            onChange={(e) =>
-                              setBookingForm({
-                                ...bookingForm,
-                                customerEmail: e.target.value,
-                              })
-                            }
-                            placeholder="e.g. email@example.com"
-                            className="mt-1"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-3 gap-4">
-                        <div>
-                          <Label
-                            htmlFor="edit-guestCount"
-                            className="text-sm font-semibold"
-                          >
-                            Expected Guests
-                          </Label>
-                          <Input
-                            id="edit-guestCount"
-                            type="number"
-                            value={bookingForm.guestCount}
-                            onChange={(e) =>
-                              setBookingForm({
-                                ...bookingForm,
-                                guestCount: e.target.value,
-                              })
-                            }
-                            placeholder="e.g. 150"
-                            className="mt-1"
-                            required
-                          />
-                        </div>
-                        <div>
-                          <Label className="text-sm font-semibold">
-                            Enquiry Created Date & Time
-                          </Label>
-                          <Input
-                            readOnly
-                            disabled
-                            value={
-                              editingBooking?.createdAt
-                                ? format(
-                                    new Date(editingBooking.createdAt),
-                                    "dd/MM/yyyy, hh:mm a",
-                                  )
-                                : "N/A"
-                            }
-                            className="mt-1 bg-accent/10 font-semibold cursor-not-allowed text-xs"
-                          />
-                        </div>
-                        <div>
-                          <Label className="text-sm font-semibold">
-                            Assigned Manager
-                          </Label>
-                          <Select
-                            value={bookingForm.eventManagerId}
-                            onValueChange={(value) =>
-                              setBookingForm({
-                                ...bookingForm,
-                                eventManagerId: value,
-                              })
-                            }
-                          >
-                            <SelectTrigger className="mt-1">
-                              <SelectValue placeholder="Choose Manager" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {users.map((u) => (
-                                <SelectItem key={u.id} value={u.id.toString()}>
-                                  {u.name} ({u.role})
-                                </SelectItem>
-                              ))}
-                              {currentUser &&
-                                !users.some((u) => u.id === currentUser.id) && (
-                                  <SelectItem
-                                    key={currentUser.id}
-                                    value={currentUser.id.toString()}
-                                  >
-                                    {currentUser.name}
-                                  </SelectItem>
-                                )}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                      </div>
-
-                      <div>
-                        <Label
-                          htmlFor="edit-notes"
-                          className="text-sm font-semibold"
-                        >
-                          Internal Notes & Instructions
-                        </Label>
-                        <Textarea
-                          id="edit-notes"
-                          value={bookingForm.notes}
-                          onChange={(e) =>
-                            setBookingForm({
-                              ...bookingForm,
-                              notes: e.target.value,
-                            })
-                          }
-                          placeholder="Add special instructions, food details, seating arrangements..."
-                          className="mt-1 h-20"
-                        />
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="space-y-4 py-4">
-                      {/* Dining & Catering Package */}
-                      <div className="border border-accent/15 rounded-xl p-4 space-y-3 bg-accent/5">
-                        <h4 className="text-xs font-bold text-primary flex items-center gap-1.5 uppercase tracking-wider border-b pb-1.5">
-                          <Utensils className="h-4 w-4" /> Dining & Catering Package
-                        </h4>
-                        <div className="grid grid-cols-2 gap-3">
-                          <div>
-                            <Label className="text-xs font-semibold">
-                              Catering Package
-                            </Label>
-                            <Select
-                              value={bookingForm.foodOption}
-                              onValueChange={(value) => {
-                                const pkg = diningPackages.find(
-                                  (p) => p.name === value,
-                                );
-                                setBookingForm({
-                                  ...bookingForm,
-                                  foodOption: value,
-                                  pricePerPerson: pkg
-                                    ? pkg.pricePerPerson.toString()
-                                    : bookingForm.pricePerPerson,
-                                });
-                              }}
-                            >
-                              <SelectTrigger className="mt-1 h-9 text-xs">
-                                <SelectValue placeholder="Select dining package" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {diningPackages.map((pkg) => (
-                                  <SelectItem key={pkg.name} value={pkg.name}>
-                                    {pkg.name} (₹{pkg.pricePerPerson.toFixed(2)}/plate)
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div>
-                            <Label
-                              htmlFor="edit-pricePerPerson"
-                              className="text-xs font-semibold"
-                            >
-                              Price per Person (₹)
-                            </Label>
-                            <Input
-                              id="edit-pricePerPerson"
-                              type="number"
-                              step="0.01"
-                              value={bookingForm.pricePerPerson}
-                              onChange={(e) =>
-                                setBookingForm({
-                                  ...bookingForm,
-                                  pricePerPerson: e.target.value,
-                                })
-                              }
-                              placeholder="Rate per plate"
-                              className="mt-1 h-9 text-xs"
-                            />
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Dynamic Extras List with (+) button */}
-                      <div className="border border-accent/15 rounded-xl p-4 space-y-3 bg-accent/5">
-                        <div className="flex items-center justify-between border-b pb-1.5">
-                          <h4 className="text-xs font-bold text-primary flex items-center gap-1.5 uppercase tracking-wider">
-                            <Plus className="h-4 w-4" /> Dynamic Custom Extras & Services
-                          </h4>
+                        <DialogFooter className="flex flex-col sm:flex-row justify-between items-center gap-3 pt-4 border-t mt-4">
+                          {/* Left Action: Delete Inquiry */}
                           <Button
                             type="button"
                             variant="outline"
-                            size="sm"
-                            onClick={handleAddBookingFormServiceRow}
-                            className="h-7 text-xs border-primary/30 text-primary hover:bg-primary/10 flex items-center gap-1 font-bold"
+                            disabled={!canEditModal}
+                            onClick={() => {
+                              if (editingBooking) {
+                                setShowEditInquiryDialog(false);
+                                handleDeleteBooking(editingBooking);
+                              }
+                            }}
+                            className="border-rose-500/20 text-rose-500 hover:bg-rose-500/10 font-bold w-full sm:w-auto"
                           >
-                            <Plus className="h-3.5 w-3.5" /> Add Extra Item
+                            <Trash2 className="h-4 w-4 mr-1.5" /> Delete Inquiry
                           </Button>
-                        </div>
 
-                        {bookingForm.additionalServices.length === 0 ? (
-                          <p className="text-xs text-muted-foreground italic text-center py-2">
-                            No custom extra services added yet. Click "+ Add Extra Item" to add custom fees (e.g., DJ, Lighting, Special Sound).
-                          </p>
-                        ) : (
-                          <div className="space-y-2 max-h-[160px] overflow-y-auto pr-1">
-                            {bookingForm.additionalServices.map((service, index) => (
-                              <div key={index} className="flex gap-2 items-center">
-                                <Input
-                                  placeholder="e.g. DJ & Live Music"
-                                  value={service.name}
-                                  onChange={(e) =>
-                                    handleBookingFormServiceChange(index, "name", e.target.value)
-                                  }
-                                  className="h-8 text-xs flex-1"
-                                />
-                                <Input
-                                  type="number"
-                                  placeholder="Price (₹)"
-                                  value={service.price}
-                                  onChange={(e) =>
-                                    handleBookingFormServiceChange(index, "price", e.target.value)
-                                  }
-                                  className="h-8 text-xs w-28"
-                                />
+                          {/* Middle & Right Actions */}
+                          <div className="flex flex-wrap items-center justify-end gap-2 w-full sm:w-auto">
+                            {editStep === 1 ? (
+                              <>
                                 <Button
                                   type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={() => handleRemoveBookingFormServiceRow(index)}
-                                  className="h-8 w-8 text-rose-500 hover:bg-rose-500/10 rounded-lg flex-shrink-0"
+                                  variant="outline"
+                                  onClick={() => setShowEditInquiryDialog(false)}
                                 >
-                                  <Trash2 className="h-4 w-4" />
+                                  Cancel
                                 </Button>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
+                                <Button
+                                  type="submit"
+                                  variant="secondary"
+                                  className="font-bold"
+                                >
+                                  Save Details
+                                </Button>
+                                <Button
+                                  type="button"
+                                  onClick={() => setEditStep(2)}
+                                  className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold flex items-center gap-1.5"
+                                >
+                                  Next: Customizations &rarr;
+                                </Button>
+                              </>
+                            ) : (
+                              <>
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  onClick={() => setEditStep(1)}
+                                >
+                                  &larr; Back to Step 1
+                                </Button>
+                                <Button
+                                  type="submit"
+                                  className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold"
+                                >
+                                  Save All Data
+                                </Button>
+                              </>
+                            )}
 
-                      {/* Price Override & Shared Menu PDF */}
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <Label htmlFor="edit-finalPrice" className="text-xs font-semibold">
-                            Final Price Override (₹) (Optional)
-                          </Label>
-                          <Input
-                            id="edit-finalPrice"
-                            type="number"
-                            value={bookingForm.finalPrice}
-                            onChange={(e) =>
-                              setBookingForm({
-                                ...bookingForm,
-                                finalPrice: e.target.value,
-                              })
-                            }
-                            placeholder="Overrides calculations..."
-                            className="mt-1 h-9 text-xs"
-                          />
-                        </div>
-
-                        <div className="flex flex-col justify-end">
-                          {!uploadedPdfUrl ? (
+                            {/* Confirm Booking Action Button */}
                             <Button
                               type="button"
-                              variant="outline"
-                              size="sm"
-                              disabled={pdfUploading}
+                              disabled={!canEditModal}
                               onClick={() => {
-                                setPdfUploading(true);
-                                setTimeout(() => {
-                                  setPdfUploading(false);
-                                  setUploadedPdfUrl(`https://hotel-dastan-shared-menus.pdf/menu-${Date.now().toString().slice(-4)}.pdf`);
-                                  toast.success("PDF Shared Menu attached!");
-                                }, 1200);
+                                if (editingBooking) {
+                                  setShowEditInquiryDialog(false);
+                                  handleDirectConfirmInquiry(editingBooking);
+                                }
                               }}
-                              className="h-9 text-xs flex items-center gap-1.5"
+                              className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center gap-1.5 shadow-md shadow-emerald-600/20"
                             >
-                              {pdfUploading ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <Upload className="h-3.5 w-3.5" />
-                              )}
-                              Attach Shared Menu PDF
+                              <Fingerprint className="h-4 w-4 animate-pulse" /> Confirm Booking
                             </Button>
-                          ) : (
-                            <div className="flex items-center gap-2 bg-emerald-500/10 text-emerald-500 px-3 py-2 rounded-lg border border-emerald-500/20 text-xs font-semibold justify-between h-9">
-                              <span className="flex items-center gap-1 truncate">
-                                <Check className="h-3.5 w-3.5 flex-shrink-0" /> Menu PDF Attached
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => setUploadedPdfUrl(null)}
-                                className="text-xs text-rose-500 font-bold ml-1 hover:underline"
-                              >
-                                Remove
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Calculated Grand Total Preview */}
-                      <div className="bg-primary/10 rounded-xl p-3.5 border border-primary/20 flex justify-between items-center text-sm font-semibold">
-                        <span className="text-foreground">Calculated Grand Total:</span>
-                        <span className="text-xl font-extrabold text-primary">
-                          ₹{getEditBookingTotal().toFixed(2)}
-                        </span>
-                      </div>
-                    </div>
-                  )}
-
-                  <DialogFooter className="flex justify-between items-center gap-2 pt-4 border-t mt-4">
-                    {editStep === 1 ? (
-                      <>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() => setShowEditInquiryDialog(false)}
-                        >
-                          Cancel
-                        </Button>
-                        <div className="flex gap-2">
-                          <Button
-                            type="submit"
-                            variant="secondary"
-                            className="font-bold"
-                          >
-                            Save Inquiry Data
-                          </Button>
-                          <Button
-                            type="button"
-                            onClick={() => setEditStep(2)}
-                            className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold flex items-center gap-1.5"
-                          >
-                            Next: Event Customizations &rarr;
-                          </Button>
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() => setEditStep(1)}
-                        >
-                          &larr; Back to Step 1
-                        </Button>
-                        <Button
-                          type="submit"
-                          className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold"
-                        >
-                          Save All Inquiry & Customization Data
-                        </Button>
-                      </>
-                    )}
-                  </DialogFooter>
-                </form>
+                          </div>
+                        </DialogFooter>
+                      </form>
+                    </>
+                  );
+                })()}
               </DialogContent>
             </Dialog>
 
@@ -3333,7 +3376,7 @@ export default function BanquetHallPage() {
                               )}
                             </div>
 
-                            <div className="flex justify-end items-center gap-2 flex-wrap">
+                            <div className="flex justify-end items-center">
                               <Button
                                 onClick={() =>
                                   openEditInquiryModal(booking)
@@ -3343,28 +3386,6 @@ export default function BanquetHallPage() {
                               >
                                 <Pencil className="h-4.5 w-4.5" />
                                 Update Details
-                              </Button>
-
-                              <Button
-                                onClick={() =>
-                                  handleDirectConfirmInquiry(booking)
-                                }
-                                disabled={!canEdit}
-                                className="bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1.5 font-bold shadow-md shadow-emerald-600/10 py-1.5"
-                              >
-                                <Fingerprint className="h-4.5 w-4.5 animate-pulse" />{" "}
-                                Confirm Booking
-                              </Button>
-
-                              <Button
-                                variant="outline"
-                                size="icon"
-                                disabled={!canEdit}
-                                onClick={() => handleDeleteBooking(booking)}
-                                title="Delete Inquiry"
-                                className="border-rose-500/20 text-rose-500 hover:bg-rose-500/10 rounded-xl"
-                              >
-                                <Trash2 className="h-4.5 w-4.5" />
                               </Button>
                             </div>
                           </div>
