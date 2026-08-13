@@ -59,6 +59,7 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { Input } from "../../components/ui/input";
+import { DatePickerDDMMYYYY } from "../../components/ui/date-picker-ddmmyyyy";
 import { Label } from "../../components/ui/label";
 import {
   Select,
@@ -2202,19 +2203,17 @@ export default function RoomBookingPage() {
                 <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-gray-100 bg-indigo-50/40 p-2.5 rounded-lg border border-indigo-100">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-medium text-gray-700">From:</span>
-                    <Input
-                      type="date"
+                    <DatePickerDDMMYYYY
                       value={billStartDate}
-                      onChange={(e) => setBillStartDate(e.target.value)}
+                      onChange={(dateStr) => setBillStartDate(dateStr)}
                       className="h-8 text-xs bg-white border-gray-200 w-36"
                     />
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-medium text-gray-700">To:</span>
-                    <Input
-                      type="date"
+                    <DatePickerDDMMYYYY
                       value={billEndDate}
-                      onChange={(e) => setBillEndDate(e.target.value)}
+                      onChange={(dateStr) => setBillEndDate(dateStr)}
                       className="h-8 text-xs bg-white border-gray-200 w-36"
                     />
                   </div>
@@ -3122,13 +3121,11 @@ export default function RoomBookingPage() {
                     </div>
 
                     {isLaterCheckIn ? (
-                      // Later Check-in Case: Only allow selecting Date
-                      <Input
-                        type="date"
+                      // Later Check-in Case: Only allow selecting Date formatted in dd/mm/yyyy
+                      <DatePickerDDMMYYYY
                         min={new Date().toISOString().split("T")[0]}
                         value={getDateOnlyString(bookingForm.checkInTime)}
-                        onChange={(e) => {
-                          const selectedDate = e.target.value;
+                        onChange={(selectedDate) => {
                           if (!selectedDate) return;
                           const newCheckIn = `${selectedDate}T12:00`;
                           const d = new Date(selectedDate);
@@ -3141,7 +3138,6 @@ export default function RoomBookingPage() {
                             checkOutTime: newCheckOut,
                           }));
                         }}
-                        className="font-semibold text-indigo-900"
                       />
                     ) : (
                       // Normal Case: Only allow current date and time
@@ -3162,13 +3158,11 @@ export default function RoomBookingPage() {
                     <Label className="font-semibold">Check-out Date {isLaterCheckIn ? "" : "& Time"}</Label>
 
                     {isLaterCheckIn ? (
-                      // Later Check-in Case: Only allow selecting Date
-                      <Input
-                        type="date"
+                      // Later Check-in Case: Only allow selecting Date formatted in dd/mm/yyyy
+                      <DatePickerDDMMYYYY
                         min={getDateOnlyString(bookingForm.checkInTime) || new Date().toISOString().split("T")[0]}
                         value={getDateOnlyString(bookingForm.checkOutTime)}
-                        onChange={(e) => {
-                          const selectedDate = e.target.value;
+                        onChange={(selectedDate) => {
                           if (!selectedDate) return;
                           const newCheckOut = `${selectedDate}T12:00`;
                           setBookingForm((f) => ({
@@ -3176,7 +3170,6 @@ export default function RoomBookingPage() {
                             checkOutTime: newCheckOut,
                           }));
                         }}
-                        className="font-semibold text-indigo-900"
                       />
                     ) : (
                       // Normal Case: Pick Check-out Date & Time
