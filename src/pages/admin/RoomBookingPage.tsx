@@ -80,6 +80,7 @@ import {
 import { Textarea } from "../../components/ui/textarea";
 import { roomsApi } from "../../lib/api/rooms";
 import { settingsApi } from "../../lib/api/settings";
+import { approvalApi } from "../../lib/api/approvals";
 import { useAuth } from "../../lib/AuthContext";
 
 interface RoomType {
@@ -345,6 +346,40 @@ export default function RoomBookingPage() {
     } catch (error: any) {
       console.error("Error updating final bill:", error);
       toast.error(error.response?.data?.error || "Failed to update final bill");
+    } finally {
+      setSubmittingFinalBill(false);
+    }
+  };
+
+  const handleSendBillApproval = async () => {
+    if (!editingBillBooking || submittingFinalBill) return;
+    try {
+      setSubmittingFinalBill(true);
+      const newTotal = parseFloat(finalBillForm.totalAmount) || 0;
+      const newAdvance = parseFloat(finalBillForm.advanceAmount) || 0;
+      const roomNum = editingBillBooking.room?.roomNumber || editingBillBooking.roomId;
+
+      await approvalApi.createApproval({
+        title: `Bill Adjustment Request: Room ${roomNum}`,
+        type: "BILL_EDIT",
+        requestedBy: "Staff User",
+        details: `Requested total stay bill modification from ₹${editingBillBooking.totalAmount} to ₹${newTotal}. Advance: ₹${newAdvance}. Reason: ${finalBillForm.notes.trim() || "Staff bill modification request"}`,
+        amount: newTotal,
+        actionData: {
+          bookingId: editingBillBooking.id,
+          newTotal,
+          newAdvance,
+          reason: finalBillForm.notes.trim(),
+        },
+      });
+
+      toast.success("Bill adjustment request sent for Admin Approval!");
+      setEditFinalBillOpen(false);
+    } catch (error: any) {
+      console.error("Error submitting approval request:", error);
+      toast.error(
+        error.response?.data?.message || "Failed to submit approval request",
+      );
     } finally {
       setSubmittingFinalBill(false);
     }
@@ -4204,28 +4239,43 @@ export default function RoomBookingPage() {
               </div>
             )}
 
-            <DialogFooter className="flex gap-2">
+            <DialogFooter className="flex flex-col sm:flex-row gap-2">
               <Button
                 variant="outline"
                 onClick={() => setEditFinalBillOpen(false)}
                 disabled={submittingFinalBill}
+                className="w-full sm:w-auto"
               >
                 Cancel
               </Button>
               <Button
-                onClick={handleSaveFinalBill}
+                variant="outline"
+                onClick={handleSendBillApproval}
                 disabled={submittingFinalBill}
-                className="bg-indigo-600 hover:bg-indigo-700 font-bold"
+                className="border-amber-400 text-amber-900 hover:bg-amber-50 font-bold flex items-center justify-center gap-1.5 w-full sm:w-auto"
               >
-                {submittingFinalBill ? (
-                  <>
-                    <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
-                    Saving...
-                  </>
-                ) : (
-                  "Save Final Bill"
-                )}
+                <Clock className="h-4 w-4 text-amber-600" />
+                Send for Admin Approval
               </Button>
+              {isAuthenticated && (
+                <Button
+                  onClick={handleSaveFinalBill}
+                  disabled={submittingFinalBill}
+                  className="bg-indigo-600 hover:bg-indigo-700 font-bold flex items-center justify-center gap-1.5 w-full sm:w-auto"
+                >
+                  {submittingFinalBill ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+                      Saving...
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle className="h-4 w-4" />
+                      Save & Update Directly
+                    </>
+                  )}
+                </Button>
+              )}
             </DialogFooter>
           </DialogContent>
         </Dialog>
