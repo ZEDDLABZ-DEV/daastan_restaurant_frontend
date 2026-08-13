@@ -294,6 +294,62 @@ export default function RoomBookingPage() {
   const [fingerprintScanning, setFingerprintScanning] = useState(false);
   const [fingerprintSuccess, setFingerprintSuccess] = useState(false);
 
+  // Edit Final Bill State (Admin)
+  const [editFinalBillOpen, setEditFinalBillOpen] = useState(false);
+  const [editingBillBooking, setEditingBillBooking] = useState<RoomBooking | null>(null);
+  const [finalBillForm, setFinalBillForm] = useState({
+    totalAmount: "",
+    advanceAmount: "",
+    notes: "",
+  });
+  const [submittingFinalBill, setSubmittingFinalBill] = useState(false);
+
+  const openEditFinalBill = (booking: RoomBooking) => {
+    setEditingBillBooking(booking);
+    setFinalBillForm({
+      totalAmount: (booking.totalAmount || 0).toString(),
+      advanceAmount: (booking.advanceAmount || 0).toString(),
+      notes: "",
+    });
+    setEditFinalBillOpen(true);
+  };
+
+  const handleSaveFinalBill = async () => {
+    if (!editingBillBooking || submittingFinalBill) return;
+    try {
+      setSubmittingFinalBill(true);
+      const newTotal = parseFloat(finalBillForm.totalAmount) || 0;
+      const newAdvance = parseFloat(finalBillForm.advanceAmount) || 0;
+
+      let updatedNotes = editingBillBooking.notes || "";
+      if (finalBillForm.notes.trim()) {
+        updatedNotes = updatedNotes
+          ? `${updatedNotes}\n[Bill Updated by Admin: ${finalBillForm.notes.trim()}]`
+          : `[Bill Updated by Admin: ${finalBillForm.notes.trim()}]`;
+      }
+
+      const updated = await roomsApi.updateRoomBooking(editingBillBooking.id, {
+        totalAmount: newTotal,
+        advanceAmount: newAdvance,
+        notes: updatedNotes,
+      });
+
+      toast.success("Final bill updated successfully!");
+      setBookings((prev) =>
+        prev.map((b) => (b.id === editingBillBooking.id ? { ...b, ...updated } : b)),
+      );
+      if (selectedBooking && selectedBooking.id === editingBillBooking.id) {
+        setSelectedBooking((prev) => (prev ? { ...prev, ...updated } : null));
+      }
+      setEditFinalBillOpen(false);
+    } catch (error: any) {
+      console.error("Error updating final bill:", error);
+      toast.error(error.response?.data?.error || "Failed to update final bill");
+    } finally {
+      setSubmittingFinalBill(false);
+    }
+  };
+
   // Global GST settings state
   const [gstPercentage, setGstPercentage] = useState<number>(18);
   const [isGlobalGstApplicable, setIsGlobalGstApplicable] = useState<boolean>(true);
@@ -2434,6 +2490,17 @@ export default function RoomBookingPage() {
                             <Eye className="h-3.5 w-3.5 mr-1" />
                             Details
                           </Button>
+                          {isAuthenticated && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-8 text-xs font-medium border-amber-300 text-amber-900 hover:bg-amber-50"
+                              onClick={() => openEditFinalBill(booking)}
+                            >
+                              <Pencil className="h-3.5 w-3.5 mr-1 text-amber-600" />
+                              Edit Bill
+                            </Button>
+                          )}
                         </div>
                       </CardContent>
                     </Card>
@@ -3951,9 +4018,23 @@ export default function RoomBookingPage() {
                     </span>
                   </div>
                   <div className="border-t border-indigo-800/60 pt-3 flex items-center justify-between">
-                    <span className="text-base text-indigo-100 font-semibold">
-                      Grand Total Stay Charge
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-base text-indigo-100 font-semibold">
+                        Grand Total Stay Charge
+                      </span>
+                      {isAuthenticated && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => openEditFinalBill(selectedBooking)}
+                          className="text-xs text-indigo-200 hover:text-white hover:bg-indigo-800/80 h-7 px-2 font-medium border border-indigo-700/60 flex items-center gap-1 transition-colors"
+                          title="Edit final bill amount (Admin)"
+                        >
+                          <Pencil className="h-3 w-3 text-indigo-300" />
+                          Edit Bill
+                        </Button>
+                      )}
+                    </div>
                     <span className="text-2xl font-extrabold text-white">
                       {formatPrice(selectedBooking.totalAmount)}
                     </span>
@@ -4030,12 +4111,120 @@ export default function RoomBookingPage() {
                     Edit Booking Details
                   </Button>
                 )}
+                {isAuthenticated && selectedBooking && (
+                  <Button
+                    variant="outline"
+                    className="border-amber-300 text-amber-900 hover:bg-amber-50 flex items-center gap-1.5 font-medium"
+                    onClick={() => {
+                      openEditFinalBill(selectedBooking);
+                    }}
+                  >
+                    <Receipt className="h-4 w-4 text-amber-600" />
+                    Edit Final Bill
+                  </Button>
+                )}
               </div>
               <Button
                 variant="outline"
                 onClick={() => setViewBookingDialogOpen(false)}
               >
                 Close
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Edit Final Bill Dialog (Admin Override) */}
+        <Dialog open={editFinalBillOpen} onOpenChange={setEditFinalBillOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="text-lg font-bold flex items-center gap-2 text-indigo-900">
+                <Receipt className="h-5 w-5 text-indigo-600" />
+                Edit Final Bill (Admin Override)
+              </DialogTitle>
+              <DialogDescription className="text-xs">
+                Modify the total stay charge or advance deposit for this booking.
+              </DialogDescription>
+            </DialogHeader>
+
+            {editingBillBooking && (
+              <div className="space-y-4 py-2">
+                <div className="p-3 bg-indigo-50/70 border border-indigo-100 rounded-lg text-xs space-y-1">
+                  <p className="font-bold text-indigo-950">
+                    Room {editingBillBooking.room?.roomNumber} • Booking #:{" "}
+                    {formatBookingNumber(editingBillBooking.id, editingBillBooking.bookingType)}
+                  </p>
+                  <p className="text-gray-600">
+                    Guest: <span className="font-semibold text-gray-800">{editingBillBooking.customerName}</span> ({editingBillBooking.customerPhone})
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">Grand Total Stay Charge (₹)</Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    value={finalBillForm.totalAmount}
+                    onChange={(e) =>
+                      setFinalBillForm({ ...finalBillForm, totalAmount: e.target.value })
+                    }
+                    placeholder="Enter total bill amount"
+                    className="font-bold text-base text-indigo-900"
+                  />
+                  <p className="text-[11px] text-muted-foreground">
+                    Adjusting this updates the grand total charge for the room stay.
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">Advance Deposit Paid (₹)</Label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    value={finalBillForm.advanceAmount}
+                    onChange={(e) =>
+                      setFinalBillForm({ ...finalBillForm, advanceAmount: e.target.value })
+                    }
+                    placeholder="Enter advance deposit"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold">Reason for Bill Adjustment (Notes)</Label>
+                  <Textarea
+                    value={finalBillForm.notes}
+                    onChange={(e) =>
+                      setFinalBillForm({ ...finalBillForm, notes: e.target.value })
+                    }
+                    placeholder="e.g. Special Admin Discount / Extra Bedding waived"
+                    className="text-xs"
+                    rows={2}
+                  />
+                </div>
+              </div>
+            )}
+
+            <DialogFooter className="flex gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setEditFinalBillOpen(false)}
+                disabled={submittingFinalBill}
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={handleSaveFinalBill}
+                disabled={submittingFinalBill}
+                className="bg-indigo-600 hover:bg-indigo-700 font-bold"
+              >
+                {submittingFinalBill ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  "Save Final Bill"
+                )}
               </Button>
             </DialogFooter>
           </DialogContent>
