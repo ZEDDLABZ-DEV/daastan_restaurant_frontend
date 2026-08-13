@@ -59,7 +59,7 @@ import {
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu";
 import { Input } from "../../components/ui/input";
-import { DatePickerDDMMYYYY } from "../../components/ui/date-picker-ddmmyyyy";
+import { DatePickerDDMMYYYY, DateTimePickerDDMMYYYY } from "../../components/ui/date-picker-ddmmyyyy";
 import { Label } from "../../components/ui/label";
 import {
   Select,
@@ -3140,11 +3140,10 @@ export default function RoomBookingPage() {
                         }}
                       />
                     ) : (
-                      // Normal Case: Only allow current date and time
+                      // Normal Case: Only allow current date and time formatted in dd/mm/yyyy
                       <div className="space-y-1">
                         <Input
-                          type="datetime-local"
-                          value={getCurrentLocalDateTime()}
+                          value={formatDateTime(getCurrentLocalDateTime())}
                           disabled
                           className="bg-gray-100 text-gray-700 font-semibold cursor-not-allowed border-gray-300"
                         />
@@ -3172,15 +3171,14 @@ export default function RoomBookingPage() {
                         }}
                       />
                     ) : (
-                      // Normal Case: Pick Check-out Date & Time
-                      <Input
-                        type="datetime-local"
+                      // Normal Case: Pick Check-out Date & Time formatted in dd/mm/yyyy
+                      <DateTimePickerDDMMYYYY
                         min={getCurrentLocalDateTime()}
                         value={bookingForm.checkOutTime}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           setBookingForm({
                             ...bookingForm,
-                            checkOutTime: e.target.value,
+                            checkOutTime: val,
                           })
                         }
                       />
