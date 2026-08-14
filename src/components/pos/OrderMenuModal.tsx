@@ -5,11 +5,12 @@ import { menusApi } from '../../lib/api/menus';
 import { itemsApi } from '../../lib/api/items';
 import { roomsApi } from '../../lib/api/rooms';
 import { cartApi, CartItem } from '../../lib/api/cart';
+import { ordersApi, WaiterOrder } from '../../lib/api/orders';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { toast } from 'sonner';
-import { Plus, Minus, Trash2 } from 'lucide-react';
+import { Plus, Minus, Trash2, Receipt } from 'lucide-react';
 
 interface OrderMenuModalProps {
   open: boolean;
@@ -30,6 +31,9 @@ export default function OrderMenuModal({ open, onOpenChange, tableId, roomId, me
   const [loading, setLoading] = useState(true);
   const [placingOrder, setPlacingOrder] = useState(false);
   const [activeIncludedMeals, setActiveIncludedMeals] = useState<string[]>(includedMeals || []);
+  const [existingOrders, setExistingOrders] = useState<WaiterOrder[]>([]);
+  const [showExistingOrdersModal, setShowExistingOrdersModal] = useState(false);
+  const [loadingExistingOrders, setLoadingExistingOrders] = useState(false);
 
   const quantityRef = useRef<HTMLInputElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -40,10 +44,59 @@ export default function OrderMenuModal({ open, onOpenChange, tableId, roomId, me
     setQuantityInput(1);
     fetchMenuItems();
     fetchCart();
+    fetchExistingOrders();
     if (roomId) {
       fetchRoomBookingDetails();
     }
   }, [open, menuId, tableId, roomId, includedMeals]);
+
+  const fetchExistingOrders = async () => {
+    try {
+      setLoadingExistingOrders(true);
+      const allOrders = await ordersApi.getAll();
+      let filtered: WaiterOrder[] = [];
+
+      if (roomId) {
+        let activeCheckInTime: number | null = null;
+        try {
+          const activeBookings = await roomsApi.getRoomBookings('ACTIVE');
+          const activeBooking = activeBookings.find((b: any) => b.roomId === roomId || b.room?.id === roomId);
+          if (activeBooking) {
+            const checkInDate = activeBooking.checkInTime || activeBooking.createdAt;
+            if (checkInDate) {
+              // 5 minutes buffer before check-in timestamp
+              activeCheckInTime = new Date(checkInDate).getTime() - 5 * 60 * 1000;
+            }
+          }
+        } catch {
+          console.log('Failed to fetch active room booking check-in date');
+        }
+
+        filtered = allOrders.filter((o: any) => {
+          const isSameRoom = o.roomId === roomId || o.room?.id === roomId;
+          if (!isSameRoom) return false;
+          if (activeCheckInTime) {
+            return new Date(o.createdAt).getTime() >= activeCheckInTime;
+          }
+          return true;
+        });
+      } else if (tableId) {
+        filtered = allOrders.filter(
+          (o: any) => o.tableId === tableId || o.table?.id === tableId
+        );
+      }
+
+      filtered.sort(
+        (a: any, b: any) =>
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      );
+      setExistingOrders(filtered);
+    } catch (err) {
+      console.error('Failed to fetch orders for booking:', err);
+    } finally {
+      setLoadingExistingOrders(false);
+    }
+  };
 
   const fetchRoomBookingDetails = async () => {
     if (includedMeals && includedMeals.length > 0) {
@@ -247,13 +300,25 @@ export default function OrderMenuModal({ open, onOpenChange, tableId, roomId, me
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-5xl w-full p-0 overflow-hidden">
         <DialogHeader className="p-6 border-b">
-          <DialogTitle className="flex items-center justify-between">
-            <span>New Order - {roomId ? 'Room' : 'Table'} {roomId || tableId}</span>
-            {activeIncludedMeals.length > 0 && (
-              <span className="text-xs font-normal text-indigo-700 bg-indigo-50 border border-indigo-100 px-2.5 py-1 rounded-full">
-                Included Meals: {activeIncludedMeals.map(m => m.charAt(0).toUpperCase() + m.slice(1)).join(', ')}
-              </span>
-            )}
+          <DialogTitle className="flex items-center justify-between pr-8">
+            <div className="flex items-center gap-3">
+              <span>New Order - {roomId ? 'Room' : 'Table'} {roomId || tableId}</span>
+              {activeIncludedMeals.length > 0 && (
+                <span className="text-xs font-normal text-indigo-700 bg-indigo-50 border border-indigo-100 px-2.5 py-1 rounded-full">
+                  Included Meals: {activeIncludedMeals.map(m => m.charAt(0).toUpperCase() + m.slice(1)).join(', ')}
+                </span>
+              )}
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShowExistingOrdersModal(true)}
+              className="bg-indigo-50/80 border-indigo-200 text-indigo-700 hover:bg-indigo-100 font-bold transition-all shadow-sm"
+            >
+              <Receipt className="h-4 w-4 mr-1.5 text-indigo-600" />
+              Orders ({existingOrders.length})
+            </Button>
           </DialogTitle>
         </DialogHeader>
         <div className="flex flex-col md:flex-row h-[70vh]">
@@ -452,6 +517,82 @@ export default function OrderMenuModal({ open, onOpenChange, tableId, roomId, me
           </div>
         </div>
       </DialogContent>
+
+      {/* Existing Orders Modal Popup */}
+      <Dialog open={showExistingOrdersModal} onOpenChange={setShowExistingOrdersModal}>
+        <DialogContent className="max-w-2xl w-full p-6">
+          <DialogHeader className="pb-4 border-b">
+            <DialogTitle className="flex items-center justify-between">
+              <span className="flex items-center gap-2 text-xl font-bold text-gray-900">
+                <Receipt className="h-5 w-5 text-indigo-600" />
+                Orders for {roomId ? `Room ${roomId}` : `Table ${tableId}`}
+              </span>
+              <span className="text-xs font-extrabold bg-indigo-100 text-indigo-800 px-2.5 py-1 rounded-full border border-indigo-200">
+                {existingOrders.length} Order{existingOrders.length !== 1 ? 's' : ''}
+              </span>
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="max-h-[60vh] overflow-y-auto space-y-4 pt-4">
+            {loadingExistingOrders ? (
+              <div className="py-12 text-center text-gray-400">Loading orders...</div>
+            ) : existingOrders.length === 0 ? (
+              <div className="py-12 text-center text-gray-500 space-y-2">
+                <Receipt className="h-12 w-12 mx-auto text-gray-300" />
+                <p className="font-semibold text-base text-gray-700">No orders found for this booking</p>
+                <p className="text-xs text-gray-400">There are currently no orders placed for the current booking.</p>
+              </div>
+            ) : (
+              existingOrders.map((order) => (
+                <div key={order.id} className="p-4 rounded-xl border border-gray-200 bg-white shadow-sm space-y-3 hover:border-indigo-200 transition-all">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="font-extrabold text-gray-900 text-base">Order #{order.id}</span>
+                      <span className="text-xs text-gray-500 ml-3">
+                        {new Date(order.createdAt).toLocaleString('en-IN', {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          hour12: true
+                        })}
+                      </span>
+                    </div>
+                    <span className={`px-2.5 py-0.5 text-xs font-bold rounded-full border ${
+                      order.status === 'COMPLETED' ? 'bg-green-50 text-green-700 border-green-200' :
+                      order.status === 'CANCELLED' ? 'bg-red-50 text-red-700 border-red-200' :
+                      order.status === 'DELIVERED' || order.status === 'READY' ? 'bg-blue-50 text-blue-700 border-blue-200' :
+                      'bg-amber-50 text-amber-800 border-amber-200'
+                    }`}>
+                      {order.status}
+                    </span>
+                  </div>
+
+                  <div className="divide-y divide-gray-100 border-t border-b py-2 space-y-1.5">
+                    {order.orderItems?.map((item: any) => (
+                      <div key={item.id} className="flex justify-between items-center text-xs py-0.5">
+                        <span className="font-medium text-gray-800">
+                          {item.quantity}x {item.item?.name || `Item #${item.itemId}`}
+                          {item.isHalfPortion ? ' (Half)' : ''}
+                        </span>
+                        <span className="font-semibold text-gray-900">
+                          ₹{(Number(item.price) * item.quantity).toFixed(2)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="flex justify-between items-center pt-1 font-bold text-sm">
+                    <span className="text-gray-600">Total Order Amount</span>
+                    <span className="text-indigo-900 text-base font-extrabold">₹{Number(order.total).toFixed(2)}</span>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </Dialog>
   );
 } 
