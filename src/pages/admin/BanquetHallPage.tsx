@@ -386,6 +386,39 @@ export default function BanquetHallPage() {
     printWindow.document.close();
   };
 
+  const handlePrintInvoice = (booking: any) => {
+    if (!booking) return;
+    let extras = booking.extras;
+    if (typeof extras === "string") {
+      try {
+        extras = JSON.parse(extras);
+      } catch (e) {
+        extras = {};
+      }
+    }
+
+    const invoiceData = {
+      invoiceNumber: `INQ-${booking.id || Date.now().toString().slice(-4)}`,
+      date: booking.createdAt || new Date().toISOString(),
+      customerName: booking.customerName || "",
+      customerPhone: booking.customerPhone || "",
+      hallName: booking.hall?.name || "Banquet Hall",
+      eventType: booking.eventType || "Banquet Event",
+      guestCount: booking.guestCount || 0,
+      basePrice: parseFloat(booking.hall?.basePrice?.toString() || "0"),
+      pricePerPlate: parseFloat(booking.pricePerPerson?.toString() || "0"),
+      extras: extras || {},
+      discount: 0,
+      advancePaid: parseFloat(booking.advancePayment?.toString() || "0"),
+      totalAmount: booking.totalAmount || 0,
+      netPayable:
+        (booking.totalAmount || 0) -
+        parseFloat(booking.advancePayment?.toString() || "0"),
+    };
+
+    printBanquetInvoice(invoiceData);
+  };
+
   // Helper datetime functions
   const getCurrentLocalDateTime = () => {
     const d = new Date();
@@ -440,6 +473,10 @@ export default function BanquetHallPage() {
   };
 
   const [bookingForm, setBookingForm] = useState(getInitialBookingForm());
+  const [submittingInquiry, setSubmittingInquiry] = useState(false);
+  const [selectedSideBooking, setSelectedSideBooking] = useState<any | null>(
+    null,
+  );
 
   const [hallForm, setHallForm] = useState({
     name: "",
@@ -628,7 +665,9 @@ export default function BanquetHallPage() {
 
   const handleBookingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingInquiry) return;
     try {
+      setSubmittingInquiry(true);
       const selectedHall = halls.find(
         (h) => h.id === parseInt(bookingForm.hallId),
       );
@@ -714,6 +753,8 @@ export default function BanquetHallPage() {
     } catch (error: any) {
       console.error("Error creating booking:", error);
       toast.error(error.response?.data?.error || "Failed to create inquiry");
+    } finally {
+      setSubmittingInquiry(false);
     }
   };
 
@@ -3872,7 +3913,12 @@ export default function BanquetHallPage() {
                               (booking) => (
                                 <div
                                   key={booking.id}
-                                  className="p-3.5 border border-accent/15 rounded-xl bg-background/80 hover:bg-background transition-all shadow-sm space-y-2"
+                                  onClick={() => setSelectedSideBooking(booking)}
+                                  className={`p-3.5 border rounded-xl transition-all shadow-sm space-y-2 cursor-pointer ${
+                                    selectedSideBooking?.id === booking.id
+                                      ? "border-primary bg-primary/10 ring-2 ring-primary/20"
+                                      : "border-accent/15 bg-background/80 hover:bg-background hover:border-primary/40"
+                                  }`}
                                 >
                                   <div className="flex items-start justify-between">
                                     <div>
@@ -3917,202 +3963,301 @@ export default function BanquetHallPage() {
               </div>
 
               <div>
-                <Card className="border-accent/10 shadow-xl flex flex-col h-full bg-gradient-to-br from-card to-accent/5">
-                  <CardHeader className="bg-accent/5 border-b pb-3">
-                    <CardTitle className="text-lg flex items-center gap-2">
-                      <Plus className="h-5 w-5 text-primary" />
-                      New Guest Inquiry
-                    </CardTitle>
-                    <CardDescription className="text-xs">
-                      {selectedDate
-                        ? `Date: ${format(selectedDate, "dd/MM/yyyy")}`
-                        : "Setup new guest inquiry"}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="p-4 flex-1 overflow-y-auto">
-                    <form onSubmit={handleBookingSubmit} className="space-y-3">
+                {selectedSideBooking ? (
+                  /* Selected Event Details Side Card */
+                  <Card className="border-primary/30 shadow-xl flex flex-col h-full bg-gradient-to-br from-card to-primary/5">
+                    <CardHeader className="bg-primary/10 border-b pb-3 flex flex-row items-center justify-between">
                       <div>
-                        <Label className="text-xs font-semibold">
-                          Select Banquet Hall
-                        </Label>
-                        <Select
-                          value={bookingForm.hallId}
-                          onValueChange={(value) =>
-                            setBookingForm({ ...bookingForm, hallId: value })
-                          }
-                        >
-                          <SelectTrigger className="mt-1 h-9 text-xs">
-                            <SelectValue placeholder="Choose a hall" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {halls.map((hall) => (
-                              <SelectItem
-                                key={hall.id}
-                                value={hall.id.toString()}
-                              >
-                                {hall.name} (Cap: {hall.capacity})
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                        <CardTitle className="text-lg font-bold flex items-center gap-2 text-indigo-950">
+                          {selectedSideBooking.eventType || "Banquet Event"}
+                        </CardTitle>
+                        <CardDescription className="text-xs font-medium text-primary">
+                          {selectedSideBooking.hall?.name} • Booking #{selectedSideBooking.id}
+                        </CardDescription>
                       </div>
-
-                      <div>
-                        <Label
-                          htmlFor="sideEventType"
-                          className="text-xs font-semibold"
-                        >
-                          Event Description
-                        </Label>
-                        <Input
-                          id="sideEventType"
-                          value={bookingForm.eventType}
-                          onChange={(e) =>
-                            setBookingForm({
-                              ...bookingForm,
-                              eventType: e.target.value,
-                            })
-                          }
-                          placeholder="e.g. Wedding Sangeet / Corporate AGM"
-                          className="mt-1 h-9 text-xs"
-                          required
-                        />
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2.5">
-                        <div>
-                          <Label
-                            htmlFor="sideCustomerName"
-                            className="text-xs font-semibold"
-                          >
-                            Guest Name
-                          </Label>
-                          <Input
-                            id="sideCustomerName"
-                            value={bookingForm.customerName}
-                            onChange={(e) =>
-                              setBookingForm({
-                                ...bookingForm,
-                                customerName: e.target.value,
-                              })
-                            }
-                            placeholder="Guest name"
-                            className="mt-1 h-9 text-xs"
-                            required
-                          />
+                      {getStatusBadge(selectedSideBooking.status)}
+                    </CardHeader>
+                    <CardContent className="p-4 flex-1 space-y-4 overflow-y-auto">
+                      <div className="bg-background/80 border border-accent/15 p-3 rounded-xl space-y-2">
+                        <div className="flex justify-between items-center text-xs">
+                          <span className="text-muted-foreground font-semibold">Guest Name:</span>
+                          <span className="font-bold text-foreground">{selectedSideBooking.customerName}</span>
                         </div>
-                        <div>
-                          <Label
-                            htmlFor="sideCustomerPhone"
-                            className="text-xs font-semibold"
-                          >
-                            Phone Number
-                          </Label>
-                          <Input
-                            id="sideCustomerPhone"
-                            type="tel"
-                            inputMode="numeric"
-                            value={bookingForm.customerPhone}
-                            onChange={(e) =>
-                              setBookingForm({
-                                ...bookingForm,
-                                customerPhone: e.target.value.replace(
-                                  /\D/g,
-                                  "",
-                                ),
-                              })
-                            }
-                            placeholder="Phone"
-                            className="mt-1 h-9 text-xs"
-                            required
-                          />
+                        <div className="flex justify-between items-center text-xs">
+                          <span className="text-muted-foreground font-semibold">Phone:</span>
+                          <span className="font-bold text-foreground flex items-center gap-1">
+                            <Phone className="h-3 w-3 text-primary" /> {selectedSideBooking.customerPhone}
+                          </span>
+                        </div>
+                        <div className="flex justify-between items-center text-xs">
+                          <span className="text-muted-foreground font-semibold">Guest Count:</span>
+                          <span className="font-bold text-foreground">{selectedSideBooking.guestCount || 0} Guests</span>
                         </div>
                       </div>
 
-                      <div>
-                        <Label
-                          htmlFor="sideGuestCount"
-                          className="text-xs font-semibold"
-                        >
-                          Guest Count
-                        </Label>
-                        <Input
-                          id="sideGuestCount"
-                          type="number"
-                          value={bookingForm.guestCount}
-                          onChange={(e) =>
-                            setBookingForm({
-                              ...bookingForm,
-                              guestCount: e.target.value,
-                            })
-                          }
-                          placeholder="e.g. 150"
-                          className="mt-1 h-9 text-xs"
-                          required
-                        />
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2.5">
-                        <div>
-                          <Label
-                            htmlFor="sideStartDate"
-                            className="text-xs font-semibold"
-                          >
-                            Start Date & Time
-                          </Label>
-                          <DateTimePickerDDMMYYYY
-                            value={bookingForm.startDate}
-                            onChange={(startVal) => {
-                              const endVal = calculateDefaultEndTime(startVal);
-                              setBookingForm({
-                                ...bookingForm,
-                                startDate: startVal,
-                                endDate: endVal || bookingForm.endDate,
-                              });
-                            }}
-                            className="mt-1 h-9 text-xs"
-                          />
-                        </div>
-                        <div>
-                          <Label
-                            htmlFor="sideEndDate"
-                            className="text-xs font-semibold"
-                          >
-                            End Date & Time
-                          </Label>
-                          <DateTimePickerDDMMYYYY
-                            value={bookingForm.endDate}
-                            onChange={(endVal) =>
-                              setBookingForm({
-                                ...bookingForm,
-                                endDate: endVal,
-                              })
-                            }
-                            className="mt-1 h-9 text-xs"
-                          />
+                      <div className="bg-background/80 border border-accent/15 p-3 rounded-xl space-y-2">
+                        <div className="text-[11px] font-bold text-muted-foreground uppercase">Schedule & Timing</div>
+                        <div className="text-xs font-semibold text-foreground">
+                          {formatBookingRange(selectedSideBooking)}
                         </div>
                       </div>
 
-                      <div className="pt-2 flex gap-2">
-                        <Button
-                          type="submit"
-                          className="flex-1 shadow-md font-bold text-xs h-9"
-                        >
-                          <Plus className="mr-1.5 h-4 w-4" /> Save Inquiry
-                        </Button>
+                      <div className="bg-indigo-50/70 border border-indigo-100 p-3 rounded-xl space-y-2 text-xs">
+                        <div className="flex justify-between items-center">
+                          <span className="text-gray-600 font-medium">Total Amount:</span>
+                          <span className="font-bold text-indigo-950">₹{Number(selectedSideBooking.totalAmount || 0).toLocaleString("en-IN")}</span>
+                        </div>
+                        <div className="flex justify-between items-center">
+                          <span className="text-gray-600 font-medium">Advance Paid:</span>
+                          <span className="font-bold text-emerald-700">₹{Number(selectedSideBooking.advancePayment || 0).toLocaleString("en-IN")}</span>
+                        </div>
+                        <div className="flex justify-between items-center border-t border-indigo-100 pt-1.5 font-bold">
+                          <span className="text-gray-700">Pending Balance:</span>
+                          <span className="text-rose-600">₹{(Number(selectedSideBooking.totalAmount || 0) - Number(selectedSideBooking.advancePayment || 0)).toLocaleString("en-IN")}</span>
+                        </div>
+                      </div>
+
+                      {selectedSideBooking.notes && (
+                        <div className="bg-accent/5 p-2.5 rounded-lg border text-xs space-y-1">
+                          <div className="font-semibold text-muted-foreground text-[11px]">Notes / Instructions:</div>
+                          <p className="text-foreground whitespace-pre-wrap">{selectedSideBooking.notes}</p>
+                        </div>
+                      )}
+
+                      <div className="pt-2 space-y-2">
+                        <div className="flex gap-2">
+                          <Button
+                            type="button"
+                            onClick={() => openEditInquiryModal(selectedSideBooking)}
+                            className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs h-9"
+                          >
+                            <Pencil className="mr-1.5 h-3.5 w-3.5" /> Edit Event
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => handlePrintInvoice(selectedSideBooking)}
+                            className="text-xs h-9 font-semibold"
+                          >
+                            <Printer className="mr-1.5 h-3.5 w-3.5 text-primary" /> Print Slip
+                          </Button>
+                        </div>
                         <Button
                           type="button"
-                          variant="outline"
-                          onClick={() => setShowBookingDialog(true)}
-                          className="text-xs h-9 px-2.5"
-                          title="Open detailed configuration options"
+                          variant="ghost"
+                          onClick={() => setSelectedSideBooking(null)}
+                          className="w-full text-xs text-muted-foreground hover:text-foreground h-8 font-semibold"
                         >
-                          Full Form
+                          <Plus className="mr-1.5 h-3.5 w-3.5 text-primary" /> + Create New Guest Inquiry
                         </Button>
                       </div>
-                    </form>
-                  </CardContent>
-                </Card>
+                    </CardContent>
+                  </Card>
+                ) : (
+                  /* New Guest Inquiry Side Card */
+                  <Card className="border-accent/10 shadow-xl flex flex-col h-full bg-gradient-to-br from-card to-accent/5">
+                    <CardHeader className="bg-accent/5 border-b pb-3">
+                      <CardTitle className="text-lg flex items-center gap-2">
+                        <Plus className="h-5 w-5 text-primary" />
+                        New Guest Inquiry
+                      </CardTitle>
+                      <CardDescription className="text-xs">
+                        {selectedDate
+                          ? `Date: ${format(selectedDate, "dd/MM/yyyy")}`
+                          : "Setup new guest inquiry"}
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="p-4 flex-1 overflow-y-auto">
+                      <form onSubmit={handleBookingSubmit} className="space-y-3">
+                        <div>
+                          <Label className="text-xs font-semibold">
+                            Select Banquet Hall
+                          </Label>
+                          <Select
+                            value={bookingForm.hallId}
+                            onValueChange={(value) =>
+                              setBookingForm({ ...bookingForm, hallId: value })
+                            }
+                          >
+                            <SelectTrigger className="mt-1 h-9 text-xs">
+                              <SelectValue placeholder="Choose a hall" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {halls.map((hall) => (
+                                <SelectItem
+                                  key={hall.id}
+                                  value={hall.id.toString()}
+                                >
+                                  {hall.name} (Cap: {hall.capacity})
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div>
+                          <Label
+                            htmlFor="sideEventType"
+                            className="text-xs font-semibold"
+                          >
+                            Event Description
+                          </Label>
+                          <Input
+                            id="sideEventType"
+                            value={bookingForm.eventType}
+                            onChange={(e) =>
+                              setBookingForm({
+                                ...bookingForm,
+                                eventType: e.target.value,
+                              })
+                            }
+                            placeholder="e.g. Wedding Sangeet / Corporate AGM"
+                            className="mt-1 h-9 text-xs"
+                            required
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <div>
+                            <Label
+                              htmlFor="sideCustomerName"
+                              className="text-xs font-semibold"
+                            >
+                              Guest Name
+                            </Label>
+                            <Input
+                              id="sideCustomerName"
+                              value={bookingForm.customerName}
+                              onChange={(e) =>
+                                setBookingForm({
+                                  ...bookingForm,
+                                  customerName: e.target.value,
+                                })
+                              }
+                              placeholder="Guest name"
+                              className="mt-1 h-9 text-xs"
+                              required
+                            />
+                          </div>
+                          <div>
+                            <Label
+                              htmlFor="sideCustomerPhone"
+                              className="text-xs font-semibold"
+                            >
+                              Phone Number
+                            </Label>
+                            <Input
+                              id="sideCustomerPhone"
+                              type="tel"
+                              inputMode="numeric"
+                              value={bookingForm.customerPhone}
+                              onChange={(e) =>
+                                setBookingForm({
+                                  ...bookingForm,
+                                  customerPhone: e.target.value.replace(
+                                    /\D/g,
+                                    "",
+                                  ),
+                                })
+                              }
+                              placeholder="Phone"
+                              className="mt-1 h-9 text-xs"
+                              required
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <Label
+                            htmlFor="sideGuestCount"
+                            className="text-xs font-semibold"
+                          >
+                            Guest Count
+                          </Label>
+                          <Input
+                            id="sideGuestCount"
+                            type="number"
+                            value={bookingForm.guestCount}
+                            onChange={(e) =>
+                              setBookingForm({
+                                ...bookingForm,
+                                guestCount: e.target.value,
+                              })
+                            }
+                            placeholder="e.g. 150"
+                            className="mt-1 h-9 text-xs"
+                            required
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <div>
+                            <Label
+                              htmlFor="sideStartDate"
+                              className="text-xs font-semibold"
+                            >
+                              Start Date & Time
+                            </Label>
+                            <DateTimePickerDDMMYYYY
+                              value={bookingForm.startDate}
+                              onChange={(startVal) => {
+                                const endVal = calculateDefaultEndTime(startVal, 8);
+                                setBookingForm({
+                                  ...bookingForm,
+                                  startDate: startVal,
+                                  endDate: endVal || bookingForm.endDate,
+                                });
+                              }}
+                              className="mt-1 h-9 text-xs"
+                            />
+                          </div>
+                          <div>
+                            <Label
+                              htmlFor="sideEndDate"
+                              className="text-xs font-semibold"
+                            >
+                              End Date & Time
+                            </Label>
+                            <DateTimePickerDDMMYYYY
+                              value={bookingForm.endDate}
+                              onChange={(endVal) =>
+                                setBookingForm({
+                                  ...bookingForm,
+                                  endDate: endVal,
+                                })
+                              }
+                              className="mt-1 h-9 text-xs"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="pt-2 flex gap-2">
+                          <Button
+                            type="submit"
+                            disabled={submittingInquiry}
+                            className="flex-1 shadow-md font-bold text-xs h-9"
+                          >
+                            {submittingInquiry ? (
+                              <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                            ) : (
+                              <Plus className="mr-1.5 h-4 w-4" />
+                            )}
+                            Save Inquiry
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setShowBookingDialog(true)}
+                            className="text-xs h-9 px-2.5"
+                            title="Open detailed configuration options"
+                          >
+                            Full Form
+                          </Button>
+                        </div>
+                      </form>
+                    </CardContent>
+                  </Card>
+                )}
               </div>
             </div>
           </TabsContent>
