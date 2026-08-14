@@ -2104,7 +2104,7 @@ export default function BanquetHallPage() {
                       )}
                     </div>
 
-                    <div className="grid grid-cols-3 gap-4">
+                    <div className="grid grid-cols-2 gap-4">
                       <div>
                         <Label
                           htmlFor="customerName"
@@ -2145,28 +2145,6 @@ export default function BanquetHallPage() {
                             })
                           }
                           placeholder="Phone number"
-                          className="mt-1"
-                          required
-                        />
-                      </div>
-                      <div>
-                        <Label
-                          htmlFor="customerEmail"
-                          className="text-sm font-semibold"
-                        >
-                          Email Address
-                        </Label>
-                        <Input
-                          id="customerEmail"
-                          type="email"
-                          value={bookingForm.customerEmail}
-                          onChange={(e) =>
-                            setBookingForm({
-                              ...bookingForm,
-                              customerEmail: e.target.value,
-                            })
-                          }
-                          placeholder="e.g. rich@piedpiper.com"
                           className="mt-1"
                           required
                         />
@@ -2554,7 +2532,7 @@ export default function BanquetHallPage() {
                             )}
                           </div>
 
-                          <div className="grid grid-cols-3 gap-4">
+                          <div className="grid grid-cols-2 gap-4">
                             <div>
                               <Label
                                 htmlFor="edit-customerName"
@@ -2600,27 +2578,6 @@ export default function BanquetHallPage() {
                                 placeholder="Phone number"
                                 className="mt-1"
                                 required
-                              />
-                            </div>
-                            <div>
-                              <Label
-                                htmlFor="edit-customerEmail"
-                                className="text-sm font-semibold"
-                              >
-                                Email Address
-                              </Label>
-                              <Input
-                                id="edit-customerEmail"
-                                type="email"
-                                value={bookingForm.customerEmail}
-                                onChange={(e) =>
-                                  setBookingForm({
-                                    ...bookingForm,
-                                    customerEmail: e.target.value,
-                                  })
-                                }
-                                placeholder="e.g. email@example.com"
-                                className="mt-1"
                               />
                             </div>
                           </div>
