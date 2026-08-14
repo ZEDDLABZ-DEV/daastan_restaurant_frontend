@@ -397,7 +397,7 @@ export default function BanquetHallPage() {
     return `${year}-${month}-${day}T${hours}:${minutes}`;
   };
 
-  const calculateDefaultEndTime = (startVal: string, hoursGap = 12) => {
+  const calculateDefaultEndTime = (startVal: string, hoursGap = 8) => {
     if (!startVal) return "";
     const d = new Date(startVal);
     if (isNaN(d.getTime())) return "";
@@ -413,7 +413,7 @@ export default function BanquetHallPage() {
   // Form states
   const getInitialBookingForm = () => {
     const nowStr = getCurrentLocalDateTime();
-    const endStr = calculateDefaultEndTime(nowStr, 12);
+    const endStr = calculateDefaultEndTime(nowStr, 8);
     return {
       hallId: "",
       customerName: "",
@@ -2011,14 +2011,10 @@ export default function BanquetHallPage() {
                             >
                               Start Date & Time
                             </Label>
-                            <Input
-                              id="startDate"
-                              type="datetime-local"
+                            <DateTimePickerDDMMYYYY
                               value={bookingForm.startDate}
-                              onChange={(e) => {
-                                const startVal = e.target.value;
-                                const endVal =
-                                  calculateDefaultEndTime(startVal);
+                              onChange={(startVal) => {
+                                const endVal = calculateDefaultEndTime(startVal, 8);
                                 setBookingForm({
                                   ...bookingForm,
                                   startDate: startVal,
@@ -2026,7 +2022,6 @@ export default function BanquetHallPage() {
                                 });
                               }}
                               className="mt-1"
-                              required={!bookingForm.isDateRange}
                             />
                           </div>
                           <div>
@@ -2036,18 +2031,15 @@ export default function BanquetHallPage() {
                             >
                               End Date & Time
                             </Label>
-                            <Input
-                              id="endDate"
-                              type="datetime-local"
+                            <DateTimePickerDDMMYYYY
                               value={bookingForm.endDate}
-                              onChange={(e) =>
+                              onChange={(endVal) =>
                                 setBookingForm({
                                   ...bookingForm,
-                                  endDate: e.target.value,
+                                  endDate: endVal,
                                 })
                               }
                               className="mt-1"
-                              required={!bookingForm.isDateRange}
                             />
                           </div>
                         </div>
@@ -2060,14 +2052,10 @@ export default function BanquetHallPage() {
                             >
                               Range Start Date
                             </Label>
-                            <Input
-                              id="rangeStartDate"
-                              type="datetime-local"
+                            <DateTimePickerDDMMYYYY
                               value={bookingForm.rangeStartDate}
-                              onChange={(e) => {
-                                const startVal = e.target.value;
-                                const endVal =
-                                  calculateDefaultEndTime(startVal);
+                              onChange={(startVal) => {
+                                const endVal = calculateDefaultEndTime(startVal, 8);
                                 setBookingForm({
                                   ...bookingForm,
                                   rangeStartDate: startVal,
@@ -2076,7 +2064,6 @@ export default function BanquetHallPage() {
                                 });
                               }}
                               className="mt-1"
-                              required={bookingForm.isDateRange}
                             />
                           </div>
                           <div>
@@ -2086,18 +2073,15 @@ export default function BanquetHallPage() {
                             >
                               Range End Date
                             </Label>
-                            <Input
-                              id="rangeEndDate"
-                              type="datetime-local"
+                            <DateTimePickerDDMMYYYY
                               value={bookingForm.rangeEndDate}
-                              onChange={(e) =>
+                              onChange={(endVal) =>
                                 setBookingForm({
                                   ...bookingForm,
-                                  rangeEndDate: e.target.value,
+                                  rangeEndDate: endVal,
                                 })
                               }
                               className="mt-1"
-                              required={bookingForm.isDateRange}
                             />
                           </div>
                         </div>
@@ -2439,14 +2423,10 @@ export default function BanquetHallPage() {
                                   >
                                     Start Date & Time
                                   </Label>
-                                  <Input
-                                    id="edit-startDate"
-                                    type="datetime-local"
+                                  <DateTimePickerDDMMYYYY
                                     value={bookingForm.startDate}
-                                    onChange={(e) => {
-                                      const startVal = e.target.value;
-                                      const endVal =
-                                        calculateDefaultEndTime(startVal);
+                                    onChange={(startVal) => {
+                                      const endVal = calculateDefaultEndTime(startVal, 8);
                                       setBookingForm({
                                         ...bookingForm,
                                         startDate: startVal,
@@ -2454,7 +2434,6 @@ export default function BanquetHallPage() {
                                       });
                                     }}
                                     className="mt-1"
-                                    required={!bookingForm.isDateRange}
                                   />
                                 </div>
                                 <div>
@@ -2464,18 +2443,15 @@ export default function BanquetHallPage() {
                                   >
                                     End Date & Time
                                   </Label>
-                                  <Input
-                                    id="edit-endDate"
-                                    type="datetime-local"
+                                  <DateTimePickerDDMMYYYY
                                     value={bookingForm.endDate}
-                                    onChange={(e) =>
+                                    onChange={(endVal) =>
                                       setBookingForm({
                                         ...bookingForm,
-                                        endDate: e.target.value,
+                                        endDate: endVal,
                                       })
                                     }
                                     className="mt-1"
-                                    required={!bookingForm.isDateRange}
                                   />
                                 </div>
                               </div>
@@ -2488,14 +2464,10 @@ export default function BanquetHallPage() {
                                   >
                                     Range Start Date
                                   </Label>
-                                  <Input
-                                    id="edit-rangeStartDate"
-                                    type="datetime-local"
+                                  <DateTimePickerDDMMYYYY
                                     value={bookingForm.rangeStartDate}
-                                    onChange={(e) => {
-                                      const startVal = e.target.value;
-                                      const endVal =
-                                        calculateDefaultEndTime(startVal);
+                                    onChange={(startVal) => {
+                                      const endVal = calculateDefaultEndTime(startVal, 8);
                                       setBookingForm({
                                         ...bookingForm,
                                         rangeStartDate: startVal,
@@ -2504,7 +2476,6 @@ export default function BanquetHallPage() {
                                       });
                                     }}
                                     className="mt-1"
-                                    required={bookingForm.isDateRange}
                                   />
                                 </div>
                                 <div>
@@ -2514,18 +2485,15 @@ export default function BanquetHallPage() {
                                   >
                                     Range End Date
                                   </Label>
-                                  <Input
-                                    id="edit-rangeEndDate"
-                                    type="datetime-local"
+                                  <DateTimePickerDDMMYYYY
                                     value={bookingForm.rangeEndDate}
-                                    onChange={(e) =>
+                                    onChange={(endVal) =>
                                       setBookingForm({
                                         ...bookingForm,
-                                        rangeEndDate: e.target.value,
+                                        rangeEndDate: endVal,
                                       })
                                     }
                                     className="mt-1"
-                                    required={bookingForm.isDateRange}
                                   />
                                 </div>
                               </div>
