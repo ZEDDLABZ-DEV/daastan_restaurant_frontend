@@ -41,6 +41,38 @@ import {
 } from "../../components/ui/tabs";
 import { GstSettings, settingsApi } from "../../lib/api/settings";
 
+const BILL_RANGE_HIERARCHY = ["TODAY", "3_DAYS", "7_DAYS", "30_DAYS", "ALL"];
+
+const isRangeImpliedByHigher = (rangeId: string, currentAllowed: string[]) => {
+  const targetIndex = BILL_RANGE_HIERARCHY.indexOf(rangeId);
+  if (targetIndex === -1) return false;
+  for (let i = targetIndex + 1; i < BILL_RANGE_HIERARCHY.length; i++) {
+    if (currentAllowed.includes(BILL_RANGE_HIERARCHY[i])) {
+      return true;
+    }
+  }
+  return false;
+};
+
+const getEffectiveAllowedRanges = (selected: string[]) => {
+  const resultSet = new Set<string>(selected);
+  let highestIdx = -1;
+  BILL_RANGE_HIERARCHY.forEach((id, index) => {
+    if (selected.includes(id)) {
+      if (index > highestIdx) {
+        highestIdx = index;
+      }
+    }
+  });
+
+  if (highestIdx >= 0) {
+    for (let i = 0; i < highestIdx; i++) {
+      resultSet.add(BILL_RANGE_HIERARCHY[i]);
+    }
+  }
+  return Array.from(resultSet);
+};
+
 export default function SettingsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -134,7 +166,7 @@ export default function SettingsPage() {
               setDefaultBillFilterMode(filterSetting.value.mode);
             }
             if (Array.isArray(filterSetting.value.allowedModes) && filterSetting.value.allowedModes.length > 0) {
-              setAllowedBillFilterModes(filterSetting.value.allowedModes);
+              setAllowedBillFilterModes(getEffectiveAllowedRanges(filterSetting.value.allowedModes));
             }
           }
         } catch {
@@ -172,11 +204,12 @@ export default function SettingsPage() {
   const handleSaveBillFilterSetting = async () => {
     try {
       setSavingBillFilter(true);
+      const effectiveAllowed = getEffectiveAllowedRanges(allowedBillFilterModes);
       await settingsApi.updateSetting(
         "defaultBillFilter",
         {
           mode: defaultBillFilterMode,
-          allowedModes: allowedBillFilterModes,
+          allowedModes: effectiveAllowed,
         },
         "Default bill history filter mode and allowed date range permissions for Room Booking Bills tab",
       );
@@ -616,9 +649,8 @@ export default function SettingsPage() {
                     value={defaultBillFilterMode}
                     onValueChange={(val) => {
                       setDefaultBillFilterMode(val);
-                      if (!allowedBillFilterModes.includes(val)) {
-                        setAllowedBillFilterModes([...allowedBillFilterModes, val]);
-                      }
+                      const updated = getEffectiveAllowedRanges([...allowedBillFilterModes, val]);
+                      setAllowedBillFilterModes(updated);
                     }}
                   >
                     <SelectTrigger className="w-full md:w-80">
@@ -626,7 +658,7 @@ export default function SettingsPage() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="TODAY">
-                        Today Only (Recommended)
+                        Last 24 Hours (Recommended)
                       </SelectItem>
                       <SelectItem value="3_DAYS">Last 3 Days</SelectItem>
                       <SelectItem value="7_DAYS">Last 7 Days</SelectItem>
@@ -637,7 +669,7 @@ export default function SettingsPage() {
                     </SelectContent>
                   </Select>
                   <p className="text-xs text-muted-foreground">
-                    Defaulting to "Today Only" or "Last 3 Days" keeps the Bills tab lightweight and fast.
+                    Defaulting to "Last 24 Hours" or "Last 3 Days" keeps the Bills tab lightweight and fast.
                   </p>
                 </div>
 
@@ -646,12 +678,12 @@ export default function SettingsPage() {
                     Allowed Date Filter Ranges for Bills Tab
                   </Label>
                   <p className="text-xs text-muted-foreground">
-                    Select which date filters staff are permitted to access on the Bills page. By default, only Today and Last 3 Days are allowed.
+                    Select which date filters staff are permitted to access on the Bills page. Selecting a broader date range automatically includes and locks all smaller ranges.
                   </p>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
                     {[
-                      { id: "TODAY", label: "Today Only", desc: "Allows viewing today's bills" },
+                      { id: "TODAY", label: "Last 24 Hours", desc: "Allows viewing last 24 hours of bills" },
                       { id: "3_DAYS", label: "Last 3 Days", desc: "Allows viewing last 3 days of bills" },
                       { id: "7_DAYS", label: "Last 7 Days", desc: "Allows viewing last 7 days of bills" },
                       { id: "30_DAYS", label: "Last 30 Days", desc: "Allows viewing last 30 days of bills" },
@@ -659,21 +691,26 @@ export default function SettingsPage() {
                       { id: "CUSTOM", label: "Custom Date Range", desc: "Allows picking custom start & end date pickers" },
                     ].map((range) => {
                       const isChecked = allowedBillFilterModes.includes(range.id);
+                      const isImplied = isRangeImpliedByHigher(range.id, allowedBillFilterModes);
                       return (
                         <div
                           key={range.id}
                           className={`flex items-start space-x-3 p-3 rounded-lg border transition-all ${
                             isChecked
-                              ? "bg-indigo-50/40 border-indigo-200"
+                              ? isImplied
+                                ? "bg-indigo-50/70 border-indigo-200"
+                                : "bg-indigo-50/40 border-indigo-200"
                               : "bg-gray-50/50 border-gray-200"
                           }`}
                         >
                           <Checkbox
                             id={`range-${range.id}`}
                             checked={isChecked}
+                            disabled={isImplied}
                             onCheckedChange={(checked) => {
+                              let updated: string[];
                               if (checked) {
-                                setAllowedBillFilterModes([
+                                updated = getEffectiveAllowedRanges([
                                   ...allowedBillFilterModes,
                                   range.id,
                                 ]);
@@ -684,13 +721,14 @@ export default function SettingsPage() {
                                   );
                                   return;
                                 }
-                                const updated = allowedBillFilterModes.filter(
+                                const filtered = allowedBillFilterModes.filter(
                                   (m) => m !== range.id,
                                 );
-                                setAllowedBillFilterModes(updated);
-                                if (defaultBillFilterMode === range.id) {
-                                  setDefaultBillFilterMode(updated[0]);
-                                }
+                                updated = getEffectiveAllowedRanges(filtered);
+                              }
+                              setAllowedBillFilterModes(updated);
+                              if (!updated.includes(defaultBillFilterMode)) {
+                                setDefaultBillFilterMode(updated[0] || "TODAY");
                               }
                             }}
                             className="mt-0.5"
@@ -698,9 +736,16 @@ export default function SettingsPage() {
                           <div className="space-y-0.5">
                             <label
                               htmlFor={`range-${range.id}`}
-                              className="text-xs font-bold text-gray-900 cursor-pointer"
+                              className={`text-xs font-bold ${
+                                isImplied ? "text-gray-500 cursor-not-allowed" : "text-gray-900 cursor-pointer"
+                              }`}
                             >
                               {range.label}
+                              {isImplied && (
+                                <span className="ml-2 text-[10px] font-semibold text-indigo-700 bg-indigo-100/80 px-1.5 py-0.5 rounded border border-indigo-200">
+                                  Auto-selected & Locked
+                                </span>
+                              )}
                             </label>
                             <p className="text-[11px] text-muted-foreground">
                               {range.desc}

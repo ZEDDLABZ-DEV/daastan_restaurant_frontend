@@ -569,25 +569,8 @@ export default function RoomBookingPage() {
         const now = new Date();
 
         if (billFilterMode === "TODAY") {
-          const startToday = new Date(
-            now.getFullYear(),
-            now.getMonth(),
-            now.getDate(),
-            0,
-            0,
-            0,
-            0,
-          );
-          const endToday = new Date(
-            now.getFullYear(),
-            now.getMonth(),
-            now.getDate(),
-            23,
-            59,
-            59,
-            999,
-          );
-          if (bookingDate < startToday || bookingDate > endToday) return false;
+          const twentyFourHoursAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+          if (bookingDate < twentyFourHoursAgo) return false;
         } else if (billFilterMode === "3_DAYS") {
           const threeDaysAgo = new Date();
           threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
@@ -2493,7 +2476,7 @@ export default function RoomBookingPage() {
                         </h3>
                         <p className="text-xs text-gray-500">
                           {billFilterMode === "TODAY" &&
-                            "Showing today's bills"}
+                            "Showing last 24 hours of bills"}
                           {billFilterMode === "3_DAYS" &&
                             "Showing bills from the last 3 days"}
                           {billFilterMode === "7_DAYS" &&
@@ -2548,7 +2531,7 @@ export default function RoomBookingPage() {
                               : "text-gray-600 hover:text-gray-900 hover:bg-gray-200/60"
                           }`}
                         >
-                          Today
+                          Last 24 Hours
                         </button>
                       )}
                       {allowedBillFilterModes.includes("3_DAYS") && (
