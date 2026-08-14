@@ -259,7 +259,15 @@ export default function RoomBookingPage() {
   // Checkout Confirmation state
   interface PaymentSplit {
     id: string;
-    method: "CASH" | "CARD" | "UPI" | "BANK_TRANSFER" | "CHEQUE";
+    method:
+      | "CASH"
+      | "CARD"
+      | "UPI"
+      | "BANK_TRANSFER"
+      | "CHEQUE"
+      | "OTHER"
+      | "CREDIT"
+      | "COMPLIMENTARY";
     amount: string;
   }
 
@@ -279,6 +287,17 @@ export default function RoomBookingPage() {
     description: "",
     price: "",
   });
+
+  // Other (Credit / Complimentary) Payment Details
+  const [otherPaymentType, setOtherPaymentType] = useState<
+    "CREDIT" | "COMPLIMENTARY"
+  >("CREDIT");
+  const [creditCustomerName, setCreditCustomerName] = useState("");
+  const [creditPhone, setCreditPhone] = useState("");
+  const [creditAuthorizedBy, setCreditAuthorizedBy] = useState("");
+  const [creditRemarks, setCreditRemarks] = useState("");
+  const [complimentaryAuthorizedBy, setComplimentaryAuthorizedBy] = useState("");
+  const [complimentaryReason, setComplimentaryReason] = useState("");
 
   // Change Room State
   const [changeRoomDialogOpen, setChangeRoomDialogOpen] = useState(false);
@@ -1138,6 +1157,13 @@ export default function RoomBookingPage() {
     setCheckoutStep(1);
     setCheckoutExtraExpenses([]);
     setCheckoutExpenseForm({ description: "", price: "" });
+    setOtherPaymentType("CREDIT");
+    setCreditCustomerName("");
+    setCreditPhone("");
+    setCreditAuthorizedBy("");
+    setCreditRemarks("");
+    setComplimentaryAuthorizedBy("");
+    setComplimentaryReason("");
 
     setIsSplitPayment(false);
     setPaymentSplits([
@@ -1167,6 +1193,13 @@ export default function RoomBookingPage() {
     setCheckoutStep(2);
     setCheckoutExtraExpenses([]);
     setCheckoutExpenseForm({ description: "", price: "" });
+    setOtherPaymentType("CREDIT");
+    setCreditCustomerName("");
+    setCreditPhone("");
+    setCreditAuthorizedBy("");
+    setCreditRemarks("");
+    setComplimentaryAuthorizedBy("");
+    setComplimentaryReason("");
 
     setIsSplitPayment(false);
     setPaymentSplits([
@@ -1198,56 +1231,39 @@ export default function RoomBookingPage() {
 
   const handlePrintBillInCheckout = () => {
     if (!checkoutBooking) return;
-    commitPendingExpense();
-    const bookingToPrint = {
-      ...checkoutBooking,
-      status: "COMPLETED",
-      foodOrders: checkoutBooking.foodOrders || [],
-    };
-    generateRoomBookingReceipt(
-      bookingToPrint,
-      bookingPrefix,
-      corporateBookingPrefix,
-      "COMBINED",
-      gstPercentage,
-    );
-    toast.success("Bill sent to printer!");
+    try {
+      const invoice = calculateInvoiceBill(checkoutBooking);
+      const bookingToPrint = {
+        ...checkoutBooking,
+        status: "COMPLETED",
+        totalAmount: invoice.totalInvoice,
+        foodOrders: checkoutBooking.foodOrders || [],
+      };
+      generateRoomBookingReceipt(
+        bookingToPrint,
+        bookingPrefix,
+        corporateBookingPrefix,
+        "COMBINED",
+        gstPercentage,
+      );
+    } catch (err) {
+      console.error("Error printing receipt in checkout step 1:", err);
+    }
   };
 
   const handleProceedToPayment = async () => {
     if (!checkoutBooking) return;
     commitPendingExpense();
 
-    const invoice = calculateInvoiceBill(checkoutBooking);
-    let fullNotes = checkoutNotes || "";
-
-    if (checkoutExtraExpenses.length > 0) {
-      const extraDesc = checkoutExtraExpenses
-        .map((e) => `${e.description} (₹${e.price})`)
-        .join(", ");
-      fullNotes = fullNotes
-        ? `${fullNotes} | Extras: ${extraDesc}`
-        : `Extras: ${extraDesc}`;
-    }
-
     try {
-      const updatedBooking = await roomsApi.checkoutRoomBooking(
-        checkoutBooking.id,
-        {
-          checkOutTime: new Date().toISOString(),
-          finalAmount: invoice.totalInvoice,
-          notes: fullNotes || undefined,
-          status: "PAYMENT_PENDING",
-        },
+      await roomsApi.updateRoomBooking(checkoutBooking.id, {
+        status: "PAYMENT_PENDING",
+      });
+      setBookings((prev) =>
+        prev.map((b) =>
+          b.id === checkoutBooking.id ? { ...b, status: "PAYMENT_PENDING" } : b,
+        ),
       );
-
-      setCheckoutBooking((prev: any) => ({
-        ...prev,
-        ...updatedBooking,
-        foodOrders: prev?.foodOrders || [],
-      }));
-
-      fetchData();
     } catch (err) {
       console.error("Error setting checkout status to PAYMENT_PENDING", err);
     }
@@ -1262,6 +1278,34 @@ export default function RoomBookingPage() {
       const invoice = calculateInvoiceBill(checkoutBooking);
       let fullNotes = checkoutNotes || "";
       let finalPaymentMethod = checkoutPaymentMethod;
+
+      if (checkoutPaymentMethod === "OTHER") {
+        if (otherPaymentType === "CREDIT") {
+          finalPaymentMethod = "CREDIT";
+          const custName =
+            creditCustomerName.trim() || checkoutBooking.customerName;
+          const custPhone =
+            creditPhone.trim() || checkoutBooking.customerPhone;
+          const authBy = creditAuthorizedBy.trim() || "Staff Authorized";
+          const remarks = creditRemarks.trim();
+          const creditDetailStr = `Credit Details: [Customer: ${custName}, Phone: ${custPhone}, Auth By: ${authBy}${remarks ? `, Remarks: ${remarks}` : ""}]`;
+          fullNotes = fullNotes
+            ? `${fullNotes} | ${creditDetailStr}`
+            : creditDetailStr;
+        } else {
+          finalPaymentMethod = "COMPLIMENTARY";
+          const authBy =
+            complimentaryAuthorizedBy.trim() || "Management Authorized";
+          const reason =
+            complimentaryReason.trim() || "Complimentary Checkout";
+          const beneficiary =
+            creditCustomerName.trim() || checkoutBooking.customerName;
+          const compDetailStr = `Complimentary Details: [Beneficiary: ${beneficiary}, Auth By: ${authBy}, Reason: ${reason}]`;
+          fullNotes = fullNotes
+            ? `${fullNotes} | ${compDetailStr}`
+            : compDetailStr;
+        }
+      }
 
       if (isSplitPayment && paymentSplits.length > 0) {
         const splitBreakdown = paymentSplits
@@ -6038,6 +6082,7 @@ export default function RoomBookingPage() {
                               "UPI",
                               "BANK_TRANSFER",
                               "CHEQUE",
+                              "OTHER",
                             ].map((method) => (
                               <Button
                                 key={method}
@@ -6067,6 +6112,132 @@ export default function RoomBookingPage() {
                               </Button>
                             ))}
                           </div>
+
+                          {/* OTHER Payment Option Details: Credit or Complimentary */}
+                          {checkoutPaymentMethod === "OTHER" && (
+                            <div className="p-3 bg-purple-50/80 border border-purple-200 rounded-xl space-y-3 mt-2">
+                              <div className="flex items-center justify-between">
+                                <Label className="text-xs font-bold text-purple-950 uppercase tracking-wider">
+                                  Other Checkout Type
+                                </Label>
+                                <div className="flex items-center gap-1 bg-white p-1 rounded-lg border border-purple-200">
+                                  <button
+                                    type="button"
+                                    onClick={() => setOtherPaymentType("CREDIT")}
+                                    className={`px-3 py-1 text-xs font-bold rounded-md transition-all ${
+                                      otherPaymentType === "CREDIT"
+                                        ? "bg-purple-600 text-white shadow-sm"
+                                        : "text-purple-700 hover:bg-purple-100"
+                                    }`}
+                                  >
+                                    Credit
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setOtherPaymentType("COMPLIMENTARY")}
+                                    className={`px-3 py-1 text-xs font-bold rounded-md transition-all ${
+                                      otherPaymentType === "COMPLIMENTARY"
+                                        ? "bg-emerald-600 text-white shadow-sm"
+                                        : "text-emerald-700 hover:bg-emerald-100"
+                                    }`}
+                                  >
+                                    Complimentary
+                                  </button>
+                                </div>
+                              </div>
+
+                              {otherPaymentType === "CREDIT" ? (
+                                <div className="space-y-2 pt-1">
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <div>
+                                      <Label className="text-[11px] font-semibold text-gray-700">
+                                        Credit Customer / Entity Name
+                                      </Label>
+                                      <Input
+                                        placeholder={checkoutBooking?.customerName || "Customer Name"}
+                                        value={creditCustomerName}
+                                        onChange={(e) => setCreditCustomerName(e.target.value)}
+                                        className="h-8 text-xs font-medium bg-white"
+                                      />
+                                    </div>
+                                    <div>
+                                      <Label className="text-[11px] font-semibold text-gray-700">
+                                        Credit Phone / Contact
+                                      </Label>
+                                      <Input
+                                        placeholder={checkoutBooking?.customerPhone || "Phone Number"}
+                                        value={creditPhone}
+                                        onChange={(e) => setCreditPhone(e.target.value)}
+                                        className="h-8 text-xs font-medium bg-white"
+                                      />
+                                    </div>
+                                  </div>
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <div>
+                                      <Label className="text-[11px] font-semibold text-gray-700">
+                                        Authorized By *
+                                      </Label>
+                                      <Input
+                                        placeholder="e.g. Manager / Staff Name"
+                                        value={creditAuthorizedBy}
+                                        onChange={(e) => setCreditAuthorizedBy(e.target.value)}
+                                        className="h-8 text-xs font-medium bg-white"
+                                      />
+                                    </div>
+                                    <div>
+                                      <Label className="text-[11px] font-semibold text-gray-700">
+                                        Credit Terms / Remarks
+                                      </Label>
+                                      <Input
+                                        placeholder="e.g. Pay within 15 days / Corporate Ledger"
+                                        value={creditRemarks}
+                                        onChange={(e) => setCreditRemarks(e.target.value)}
+                                        className="h-8 text-xs font-medium bg-white"
+                                      />
+                                    </div>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="space-y-2 pt-1">
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <div>
+                                      <Label className="text-[11px] font-semibold text-gray-700">
+                                        Approved / Authorized By *
+                                      </Label>
+                                      <Input
+                                        placeholder="e.g. Owner / General Manager"
+                                        value={complimentaryAuthorizedBy}
+                                        onChange={(e) => setComplimentaryAuthorizedBy(e.target.value)}
+                                        className="h-8 text-xs font-medium bg-white"
+                                      />
+                                    </div>
+                                    <div>
+                                      <Label className="text-[11px] font-semibold text-gray-700">
+                                        Beneficiary Guest Name
+                                      </Label>
+                                      <Input
+                                        placeholder={checkoutBooking?.customerName || "Guest Name"}
+                                        value={creditCustomerName}
+                                        onChange={(e) => setCreditCustomerName(e.target.value)}
+                                        className="h-8 text-xs font-medium bg-white"
+                                      />
+                                    </div>
+                                  </div>
+                                  <div>
+                                    <Label className="text-[11px] font-semibold text-gray-700">
+                                      Complimentary Reason / Notes *
+                                    </Label>
+                                    <Input
+                                      placeholder="e.g. Management VIP Guest / Service Recovery / Owner Stay"
+                                      value={complimentaryReason}
+                                      onChange={(e) => setComplimentaryReason(e.target.value)}
+                                      className="h-8 text-xs font-medium bg-white"
+                                    />
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
                     ) : (
@@ -6147,6 +6318,11 @@ export default function RoomBookingPage() {
                                     Bank Transfer
                                   </SelectItem>
                                   <SelectItem value="CHEQUE">Cheque</SelectItem>
+                                  <SelectItem value="OTHER">
+                                    Other
+                                  </SelectItem>
+                                  <SelectItem value="CREDIT">Credit</SelectItem>
+                                  <SelectItem value="COMPLIMENTARY">Complimentary</SelectItem>
                                 </SelectContent>
                               </Select>
 
