@@ -415,6 +415,31 @@ export default function BanquetHallPage() {
     return `${baseCount}`;
   };
 
+  const getEffectiveGuestCount = (booking: any) => {
+    if (!booking) return 0;
+    let baseCount = 0;
+    if (typeof booking === "object" && "guestCount" in booking) {
+      baseCount = booking.guestCount || 0;
+    } else if (typeof booking === "number") {
+      baseCount = booking;
+    }
+
+    let extraCount = 0;
+    if (booking && typeof booking === "object") {
+      if (booking.extraGuests !== undefined) {
+        extraCount = parseInt(booking.extraGuests) || 0;
+      } else if (booking.extras) {
+        const extrasObj =
+          typeof booking.extras === "string"
+            ? JSON.parse(booking.extras)
+            : booking.extras;
+        extraCount = parseInt(extrasObj?.extraGuests || 0) || 0;
+      }
+    }
+
+    return baseCount + extraCount;
+  };
+
   const handlePrintInvoice = (booking: any) => {
     if (!booking) return;
     let extras = booking.extras;
