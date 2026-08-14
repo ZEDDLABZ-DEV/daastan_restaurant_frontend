@@ -1,6 +1,7 @@
 import { format, isSameDay, parseISO } from "date-fns";
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowUpDown,
   Building2,
   Calendar as CalendarIcon,
@@ -478,6 +479,15 @@ export default function BanquetHallPage() {
     null,
   );
 
+  // Overlapping Schedule Warning States
+  const [overlapWarningOpen, setOverlapWarningOpen] = useState(false);
+  const [overlappingBookingsList, setOverlappingBookingsList] = useState<
+    any[]
+  >([]);
+  const [pendingBookingPayload, setPendingBookingPayload] = useState<
+    any | null
+  >(null);
+
   const [hallForm, setHallForm] = useState({
     name: "",
     capacity: "",
@@ -663,11 +673,30 @@ export default function BanquetHallPage() {
     return hasManager && hasGuestCount && hasCustomerName && hasPhone;
   };
 
+  const executeCreateBooking = async (payload: any) => {
+    try {
+      setSubmittingInquiry(true);
+      const selectedHall = halls.find((h) => h.id === payload.hallId);
+
+      const newBooking = await banquetApi.createBooking(payload);
+
+      setBookings([newBooking, ...bookings]);
+      setShowBookingDialog(false);
+      toast.success("Inquiry created successfully!");
+      loadData();
+      resetBookingForm();
+    } catch (error: any) {
+      console.error("Error creating booking:", error);
+      toast.error(error.response?.data?.error || "Failed to create inquiry");
+    } finally {
+      setSubmittingInquiry(false);
+    }
+  };
+
   const handleBookingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submittingInquiry) return;
     try {
-      setSubmittingInquiry(true);
       const selectedHall = halls.find(
         (h) => h.id === parseInt(bookingForm.hallId),
       );
@@ -692,8 +721,21 @@ export default function BanquetHallPage() {
         ? bookingForm.rangeEndDate
         : bookingForm.endDate;
 
-      const newBooking = await banquetApi.createBooking({
-        hallId: parseInt(bookingForm.hallId),
+      const hallIdNum = parseInt(bookingForm.hallId);
+      const startD = new Date(startDateVal);
+      const endD = new Date(endDateVal);
+
+      // Check for overlapping inquiries or bookings for the same hall
+      const overlaps = bookings.filter((b) => {
+        if (b.hallId !== hallIdNum) return false;
+        if (b.status === "CANCELLED") return false;
+        const bStart = new Date(b.startDate);
+        const bEnd = new Date(b.endDate);
+        return bStart < endD && bEnd > startD;
+      });
+
+      const payload = {
+        hallId: hallIdNum,
         customerName: bookingForm.customerName,
         customerEmail: bookingForm.customerEmail,
         customerPhone: bookingForm.customerPhone,
@@ -719,42 +761,20 @@ export default function BanquetHallPage() {
         menuPdfUrl: uploadedPdfUrl,
         pricePerPerson: parseFloat(bookingForm.pricePerPerson) || 0,
         finalPrice: parseFloat(bookingForm.finalPrice) || 0,
-      });
-
-      setBookings([newBooking, ...bookings]);
-      setShowBookingDialog(false);
-      toast.success("Inquiry created successfully!");
-      loadData();
-
-      // Trigger print window for the newly created inquiry slip
-      const invoiceData = {
-        invoiceNumber: `INQ-${newBooking.id || Date.now().toString().slice(-4)}`,
-        date: new Date().toISOString(),
-        customerName: newBooking.customerName || bookingForm.customerName,
-        customerPhone: newBooking.customerPhone || bookingForm.customerPhone,
-        hallName: newBooking.hall?.name || selectedHall.name,
-        eventType: newBooking.eventType || bookingForm.eventType,
-        guestCount:
-          newBooking.guestCount || parseInt(bookingForm.guestCount) || 0,
-        basePrice: parseFloat(selectedHall.basePrice?.toString() || "0"),
-        pricePerPlate:
-          parseFloat(bookingForm.pricePerPerson) ||
-          parseFloat(selectedHall.pricePerPlate?.toString() || "0"),
-        extras: extras,
-        discount: 0,
-        advancePaid: parseFloat(bookingForm.advancePayment) || 0,
-        totalAmount: newBooking.totalAmount || 0,
-        netPayable:
-          (newBooking.totalAmount || 0) -
-          (parseFloat(bookingForm.advancePayment) || 0),
       };
 
-      resetBookingForm();
+      // If overlapping inquiries/bookings exist, show warning modal first
+      if (overlaps.length > 0) {
+        setOverlappingBookingsList(overlaps);
+        setPendingBookingPayload(payload);
+        setOverlapWarningOpen(true);
+        return;
+      }
+
+      await executeCreateBooking(payload);
     } catch (error: any) {
-      console.error("Error creating booking:", error);
-      toast.error(error.response?.data?.error || "Failed to create inquiry");
-    } finally {
-      setSubmittingInquiry(false);
+      console.error("Error preparing booking submit:", error);
+      toast.error("Failed to prepare inquiry data");
     }
   };
 
@@ -908,7 +928,26 @@ export default function BanquetHallPage() {
     return basePrice + guests * ppp + additionalTotal;
   };
 
+  const hasConflictingConfirmedBooking = (targetBooking: BanquetBooking) => {
+    const targetStart = new Date(targetBooking.startDate);
+    const targetEnd = new Date(targetBooking.endDate);
+    return bookings.some((b) => {
+      if (b.id === targetBooking.id) return false;
+      if (b.hallId !== targetBooking.hallId) return false;
+      if (b.status !== "CONFIRMED" && b.status !== "COMPLETED") return false;
+      const bStart = new Date(b.startDate);
+      const bEnd = new Date(b.endDate);
+      return bStart < targetEnd && bEnd > targetStart;
+    });
+  };
+
   const handleDirectConfirmInquiry = (booking: BanquetBooking) => {
+    if (hasConflictingConfirmedBooking(booking)) {
+      toast.error(
+        "Cannot confirm booking: This banquet hall already has a CONFIRMED event scheduled for this date & time period.",
+      );
+      return;
+    }
     const extras = (booking.extras as any) || {};
     const foodConfig = (booking.foodConfig as any) || {};
     const customConfig = (booking.customConfig as any) || {};
@@ -1187,6 +1226,12 @@ export default function BanquetHallPage() {
 
   // Confirmation customization helpers
   const openConfirmCustomizationModal = (booking: BanquetBooking) => {
+    if (hasConflictingConfirmedBooking(booking)) {
+      toast.error(
+        "Cannot confirm booking: This banquet hall already has a CONFIRMED event scheduled for this date & time period.",
+      );
+      return;
+    }
     setBookingToConfirm(booking);
 
     const extras = (booking.extras as any) || {};
@@ -5833,6 +5878,90 @@ export default function BanquetHallPage() {
                 disabled={tempExpenseItems.length === 0}
               >
                 Log Expenses & Print End-of-Day Bill
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* OVERLAPPING SCHEDULE WARNING MODAL */}
+        <Dialog open={overlapWarningOpen} onOpenChange={setOverlapWarningOpen}>
+          <DialogContent className="max-w-md bg-white rounded-2xl p-6 space-y-4 shadow-2xl border border-amber-200">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-amber-700 font-black text-lg">
+                <AlertTriangle className="h-5 w-5 text-amber-500 shrink-0" />
+                Schedule Conflict Warning
+              </DialogTitle>
+              <DialogDescription className="text-xs text-gray-600 font-medium">
+                An inquiry or booking is already scheduled for this banquet hall during the selected date & time period.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="bg-amber-50/90 border border-amber-200/80 rounded-xl p-3 space-y-2 text-xs">
+              <div className="font-bold text-amber-950 flex items-center justify-between">
+                <span>Existing Event(s) Found:</span>
+                <span className="text-[10px] bg-amber-200 text-amber-950 px-2 py-0.5 rounded-full font-extrabold">
+                  {overlappingBookingsList.length} Conflict(s)
+                </span>
+              </div>
+              <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                {overlappingBookingsList.map((b) => (
+                  <div
+                    key={b.id}
+                    className="p-2 bg-white rounded-lg border border-amber-200/60 shadow-sm flex items-center justify-between"
+                  >
+                    <div>
+                      <div className="font-bold text-gray-900">
+                        {b.customerName}{" "}
+                        <span className="font-semibold text-gray-500 text-[11px]">
+                          ({b.eventType || "Event"})
+                        </span>
+                      </div>
+                      <div className="text-[10px] text-gray-500 font-medium">
+                        {formatBookingRange(b)}
+                      </div>
+                    </div>
+                    <Badge
+                      className={`text-[10px] font-bold ${
+                        b.status === "CONFIRMED"
+                          ? "bg-emerald-100 text-emerald-800"
+                          : "bg-amber-100 text-amber-900"
+                      }`}
+                    >
+                      {b.status}
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+              <p className="text-[11px] text-amber-950 font-semibold pt-1 border-t border-amber-200/60">
+                📌 Multiple inquiries are permitted for the same schedule slot, but <strong>only ONE inquiry can be confirmed later</strong>.
+              </p>
+            </div>
+
+            <DialogFooter className="flex gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setOverlapWarningOpen(false);
+                  setPendingBookingPayload(null);
+                }}
+                className="flex-1 text-xs font-bold"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={() => {
+                  if (pendingBookingPayload) {
+                    const payload = pendingBookingPayload;
+                    setOverlapWarningOpen(false);
+                    setPendingBookingPayload(null);
+                    executeCreateBooking(payload);
+                  }
+                }}
+                className="flex-1 bg-amber-600 hover:bg-amber-700 text-white font-black text-xs shadow-md"
+              >
+                Proceed & Save Inquiry
               </Button>
             </DialogFooter>
           </DialogContent>
