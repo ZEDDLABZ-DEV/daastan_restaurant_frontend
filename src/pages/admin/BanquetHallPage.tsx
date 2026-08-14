@@ -954,7 +954,9 @@ export default function BanquetHallPage() {
       (h) => h.id === parseInt(bookingForm.hallId),
     );
     const basePrice = parseFloat(selectedHall?.basePrice?.toString() || "0");
-    const guests = parseInt(bookingForm.guestCount) || 0;
+    const guests =
+      (parseInt(bookingForm.guestCount) || 0) +
+      (parseInt(bookingForm.extraGuests) || 0);
     const ppp =
       parseFloat(bookingForm.pricePerPerson) ||
       parseFloat(selectedHall?.pricePerPlate?.toString() || "0");
@@ -1355,7 +1357,7 @@ export default function BanquetHallPage() {
     if (finalPriceVal > 0) return finalPriceVal;
 
     const basePrice = parseFloat(booking.hall?.basePrice?.toString() || "0");
-    const guests = booking.guestCount || 0;
+    const guests = getEffectiveGuestCount(booking);
     const ppp =
       parseFloat(customizationForm.pricePerPerson) ||
       parseFloat(booking.hall?.pricePerPlate?.toString() || "0");
@@ -5318,15 +5320,22 @@ export default function BanquetHallPage() {
                         <div className="space-y-1.5 text-xs">
                           <div className="flex justify-between">
                             <span className="text-muted-foreground">
-                              Hall Base & Booking Extras:
+                              Plate Catering Cost ({formatGuestCount(bookingToClose)} guests x ₹{Number((bookingToClose as any).pricePerPerson || (bookingToClose.customConfig as any)?.pricePerPerson || bookingToClose.hall?.pricePerPlate || 0).toFixed(2)}):
                             </span>
                             <span className="font-semibold text-foreground">
-                              ₹
-                              {Number(bookingToClose.totalAmount || 0).toFixed(
-                                2,
-                              )}
+                              ₹{(getEffectiveGuestCount(bookingToClose) * Number((bookingToClose as any).pricePerPerson || (bookingToClose.customConfig as any)?.pricePerPerson || bookingToClose.hall?.pricePerPlate || 0)).toFixed(2)}
                             </span>
                           </div>
+                          {Number(bookingToClose.hall?.basePrice || 0) > 0 && (
+                            <div className="flex justify-between">
+                              <span className="text-muted-foreground">
+                                Hall Base Rental Fee:
+                              </span>
+                              <span className="font-semibold text-foreground">
+                                ₹{Number(bookingToClose.hall?.basePrice || 0).toFixed(2)}
+                              </span>
+                            </div>
+                          )}
                           {b.dailyExpensesTotal > 0 && (
                             <div className="flex justify-between">
                               <span className="text-muted-foreground">
@@ -5381,39 +5390,6 @@ export default function BanquetHallPage() {
                             </Badge>
                           )}
                         </h4>
-
-                        {/* Quick requirement presets */}
-                        <div className="space-y-1.5">
-                          <Label className="text-[11px] font-semibold text-muted-foreground block">
-                            Quick Presets:
-                          </Label>
-                          <div className="flex flex-wrap gap-1.5">
-                            {[
-                              { label: "Extra Waiter Staff", price: "500" },
-                              {
-                                label: "Vintage Champagne / Drinks",
-                                price: "2500",
-                              },
-                              { label: "Damage & Cleaning Fee", price: "1000" },
-                              { label: "Overtime Hourly Fee", price: "1500" },
-                              { label: "DJ & Sound Extra", price: "2000" },
-                            ].map((preset) => (
-                              <button
-                                key={preset.label}
-                                type="button"
-                                onClick={() =>
-                                  setClosingExpenseForm({
-                                    description: preset.label,
-                                    price: preset.price,
-                                  })
-                                }
-                                className="text-[10px] px-2 py-0.5 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 transition-all font-semibold border border-primary/20 cursor-pointer"
-                              >
-                                + {preset.label} (₹{preset.price})
-                              </button>
-                            ))}
-                          </div>
-                        </div>
 
                         <div className="grid grid-cols-3 gap-2 items-end">
                           <div className="col-span-2">
