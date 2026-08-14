@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
 import { MenuItemCard } from '../menu/MenuItemCard';
 import { menusApi } from '../../lib/api/menus';
@@ -7,6 +7,7 @@ import { roomsApi } from '../../lib/api/rooms';
 import { cartApi, CartItem } from '../../lib/api/cart';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
+import { Label } from '../ui/label';
 import { toast } from 'sonner';
 import { Plus, Minus, Trash2 } from 'lucide-react';
 
@@ -23,15 +24,20 @@ interface OrderMenuModalProps {
 export default function OrderMenuModal({ open, onOpenChange, tableId, roomId, menuId, includedMeals, onOrderPlaced }: OrderMenuModalProps) {
   const [items, setItems] = useState<any[]>([]);
   const [search, setSearch] = useState('');
+  const [quantityInput, setQuantityInput] = useState<number | string>(1);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartTotal, setCartTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [placingOrder, setPlacingOrder] = useState(false);
   const [activeIncludedMeals, setActiveIncludedMeals] = useState<string[]>(includedMeals || []);
 
+  const quantityRef = useRef<HTMLInputElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+
   useEffect(() => {
     if (!open) return;
     setSearch('');
+    setQuantityInput(1);
     fetchMenuItems();
     fetchCart();
     if (roomId) {
@@ -71,7 +77,12 @@ export default function OrderMenuModal({ open, onOpenChange, tableId, roomId, me
       } else {
         menuItems = await itemsApi.getAll();
       }
-      setItems(Array.isArray(menuItems) ? menuItems : []);
+      const rawItems = Array.isArray(menuItems) ? menuItems : [];
+      // Deduplicate items by id
+      const uniqueItems = Array.from(
+        new Map(rawItems.map((item: any) => [item.id, item])).values()
+      );
+      setItems(uniqueItems);
     } catch (err) {
       console.error('Failed to load menu items:', err);
       toast.error('Failed to load menu items');
@@ -93,8 +104,29 @@ export default function OrderMenuModal({ open, onOpenChange, tableId, roomId, me
         setCartTotal(0);
         return;
       }
-      setCart(cartData.items);
-      setCartTotal(cartData.total);
+
+      // Deduplicate cart items by itemId + isHalfPortion to fix duplicate card bug
+      const itemsList = cartData.items || [];
+      const deduplicatedMap = new Map<string, CartItem>();
+      itemsList.forEach((cItem: CartItem) => {
+        const key = `${cItem.itemId}_${Boolean(cItem.isHalfPortion)}`;
+        if (deduplicatedMap.has(key)) {
+          const existing = deduplicatedMap.get(key)!;
+          existing.quantity += cItem.quantity;
+        } else {
+          deduplicatedMap.set(key, { ...cItem });
+        }
+      });
+      const deduplicatedItems = Array.from(deduplicatedMap.values());
+      setCart(deduplicatedItems);
+
+      const calcTotal = deduplicatedItems.reduce((sum, cItem) => {
+        const price = cItem.isHalfPortion && cItem.item?.halfPrice
+          ? Number(cItem.item.halfPrice)
+          : Number(cItem.item?.fullPrice || 0);
+        return sum + (cItem.quantity * price);
+      }, 0);
+      setCartTotal(calcTotal);
     } catch (err) {
       setCart([]);
       setCartTotal(0);
@@ -119,19 +151,26 @@ export default function OrderMenuModal({ open, onOpenChange, tableId, roomId, me
   };
 
   const handleAddToCart = async (item: any) => {
+    const qtyToAdd = Math.max(1, parseInt(quantityInput.toString()) || 1);
     try {
       const existing = cart.find((c) => c.itemId === item.id);
       if (existing) {
         // Increment quantity on existing item - no duplicate card created!
-        await handleUpdateQuantity(existing.id, existing.quantity + 1);
+        await handleUpdateQuantity(existing.id, existing.quantity + qtyToAdd);
       } else {
         if (roomId) {
-          await cartApi.addToRoomCart(roomId, item.id, 1, false);
+          await cartApi.addToRoomCart(roomId, item.id, qtyToAdd, false);
         } else if (tableId) {
-          await cartApi.addToCart(tableId, item.id, 1, false);
+          await cartApi.addToCart(tableId, item.id, qtyToAdd, false);
         }
         fetchCart();
       }
+      toast.success(`Added ${qtyToAdd}x ${item.name} to cart`);
+      // Auto-focus on Quantity input field after selecting item!
+      setTimeout(() => {
+        quantityRef.current?.focus();
+        quantityRef.current?.select();
+      }, 50);
     } catch {
       toast.error('Failed to add item to cart');
     }
@@ -220,12 +259,38 @@ export default function OrderMenuModal({ open, onOpenChange, tableId, roomId, me
         <div className="flex flex-col md:flex-row h-[70vh]">
           {/* Menu Items */}
           <div className="flex-1 p-6 overflow-auto border-r bg-white flex flex-col">
-            <Input
-              placeholder="Search menu items..."
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              className="mb-4"
-            />
+            
+            {/* Divided Search & Quantity Input Section */}
+            <div className="flex gap-3 mb-4">
+              <div className="flex-1">
+                <Label className="text-xs font-semibold text-gray-500 mb-1 block">Item Search</Label>
+                <Input
+                  ref={searchRef}
+                  placeholder="Search menu items..."
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                  className="h-10 text-sm"
+                />
+              </div>
+              <div className="w-28">
+                <Label className="text-xs font-semibold text-indigo-700 mb-1 block">Quantity</Label>
+                <Input
+                  ref={quantityRef}
+                  type="number"
+                  min="1"
+                  value={quantityInput}
+                  onChange={e => setQuantityInput(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter' && filteredItems.length > 0) {
+                      handleAddToCart(filteredItems[0]);
+                    }
+                  }}
+                  className="h-10 text-sm text-center font-extrabold border-indigo-200 focus:ring-indigo-500"
+                  placeholder="Qty"
+                />
+              </div>
+            </div>
+
             {loading ? (
               <div className="flex items-center justify-center h-full">
                 <div className="text-gray-400">Loading menu items...</div>
@@ -256,7 +321,7 @@ export default function OrderMenuModal({ open, onOpenChange, tableId, roomId, me
                 {filteredItems.map(item => {
                   const existingCartItem = cart.find(c => c.itemId === item.id);
                   return (
-                    <div key={item.id} className="relative group h-full">
+                    <div key={item.id} className="relative group h-full cursor-pointer" onClick={() => handleAddToCart(item)}>
                       <MenuItemCard
                         item={item}
                         onEdit={() => {}}
@@ -272,7 +337,10 @@ export default function OrderMenuModal({ open, onOpenChange, tableId, roomId, me
                       )}
                       <button
                         className="absolute bottom-4 right-4 bg-primary text-white rounded-full p-2 shadow-lg opacity-0 group-hover:opacity-100 transition-opacity hover:bg-primary/90 z-10"
-                        onClick={() => handleAddToCart(item)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleAddToCart(item);
+                        }}
                         title="Add to cart"
                       >
                         <Plus className="h-5 w-5" />
