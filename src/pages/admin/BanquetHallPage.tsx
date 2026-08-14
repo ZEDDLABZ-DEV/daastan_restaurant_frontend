@@ -317,8 +317,8 @@ export default function BanquetHallPage() {
               </tr>
               <tr>
                 <td>Plate Catering Cost</td>
-                <td class="text-right">₹${Number(invoiceData.pricePerPlate || 0).toFixed(2)} x ${invoiceData.guestCount || 0} guests</td>
-                <td class="text-right">₹${((invoiceData.guestCount || 0) * Number(invoiceData.pricePerPlate || 0)).toFixed(2)}</td>
+                <td class="text-right">₹${Number(invoiceData.pricePerPlate || 0).toFixed(2)} x ${invoiceData.formattedGuestCount || invoiceData.guestCount || 0} guests</td>
+                <td class="text-right">₹${((invoiceData.effectiveGuestCount || invoiceData.guestCount || 0) * Number(invoiceData.pricePerPlate || 0)).toFixed(2)}</td>
               </tr>
               ${
                 invoiceData.extras?.decoration > 0
@@ -387,6 +387,34 @@ export default function BanquetHallPage() {
     printWindow.document.close();
   };
 
+  const formatGuestCount = (booking: any) => {
+    if (!booking) return "0";
+    let baseCount = 0;
+    if (typeof booking === "object" && "guestCount" in booking) {
+      baseCount = booking.guestCount || 0;
+    } else if (typeof booking === "number") {
+      baseCount = booking;
+    }
+
+    let extraCount = 0;
+    if (booking && typeof booking === "object") {
+      if (booking.extraGuests !== undefined) {
+        extraCount = parseInt(booking.extraGuests) || 0;
+      } else if (booking.extras) {
+        const extrasObj =
+          typeof booking.extras === "string"
+            ? JSON.parse(booking.extras)
+            : booking.extras;
+        extraCount = parseInt(extrasObj?.extraGuests || 0) || 0;
+      }
+    }
+
+    if (extraCount > 0) {
+      return `${baseCount} + ${extraCount}`;
+    }
+    return `${baseCount}`;
+  };
+
   const handlePrintInvoice = (booking: any) => {
     if (!booking) return;
     let extras = booking.extras;
@@ -398,6 +426,13 @@ export default function BanquetHallPage() {
       }
     }
 
+    const baseCount = booking.guestCount || 0;
+    const extraCount =
+      parseInt(extras?.extraGuests || booking.extraGuests || 0) || 0;
+    const effectiveCount = baseCount + extraCount;
+    const formattedGuestCount =
+      extraCount > 0 ? `${baseCount} + ${extraCount}` : `${baseCount}`;
+
     const invoiceData = {
       invoiceNumber: `INQ-${booking.id || Date.now().toString().slice(-4)}`,
       date: booking.createdAt || new Date().toISOString(),
@@ -405,7 +440,10 @@ export default function BanquetHallPage() {
       customerPhone: booking.customerPhone || "",
       hallName: booking.hall?.name || "Banquet Hall",
       eventType: booking.eventType || "Banquet Event",
-      guestCount: booking.guestCount || 0,
+      guestCount: baseCount,
+      extraGuests: extraCount,
+      effectiveGuestCount: effectiveCount,
+      formattedGuestCount: formattedGuestCount,
       basePrice: parseFloat(booking.hall?.basePrice?.toString() || "0"),
       pricePerPlate: parseFloat(booking.pricePerPerson?.toString() || "0"),
       extras: extras || {},
@@ -460,6 +498,7 @@ export default function BanquetHallPage() {
       rangeStartDate: nowStr,
       rangeEndDate: endStr,
       guestCount: "",
+      extraGuests: "0",
       notes: "",
       advancePayment: "0",
       eventManagerId: "",
@@ -708,6 +747,7 @@ export default function BanquetHallPage() {
       const extras = {
         decoration: parseFloat(bookingForm.decoration) || 0,
         tent: parseFloat(bookingForm.tent) || 0,
+        extraGuests: parseInt(bookingForm.extraGuests) || 0,
         additionalServices: bookingForm.additionalServices,
       };
 
@@ -1020,6 +1060,7 @@ export default function BanquetHallPage() {
       rangeStartDate: rangeStartFormatted,
       rangeEndDate: rangeEndFormatted,
       guestCount: (booking.guestCount || 0).toString(),
+      extraGuests: (extras.extraGuests || 0).toString(),
       notes: booking.notes || "",
       advancePayment: (booking.advancePayment || 0).toString(),
       eventManagerId: booking.eventManagerId
@@ -2221,13 +2262,13 @@ export default function BanquetHallPage() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-3 gap-4">
                       <div>
                         <Label
                           htmlFor="guestCount"
                           className="text-sm font-semibold"
                         >
-                          Expected Guest Count
+                          Guest Count
                         </Label>
                         <Input
                           id="guestCount"
@@ -2239,9 +2280,30 @@ export default function BanquetHallPage() {
                               guestCount: e.target.value,
                             })
                           }
-                          placeholder="150"
+                          placeholder="e.g. 200"
                           className="mt-1"
                           required
+                        />
+                      </div>
+                      <div>
+                        <Label
+                          htmlFor="extraGuests"
+                          className="text-sm font-semibold text-indigo-700"
+                        >
+                          Extra Guests (+)
+                        </Label>
+                        <Input
+                          id="extraGuests"
+                          type="number"
+                          value={bookingForm.extraGuests}
+                          onChange={(e) =>
+                            setBookingForm({
+                              ...bookingForm,
+                              extraGuests: e.target.value,
+                            })
+                          }
+                          placeholder="e.g. 10"
+                          className="mt-1 border-indigo-200 focus:ring-indigo-500"
                         />
                       </div>
                       <div>
@@ -2636,13 +2698,13 @@ export default function BanquetHallPage() {
                             </div>
                           </div>
 
-                          <div className="grid grid-cols-3 gap-4">
+                          <div className="grid grid-cols-4 gap-4">
                             <div>
                               <Label
                                 htmlFor="edit-guestCount"
                                 className="text-sm font-semibold"
                               >
-                                Expected Guests
+                                Guest Count
                               </Label>
                               <Input
                                 id="edit-guestCount"
@@ -2654,9 +2716,30 @@ export default function BanquetHallPage() {
                                     guestCount: e.target.value,
                                   })
                                 }
-                                placeholder="e.g. 150"
+                                placeholder="e.g. 200"
                                 className="mt-1"
                                 required
+                              />
+                            </div>
+                            <div>
+                              <Label
+                                htmlFor="edit-extraGuests"
+                                className="text-sm font-semibold text-indigo-700"
+                              >
+                                Extra Guests (+)
+                              </Label>
+                              <Input
+                                id="edit-extraGuests"
+                                type="number"
+                                value={bookingForm.extraGuests}
+                                onChange={(e) =>
+                                  setBookingForm({
+                                    ...bookingForm,
+                                    extraGuests: e.target.value,
+                                  })
+                                }
+                                placeholder="e.g. 10"
+                                className="mt-1 border-indigo-200"
                               />
                             </div>
                             <div>
@@ -3535,7 +3618,7 @@ export default function BanquetHallPage() {
                           <p className="text-xs text-muted-foreground mt-1">
                             Guest Count:{" "}
                             <span className="font-bold text-foreground">
-                              {selectedBookingDetails.guestCount || 0} People
+                              {formatGuestCount(selectedBookingDetails)} People
                             </span>
                           </p>
                           <p className="text-xs text-muted-foreground mt-1">
@@ -3989,7 +4072,7 @@ export default function BanquetHallPage() {
                                     </div>
                                     <div className="text-right">
                                       <p className="font-semibold text-foreground">
-                                        {booking.guestCount || 0} Guests
+                                        {formatGuestCount(booking)} Guests
                                       </p>
                                       <p className="text-[11px] text-muted-foreground">
                                         {formatBookingRange(booking)}
@@ -4036,7 +4119,7 @@ export default function BanquetHallPage() {
                         </div>
                         <div className="flex justify-between items-center text-xs">
                           <span className="text-muted-foreground font-semibold">Guest Count:</span>
-                          <span className="font-bold text-foreground">{selectedSideBooking.guestCount || 0} Guests</span>
+                          <span className="font-bold text-foreground">{formatGuestCount(selectedSideBooking)} Guests</span>
                         </div>
                       </div>
 
@@ -4212,27 +4295,50 @@ export default function BanquetHallPage() {
                           </div>
                         </div>
 
-                        <div>
-                          <Label
-                            htmlFor="sideGuestCount"
-                            className="text-xs font-semibold"
-                          >
-                            Guest Count
-                          </Label>
-                          <Input
-                            id="sideGuestCount"
-                            type="number"
-                            value={bookingForm.guestCount}
-                            onChange={(e) =>
-                              setBookingForm({
-                                ...bookingForm,
-                                guestCount: e.target.value,
-                              })
-                            }
-                            placeholder="e.g. 150"
-                            className="mt-1 h-9 text-xs"
-                            required
-                          />
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <div>
+                            <Label
+                              htmlFor="sideGuestCount"
+                              className="text-xs font-semibold"
+                            >
+                              Guest Count
+                            </Label>
+                            <Input
+                              id="sideGuestCount"
+                              type="number"
+                              value={bookingForm.guestCount}
+                              onChange={(e) =>
+                                setBookingForm({
+                                  ...bookingForm,
+                                  guestCount: e.target.value,
+                                })
+                              }
+                              placeholder="e.g. 200"
+                              className="mt-1 h-9 text-xs"
+                              required
+                            />
+                          </div>
+                          <div>
+                            <Label
+                              htmlFor="sideExtraGuests"
+                              className="text-xs font-semibold text-indigo-700"
+                            >
+                              Extra Guests (+)
+                            </Label>
+                            <Input
+                              id="sideExtraGuests"
+                              type="number"
+                              value={bookingForm.extraGuests}
+                              onChange={(e) =>
+                                setBookingForm({
+                                  ...bookingForm,
+                                  extraGuests: e.target.value,
+                                })
+                              }
+                              placeholder="e.g. 10"
+                              className="mt-1 h-9 text-xs border-indigo-200"
+                            />
+                          </div>
                         </div>
 
                         <div className="grid grid-cols-2 gap-2.5">
@@ -4756,7 +4862,7 @@ export default function BanquetHallPage() {
                         <p className="text-xs text-muted-foreground">
                           Guest Count:{" "}
                           <span className="font-bold text-foreground">
-                            {booking.guestCount} Guests
+                            {formatGuestCount(booking)} Guests
                           </span>
                         </p>
                       </div>
